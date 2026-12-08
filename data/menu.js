@@ -147,6 +147,16 @@ const categories = [
         serves: 1
       },
       {
+        id: "drink-tea",
+        name: "冰红茶",
+        desc: "听装 · 冷热分袋",
+        price: 3.0,
+        tag: "分袋",
+        emoji: "🧋",
+        packHint: "冷热分袋",
+        serves: 1
+      },
+      {
         id: "drink-cola",
         name: "冰可乐",
         desc: "听装 · 与热食分袋",
@@ -172,6 +182,7 @@ const extraKeywords = {
   wedges: ["土豆条", "薯角"],
   "fries-l": ["薯条"],
   "drink-cola": ["饮料", "可乐", "cola"],
+  "drink-tea": ["饮料", "红茶", "茶"],
   "night-fix": ["夜宵", "夜修"],
   confess: ["表白", "纸条"],
   solo: ["单人", "一人"],

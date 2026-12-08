@@ -2,7 +2,7 @@ const { categories, packagingOptions, findFood } = require("../../data/menu");
 const { calcCount, upsert, changeQty } = require("../../utils/cart");
 const { pushRecentFood } = require("../../utils/recent");
 const taste = require("../../utils/taste");
-const { statusText } = require("../../utils/hours");
+const { isOpen, statusText } = require("../../utils/hours");
 const { getSelected } = require("../../data/coupons");
 const { quote } = require("../../utils/quote");
 const { filterMenu, countFoods, rememberSearch, recentAside, HOT_WORDS } = require("../../utils/search");
@@ -152,6 +152,10 @@ Page({
     });
   },
   confirmSheet() {
+    if (typeof isOpen === "function" && !isOpen()) {
+      wx.showModal({ title: "当前已打烊", content: statusText(), showCancel: false });
+      return;
+    }
     const food = this.data.sheetFood;
     const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
     const packKey = packs.join("|");
@@ -231,7 +235,9 @@ Page({
   },
   toggleDrawer() {
     if (this.data.count <= 0) return;
-    this.setData({ drawer: !this.data.drawer, sheet: false });
+    const open = !this.data.drawer;
+    if (open) { try { wx.vibrateShort({ type: "light" }); } catch (e) {} }
+    this.setData({ drawer: open, sheet: false });
   },
   goCoupons() {
     wx.navigateTo({ url: "/pages/coupons/coupons?from=menu" });

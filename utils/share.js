@@ -1,3 +1,5 @@
+const taste = require("./taste");
+
 /** Share-card copy for dorm handoff. No third-party restaurant names. */
 
 function oneLine(s) {
@@ -6,7 +8,7 @@ function oneLine(s) {
 
 function shareCard(scene, extra) {
   const x = extra || {};
-  let title = "H404 崩溃星期三 · 宿舍床位当面交";
+  let title = "H404 " + taste.hook + " · " + taste.line;
   let path = "/pages/index/index";
   if (scene === "menu") {
     title = x.catName ? "H404 " + x.catName + " · 选好了送到床" : "H404 点餐 · 选好了送到床";

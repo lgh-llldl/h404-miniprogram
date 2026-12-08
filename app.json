@@ -15,7 +15,8 @@
     "pages/error404/error404",
     "pages/remark/remark",
     "pages/captain/captain",
-    "pages/help/help"
+    "pages/help/help",
+    "pages/packaging/packaging"
   ],
   "window": {
     "navigationBarTitleText": "H404",

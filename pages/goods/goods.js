@@ -1,5 +1,6 @@
 const { findFood, packagingOptions } = require("../../data/menu");
 const { upsert } = require("../../utils/cart");
+const { isOpen, statusText } = require("../../utils/hours");
 const { pushRecentFood } = require("../../utils/recent");
 const { shareCard } = require("../../utils/share");
 
@@ -48,6 +49,10 @@ Page({
     this.setData({ num, line: (num * Number(this.data.food.price)).toFixed(2) });
   },
   add() {
+    if (!isOpen()) {
+      wx.showModal({ title: "当前已打烊", content: statusText(), showCancel: false });
+      return;
+    }
     const food = this.data.food;
     const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
     const cartKey = food.id + "::" + packs.join("|");

@@ -1,5 +1,5 @@
 <view class="page">
-  <view class="mode-lock">宿舍专送（唯一）· {{tasteLine}}</view>
+  <view class="mode-lock" bindtap="goPackaging">宿舍专送（唯一）· {{tasteLine}} · 说明›</view>
   <view class="card" bindtap="editAddress">
     <view class="label">送达床位 · 点此修改</view>
     <view class="addr">{{addressText}}</view>

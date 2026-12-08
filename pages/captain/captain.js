@@ -16,7 +16,7 @@ Page({
   submit(){
     const { dorms, dormIndex, bed, phone, why } = this.data;
     if (!bed || !/^1\d{10}$/.test(phone)) {
-      wx.showToast({ title: "请填写床位和手机", icon: "none" });
+      wx.showToast({ title: "请填床位手机（" + taste.delivery + "）", icon: "none" });
       return;
     }
     const list = wx.getStorageSync("h404_captains") || [];

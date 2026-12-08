@@ -1,0 +1,1 @@
+<view class="ann" wx:if="{{text}}">{{text}}</view>

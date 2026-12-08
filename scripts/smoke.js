@@ -7,6 +7,7 @@ const { hash } = require("../utils/qrdraw");
 assert.ok(categories.length >= 4);
 assert.strictEqual(findFood("bucket-4").price, 39.9);
 assert.ok(findFood("wedges"));
+assert.ok(findFood("drink-tea"));
 assert.ok(packagingOptions.some((p) => p.id === "face"));
 assert.ok(foodImage("bucket-4").includes("bucket-4"));
 
@@ -39,10 +40,12 @@ assert.ok(taste.line.includes("当面交"));
 const fs=require("fs");
 assert.ok(fs.existsSync(require("path").join(__dirname,"../components/cart-drawer/cart-drawer.js")));
 assert.ok(fs.existsSync(require("path").join(__dirname,"../components/pack-bar/pack-bar.js")));
+assert.ok(fs.existsSync(require("path").join(__dirname,"../components/announce/announce.js")));
+assert.ok(fs.existsSync(require("path").join(__dirname,"../utils/hours.js")));
+assert.ok(fs.existsSync(require("path").join(__dirname,"../utils/demo.js")));
 const hours=require("../utils/hours");
 assert.strictEqual(typeof hours.isOpen, "function");
 assert.ok(hours.statusText(12).includes("营业")||hours.statusText(12).includes("专送"));
-
 const { filterMenu, countFoods, rememberSearch, recentAside, HOT_WORDS } = require("../utils/search");
 const { shareCard } = require("../utils/share");
 const before = categories[0].foods.length;
@@ -119,4 +122,6 @@ assert.strictEqual(big.off, 3);
 assert.strictEqual(big.pay, 22);
 const rows = coupons.annotate([c2], { subtotal: 3, items: [], weekday: 1 });
 assert.strictEqual(rows[0].usable, false);
+assert.ok(fs.existsSync(require("path").join(__dirname,"../pages/packaging/packaging.js")));
+assert.ok(filterMenu(categories, "红茶").some((c) => c.foods.some((f) => f.id === "drink-tea")));
 console.log("smoke ok");

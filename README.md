@@ -33,6 +33,7 @@
 | pages/coupons | 卡券 |
 | pages/profile | 我的 |
 | pages/help | 常见问题 |
+| pages/packaging | 履约与分装说明 |
 
 SKU 见 `data/menu.js`。搜索别名（如「土豆条」「饮料」）写在餐品的 `keywords` 上。
 
@@ -51,3 +52,9 @@ node scripts/smoke.js
 - `components/cart-drawer` 点餐购物车抽屉
 - `components/pack-bar` 履约分装开关
 - `components/qty` 数量步进
+
+## 工具
+
+- `utils/taste.js` 履约文案
+- `utils/hours.js` 营业时段
+- `utils/demo.js` 内测种子数据
