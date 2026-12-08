@@ -5,6 +5,7 @@ const taste = require("../../utils/taste");
 const { statusText, closedNotice } = require("../../utils/hours");
 const { getSelected, couponLabel } = require("../../data/coupons");
 const { fitToast } = require("../../utils/toast");
+const { toCart } = require("../../utils/nav");
 
 Page({
   data: {
@@ -223,6 +224,10 @@ Page({
     const open = !this.data.drawer;
     if (open) { try { wx.vibrateShort({ type: "light" }); } catch (e) {} }
     this.setData({ drawer: open, sheet: false });
+  },
+  goCartPage() {
+    this.setData({ drawer: false });
+    toCart();
   },
   goCheckout() {
     if (this.blockIfClosed()) return;

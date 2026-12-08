@@ -84,7 +84,7 @@
     <view class="go" catchtap="goCheckout">选好了 · 去结算</view>
   </view>
 
-  <cart-drawer open="{{drawer}}" items="{{cart}}" count="{{count}}" tip="{{tasteLine}}" bind:close="toggleDrawer" bind:clear="clearCart" bind:change="onDrawerChange" />
+  <cart-drawer open="{{drawer}}" items="{{cart}}" count="{{count}}" tip="{{tasteLine}}" bind:close="toggleDrawer" bind:clear="clearCart" bind:change="onDrawerChange" bind:bag="goCartPage" />
 
   <!-- 分装选项半屏 -->
   <view class="mask" wx:if="{{sheet}}" bindtap="closeSheet"></view>

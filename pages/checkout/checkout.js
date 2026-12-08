@@ -5,6 +5,7 @@ const { getSelected, couponLabel } = require("../../data/coupons");
 const taste = require("../../utils/taste");
 const { isOpen, closedNotice } = require("../../utils/hours");
 const { checkoutReady, confirmLines } = require("../../utils/checkoutReady");
+const { toMenu } = require("../../utils/nav");
 
 Page({
   data: {
@@ -112,7 +113,7 @@ Page({
       wx.navigateTo({ url: "/pages/address/address?next=checkout" });
       return;
     }
-    wx.navigateTo({ url: "/pages/menu/menu" });
+    toMenu();
   },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons?from=checkout" }); },
   onNote(e) { this.setData({ note: e.detail.value }); },

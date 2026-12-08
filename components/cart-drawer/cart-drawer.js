@@ -9,6 +9,7 @@ Component({
     noop() {},
     onClose() { this.triggerEvent("close"); },
     onClear() { this.triggerEvent("clear"); },
+    onBag() { this.triggerEvent("bag"); },
     onChange(e) {
       const { key, delta } = e.currentTarget.dataset;
       this.triggerEvent("change", { key, delta: Number(delta) });

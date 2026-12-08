@@ -5,6 +5,7 @@ const { claimedCount } = require("../../data/coupons");
 const { getRecentFoods } = require("../../utils/recent");
 const { randomTip } = require("../../data/tips");
 const { shareCard } = require("../../utils/share");
+const { toMenu, toGoods } = require("../../utils/nav");
 
 Page({
   data: {
@@ -47,8 +48,13 @@ Page({
       recentFoods: getRecentFoods()
     });
   },
-  goMenu() { wx.navigateTo({ url: "/pages/menu/menu" }); },
-  goWed() { wx.navigateTo({ url: "/pages/menu/menu?cat=wed" }); },
+  goMenu() { toMenu(); },
+  goWed() { toMenu("wed"); },
+  goFood(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) { toMenu(); return; }
+    toGoods(id);
+  },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
   goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
   goMember() { wx.switchTab({ url: "/pages/member/member" }); },
