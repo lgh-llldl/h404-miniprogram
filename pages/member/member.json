@@ -1,4 +1,4 @@
 {
   "navigationBarTitleText": "床位码",
-  "usingComponents": {}
+  "enableShareAppMessage": true
 }

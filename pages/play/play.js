@@ -72,6 +72,9 @@ Page({
     wx.showToast({ title: "已记下 · 班长核销", icon: "none" });
   },
   goWed() { wx.navigateTo({ url: "/pages/menu/menu?cat=wed" }); },
+  onShareAppMessage() {
+    return { title: "H404 崩溃星期三 · 当面交到床", path: "/pages/play/play" };
+  },
   toastJoin() {
     wx.showToast({ title: "班长建群后贴码", icon: "none" });
   }

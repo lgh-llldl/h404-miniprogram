@@ -1,4 +1,4 @@
 {
   "navigationBarTitleText": "轻玩法",
-  "usingComponents": {}
+  "enableShareAppMessage": true
 }

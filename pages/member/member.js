@@ -43,6 +43,9 @@ Page({
       data: "H404床位码 " + this.data.codeId + (this.data.address ? (" " + this.data.address.dorm + this.data.address.room + this.data.address.bed) : "")
     });
   },
+  onShareAppMessage() {
+    return { title: "H404 床位码 · 当面交核对", path: "/pages/member/member" };
+  },
   brighten() {
     wx.setScreenBrightness({
       value: 1,
