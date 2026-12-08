@@ -1,8 +1,8 @@
 const taste = require("../../utils/taste");
-const { listCoupons, COUPONS } = require("../../data/coupons");
+const { listCoupons, COUPONS, walletState } = require("../../data/coupons");
 
 Page({
-  data: { coupons: [], from: "", selectedId: "", tasteLine: taste.line },
+  data: { coupons: [], from: "", selectedId: "", walletTitle: "", walletSub: "", walletKind: "", tasteLine: taste.line },
   onLoad(q) {
     this._from = (q && q.from) || "";
     this.setData({ from: this._from });
@@ -24,8 +24,12 @@ Page({
   },
   onShow() {
     const coupons = listCoupons();
+    const wallet = walletState(coupons);
     this.setData({
       coupons,
+      walletTitle: wallet.title,
+      walletSub: wallet.sub,
+      walletKind: wallet.kind,
       selectedId: wx.getStorageSync("h404_selected_coupon") || ""
     });
   },
