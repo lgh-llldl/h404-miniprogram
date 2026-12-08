@@ -21,4 +21,5 @@ function seedDemoCoupon() {
   } catch (e) {}
 }
 
+// Demo seed keeps dorm-only 当面交 defaults.
 module.exports = { seedDemoAddressIfEmpty, seedDemoCoupon, taste };

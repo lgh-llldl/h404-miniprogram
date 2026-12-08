@@ -1,1 +1,11 @@
-.ann{margin:12rpx 24rpx 0;padding:14rpx 20rpx;background:#111;color:#ffd400;border-radius:12rpx;font-size:22rpx;font-weight:700}
+.ann{
+  margin: 16rpx 24rpx 0;
+  padding: 16rpx 20rpx;
+  border-radius: 16rpx;
+  background: #fff7d6;
+  color: #5a4600;
+  font-size: 24rpx;
+  line-height: 1.5;
+  letter-spacing: 0.5rpx;
+  border: 1rpx solid #ffe58a;
+}

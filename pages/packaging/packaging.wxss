@@ -3,3 +3,7 @@
 .h{font-weight:900;margin-bottom:8rpx;font-size:30rpx}
 .btn-primary{margin:24rpx}
 .btn-ghost{margin:0 24rpx 24rpx}
+
+.card{margin:16rpx 24rpx;padding:20rpx;background:#fff;border-radius:20rpx}
+.h{font-weight:900;margin-bottom:8rpx;font-size:30rpx}
+.muted{color:#888;font-size:24rpx;line-height:1.6;margin-top:6rpx}
