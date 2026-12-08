@@ -1,5 +1,5 @@
 const taste = require("../../utils/taste");
-const { calcTotal, changeQty } = require("../../utils/cart");
+const { calcTotal, calcCount, changeQty } = require("../../utils/cart");
 const { isOpen, closedNotice, emptyCartGuide } = require("../../utils/hours");
 const { toMenu } = require("../../utils/nav");
 
@@ -8,6 +8,7 @@ Page({
     cart: [],
     total: "0.00",
     tasteLine: taste.line,
+    count: 0,
     guideTitle: "",
     guideLines: [],
     guideCta: "去点餐",
@@ -27,6 +28,7 @@ Page({
     this.setData({
       cart,
       total: calcTotal(cart).toFixed(2),
+      count: calcCount(cart),
       guideTitle: guide.title,
       guideLines: guide.lines,
       guideCta: guide.cta,

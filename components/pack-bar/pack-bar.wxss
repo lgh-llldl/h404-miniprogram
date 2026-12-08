@@ -1,7 +1,22 @@
-
-.label{font-weight:800;margin-bottom:8rpx}
-.tip{margin-bottom:8rpx}
-.row{display:flex;align-items:center;gap:16rpx;padding:14rpx 0}
-.check{width:40rpx;height:40rpx;border-radius:8rpx;border:2rpx solid #111;text-align:center;line-height:36rpx;font-size:24rpx}
-.check.on{background:#ffd400;font-weight:900}
-.muted{color:#888;font-size:24rpx}
+.label { font-weight: 800; margin-bottom: 8rpx; color: var(--h404-promo, #2a1214); }
+.tip { margin-bottom: 8rpx; color: var(--h404-muted-warm, #8d6f68); font-size: 24rpx; }
+.row { display: flex; align-items: center; gap: 16rpx; padding: 14rpx 0; min-width: 0; }
+.check {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 10rpx;
+  border: 2rpx solid var(--h404-red, #e10613);
+  text-align: center;
+  line-height: 36rpx;
+  font-size: 24rpx;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  color: transparent;
+}
+.check.on {
+  background: var(--h404-red, #e10613);
+  border-color: var(--h404-red, #e10613);
+  color: #fff;
+  font-weight: 900;
+}
+.muted { color: var(--h404-muted-warm, #8d6f68); font-size: 24rpx; }
