@@ -1,4 +1,4 @@
-<view class="ops">
+<view class="ops h404-theme">
   <view class="op minus" catchtap="onMinus" aria-role="button" aria-label="减少">−</view>
   <text class="n">{{value}}</text>
   <view class="op plus" catchtap="onPlus" aria-role="button" aria-label="增加">+</view>

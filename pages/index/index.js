@@ -1,4 +1,5 @@
 const taste = require("../../utils/taste");
+const theme = require("../../utils/theme");
 const { statusText, isOpen } = require("../../utils/hours");
 const { claimedCount } = require("../../data/coupons");
 const { getRecentFoods } = require("../../utils/recent");
@@ -34,8 +35,6 @@ Page({
     lastOrder: null,
     recentFood: null,
     tasteLine: taste.line,
-    nightHint: false,
-    couponCount: 0,
     hoursText: statusText(),
     shopOpen: true,
     annText: taste.hook + " · " + taste.priceHook,

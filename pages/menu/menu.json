@@ -6,6 +6,7 @@
   "disableScroll": true,
   "usingComponents": {
     "cart-drawer": "/components/cart-drawer/cart-drawer",
-    "pack-bar": "/components/pack-bar/pack-bar"
+    "pack-bar": "/components/pack-bar/pack-bar",
+    "ui-promo": "/components/ui-promo/ui-promo"
   }
 }

@@ -1,11 +1,14 @@
-.ann{
-  margin: 16rpx 24rpx 0;
-  padding: 16rpx 20rpx;
-  border-radius: 16rpx;
-  background: #fff7d6;
-  color: #5a4600;
-  font-size: 24rpx;
-  line-height: 1.5;
+@import "../../styles/tokens.wxss";
+
+.ann {
+  margin: var(--h404-space-md) var(--h404-space-lg) 0;
+  padding: var(--h404-space-md) 20rpx;
+  border-radius: var(--h404-radius-md);
+  background: var(--h404-red-soft);
+  color: var(--h404-red-deep);
+  font-size: var(--h404-size-caption);
+  line-height: var(--h404-leading-body);
   letter-spacing: 0.5rpx;
-  border: 1rpx solid #ffe58a;
+  border: 1rpx solid var(--h404-gold-line);
+  box-shadow: var(--h404-shadow-card);
 }

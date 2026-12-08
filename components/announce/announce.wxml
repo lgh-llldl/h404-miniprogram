@@ -1,1 +1,1 @@
-<view class="ann" wx:if="{{text}}" bindtap="onTap">{{text}}</view>
+<view class="ann h404-theme" wx:if="{{text}}" bindtap="onTap">{{text}}</view>

@@ -1,0 +1,10 @@
+<view class="h404-theme">
+  <view class="h404-section" wx:if="{{title}}">{{title}}</view>
+  <view class="h404-features">
+    <view class="h404-feature" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="onPick">
+      <view class="h404-feature-circle">{{item.mark}}</view>
+      <view class="h404-feature-label">{{item.label}}</view>
+      <view class="h404-feature-hint" wx:if="{{item.hint}}">{{item.hint}}</view>
+    </view>
+  </view>
+</view>

@@ -44,6 +44,7 @@ SKU 见 `data/menu.js`。
 - `components/cart-drawer` 点餐购物车抽屉
 - `components/pack-bar` 履约分装开关
 - `components/qty` 数量步进
+- `components/ui-hero` `ui-chips` `ui-modes` `ui-features` `ui-member` `ui-promo` `ui-product` 首页信息架构。样式类在 `styles/patterns.wxss`，色板在 `styles/tokens.wxss` / `utils/theme.js`。角落装饰是原创几何（`components/hero-deco`，`assets/decor`），没有人物或字标。
 
 ## 工具
 

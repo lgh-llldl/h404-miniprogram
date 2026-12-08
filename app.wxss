@@ -1,35 +1,34 @@
+@import "./styles/tokens.wxss";
+@import "./styles/patterns.wxss";
+
 /* H404 dorm-first: 当面交 · 不进柜 · 分装保脆 */
 page {
-  --h404-ink: #111111;
-  --h404-yellow: #ffd400;
-  --h404-bg: #f5f5f5;
-  --h404-muted: #888888;
-  --h404-card: #ffffff;
-  --h404-radius: 16rpx;
   background: var(--h404-bg);
   color: var(--h404-ink);
-  font-size: 28rpx;
-  line-height: 1.5;
+  font-size: var(--h404-size-body);
+  line-height: var(--h404-leading-body);
 }
 .card {
   background: var(--h404-card);
   border-radius: var(--h404-radius);
-  margin: 24rpx;
-  padding: 24rpx;
+  margin: var(--h404-space-lg);
+  padding: var(--h404-space-lg);
 }
 .btn-primary {
   background: var(--h404-ink);
-  color: #fff;
-  border-radius: 48rpx;
+  color: var(--h404-on-ink);
+  border-radius: var(--h404-radius-pill);
   text-align: center;
-  padding: 24rpx;
+  padding: var(--h404-space-lg);
   font-weight: 700;
 }
-.btn-primary.warn { background: var(--h404-yellow); color: var(--h404-ink); }
+.btn-primary.warn { background: var(--h404-yellow); color: var(--h404-on-yellow); }
+.btn-primary.red { background: var(--h404-red); color: var(--h404-on-red); }
+.btn-primary.promo { background: var(--h404-promo); color: var(--h404-gold-bright); }
 .btn-ghost {
   border: 2rpx solid var(--h404-ink);
   color: var(--h404-ink);
-  border-radius: 48rpx;
+  border-radius: var(--h404-radius-pill);
   text-align: center;
   padding: 22rpx;
 }
@@ -38,10 +37,10 @@ page {
 .tag {
   display: inline-block;
   background: var(--h404-yellow);
-  color: var(--h404-ink);
+  color: var(--h404-on-yellow);
   font-size: 22rpx;
   padding: 4rpx 12rpx;
-  border-radius: 8rpx;
+  border-radius: var(--h404-radius-xs);
   font-weight: 700;
 }
 .name { font-weight: 800; }

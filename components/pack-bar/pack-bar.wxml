@@ -1,4 +1,4 @@
-<view class="wrap">
+<view class="wrap h404-theme">
   <view class="label">{{title}}</view>
   <view class="muted tip" wx:if="{{tip}}">{{tip}}</view>
   <view class="row" wx:for="{{options}}" wx:key="id" data-id="{{item.id}}" bindtap="onToggle">

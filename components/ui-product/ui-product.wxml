@@ -1,0 +1,24 @@
+<view class="h404-theme" wx:if="{{items.length}}">
+  <view class="h404-section" wx:if="{{title}}">{{title}}</view>
+  <view class="h404-product" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="onPick">
+    <view class="h404-product-pic">
+      <image
+        wx:if="{{!emojiOnly && !imgErr[item.id]}}"
+        class="h404-product-img"
+        src="/assets/foods/{{item.id}}.png"
+        mode="aspectFill"
+        data-id="{{item.id}}"
+        binderror="onImgErr"
+      />
+      <text wx:else>{{item.emoji || '·'}}</text>
+    </view>
+    <view class="h404-product-body">
+      <view class="h404-product-name">{{item.name}}</view>
+      <view class="h404-product-desc" wx:if="{{item.desc}}">{{item.desc}}</view>
+      <view class="h404-product-row">
+        <text class="h404-product-tag" wx:if="{{item.tag}}">{{item.tag}}</text>
+        <text class="h404-product-price">¥{{item.price}}</text>
+      </view>
+    </view>
+  </view>
+</view>
