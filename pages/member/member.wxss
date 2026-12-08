@@ -1,4 +1,23 @@
 .page { padding-bottom: calc(140rpx + env(safe-area-inset-bottom)); }
+.unbound { margin: 16rpx 24rpx 0; background: #ffd400; color: #111; font-weight: 800; padding: 16rpx 20rpx; border-radius: 12rpx; }
+.steps { text-align: left; }
+.steps .h { font-weight: 800; margin-bottom: 8rpx; }
+.step { padding: 8rpx 0; font-size: 26rpx; }
+.btn-ghost, .btn-primary { margin-top: 16rpx; }
+button.as-ghost {
+  width: 100%;
+  box-sizing: border-box;
+  background: #fff;
+  color: #111;
+  border: 2rpx solid #111;
+  border-radius: 48rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 1.5;
+  margin: 16rpx 0 0;
+  padding: 22rpx;
+}
+button.as-ghost::after { border: none; }
 .center { text-align: center; padding: 40rpx 28rpx 48rpx; }
 .code {
   width: 100%;
