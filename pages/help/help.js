@@ -1,7 +1,7 @@
 const { buildFaqs } = require("../../data/faq");
-const { randomTip } = require("../../data/tips");
+const { tipAt, randomTip } = require("../../data/tips");
 Page({
-  data: { faqs: buildFaqs(), tip: randomTip() },
+  data: { faqs: buildFaqs(), tip: tipAt(0) },
   onShow(){ this.setData({ faqs: buildFaqs(), tip: randomTip() }); },
   goMenu(){ wx.navigateTo({ url: "/pages/menu/menu" }); },
   goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); },
