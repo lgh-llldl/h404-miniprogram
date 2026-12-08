@@ -86,6 +86,7 @@ Page({
     wx.setStorageSync("h404_pack_opts", map);
     this.setData({ packOpts });
   },
+  goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons?from=checkout" }); },
   onNote(e) { this.setData({ note: e.detail.value }); },
   goRemark() {

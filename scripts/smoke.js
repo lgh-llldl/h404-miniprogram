@@ -46,4 +46,5 @@ assert.ok(fs.existsSync(require("path").join(__dirname,"../utils/demo.js")));
 const hours=require("../utils/hours");
 assert.strictEqual(typeof hours.isOpen, "function");
 assert.ok(hours.statusText(12).includes("营业")||hours.statusText(12).includes("专送"));
+assert.ok(fs.existsSync(require("path").join(__dirname,"../pages/packaging/packaging.js")));
 console.log("smoke ok");
