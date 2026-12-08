@@ -1,32 +1,49 @@
 <view class="page">
-  <view class="card" wx:if="{{cart.length===0}}">
-    <view class="empty-ico">🛒</view>
-    <view class="name">购物车是空的</view>
-    <view class="muted">从首页开始点餐 · {{tasteLine}}</view>
-    <view class="btn-primary" style="margin-top:24rpx" bindtap="goMenu">去点餐</view>
+  <view class="card addr" bindtap="goAddress">
+    <view class="label">送到这张床</view>
+    <view class="name">{{addressText}}</view>
+    <view class="muted">{{tasteLine}} · 点此修改</view>
   </view>
+
+  <view class="card" wx:if="{{cart.length===0}}">
+    <view class="empty-ico">袋</view>
+    <view class="name">袋子还是空的</view>
+    <view class="muted">先去选崩溃四人桶，或搜脆薯 / 夜宵</view>
+    <view class="btn-primary go-menu" bindtap="goMenu">去点餐</view>
+  </view>
+
   <block wx:else>
     <view class="hint card row">
-      <text>当面交 · 封口贴 · 分装保脆</text>
-      <text class="clear" bindtap="clearCart">清空</text>
+      <text>已选 {{count}} 件 · 酱和薯条默认分装</text>
+      <text class="clear" bindtap="confirmClear">清空</text>
     </view>
     <view class="card item" wx:for="{{cart}}" wx:key="cartKey">
       <view class="emoji">{{item.emoji || '·'}}</view>
       <view class="meta">
-        <view class="name">{{item.name}}</view>
+        <view class="name" data-id="{{item.id}}" bindtap="goGoods">{{item.name}}</view>
         <view class="muted" wx:if="{{item.packsText}}">{{item.packsText}}</view>
         <view class="bar">
-          <text class="price">¥{{item.price}}</text>
+          <view>
+            <text class="price">¥{{item.line}}</text>
+            <view class="muted" wx:if="{{item.num>1}}">单价 ¥{{item.price}}</view>
+          </view>
           <qty value="{{item.num}}" data-key="{{item.cartKey}}" bind:change="onQty"/>
         </view>
       </view>
     </view>
-    <view class="footer card">
+    <view class="card quote">
+      <view class="pay-row"><text>商品</text><text>¥{{subtotalText}}</text></view>
+      <view class="pay-row"><text>楼栋内配送</text><text>¥0.00</text></view>
+      <view class="pay-row" wx:if="{{off}}"><text>优惠</text><text>-¥{{offText}}</text></view>
+      <view class="pay-row" wx:if="{{giftText}}"><text>赠送</text><text>{{giftText}}</text></view>
+      <view class="pay-row link" bindtap="goCoupons"><text>券</text><text>{{couponLine}} ›</text></view>
+    </view>
+    <view class="dock">
       <view>
-        <view class="muted">宿舍专送合计</view>
-        <view class="total">¥{{total}}</view>
+        <view class="muted">应付</view>
+        <view class="total">¥{{payText}}</view>
       </view>
-      <view class="btn-primary" bindtap="checkout">去结算</view>
+      <view class="btn-primary dock-btn" bindtap="checkout">去结算</view>
     </view>
   </block>
 </view>

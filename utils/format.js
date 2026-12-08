@@ -1,5 +1,11 @@
+function round2(n) {
+  const x = Number(n);
+  if (!isFinite(x)) return 0;
+  return Math.round((x + Number.EPSILON) * 100) / 100;
+}
+
 function money(n) {
-  return Number(n || 0).toFixed(2);
+  return round2(n).toFixed(2);
 }
 
 function maskPhone(phone) {
@@ -14,4 +20,4 @@ function fmtTime(ts) {
   return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
 }
 
-module.exports = { money, maskPhone, fmtTime };
+module.exports = { round2, money, maskPhone, fmtTime };

@@ -1,7 +1,7 @@
-const { calcTotal } = require("../../utils/cart");
 const { maskPhone } = require("../../utils/format");
 const { packagingOptions } = require("../../data/menu");
-const { getSelected, couponLabel } = require("../../data/coupons");
+const { getSelected } = require("../../data/coupons");
+const { quote } = require("../../utils/quote");
 const taste = require("../../utils/taste");
 const { isOpen, statusText } = require("../../utils/hours");
 
@@ -15,9 +15,20 @@ Page({
     packOpts: [],
     couponText: "暂未选券",
     couponOff: 0,
+    count: 0,
+    giftText: "",
     paying: false,
+    shopOpen: true,
     tasteLine: taste.line,
     etaText: "出餐后约 15–25 分钟（楼栋内）"
+  },
+  _quote() {
+    const app = getApp();
+    return quote({
+      items: (app.globalData && app.globalData.cart) || [],
+      coupon: getSelected(),
+      weekday: new Date().getDay()
+    });
   },
   onShow() {
     const app = getApp();
@@ -43,33 +54,39 @@ Page({
       ...p,
       on: savedPacks && typeof savedPacks[p.id] === "boolean" ? savedPacks[p.id] : !!p.default
     }));
-    const sub = calcTotal(raw);
+    const q = this._quote();
     const selected = getSelected();
-    const off = selected ? Number(selected.off || 0) : 0;
-    const pay = Math.max(0, sub - off);
     this.setData({
       cart,
-      total: sub.toFixed(2),
-      payTotal: pay.toFixed(2),
+      count: q.count,
+      total: q.subtotalText,
+      payTotal: q.payText,
       addressText: a.dorm + " " + a.room + "室 " + a.bed + (a.phone ? " · " + maskPhone(a.phone) : ""),
       packOpts,
       note: this.data.note || taste.delivery,
-      couponText: couponLabel(selected),
-      couponOff: off,
+      couponText: selected ? selected.title + " · " + q.couponReason : "暂未选券",
+      couponOff: q.couponOk ? q.off : 0,
+      giftText: q.gift,
       paying: false,
-    tasteLine: taste.line,
+      shopOpen: isOpen(),
+      tasteLine: taste.line,
       etaText: "出餐后约 15–25 分钟 · " + a.dorm + " 当面交"
     });
   },
   syncCoupon() {
+    const q = this._quote();
     const selected = getSelected();
-    const off = selected ? Number(selected.off || 0) : 0;
-    const sub = Number(this.data.total || 0);
     this.setData({
-      couponText: couponLabel(selected),
-      couponOff: off,
-      payTotal: Math.max(0, sub - off).toFixed(2)
+      count: q.count,
+      total: q.subtotalText,
+      payTotal: q.payText,
+      couponText: selected ? selected.title + " · " + q.couponReason : "暂未选券",
+      couponOff: q.couponOk ? q.off : 0,
+      giftText: q.gift
     });
+  },
+  editAddress() {
+    wx.navigateTo({ url: "/pages/address/address" });
   },
   onPackToggle(e) {
     const id = (e.detail && e.detail.id) || (e.currentTarget && e.currentTarget.dataset.id);
@@ -94,14 +111,18 @@ Page({
     });
   },
   pay() {
+    if (this.data.paying) return;
     if (!isOpen()) {
       wx.showModal({ title: "当前已打烊", content: statusText(), showCancel: false });
       return;
     }
+    const q = this._quote();
+    const a = getApp().globalData.address || {};
+    const place = [a.dorm, (a.room || "") + "室", a.bed].filter(Boolean).join(" ");
     const that = this;
     wx.showModal({
-      title: "确认提交",
-      content: "当面交送到床位 · 应付 ¥" + this.data.payTotal + "（模拟支付）",
+      title: "确认交到这张床",
+      content: [place, q.count + " 件 · 应付 ¥" + q.payText, q.couponReason, "模拟支付，不会扣真钱"].join("\n"),
       confirmText: "提交",
       success(res) {
         if (res.confirm) that.doPay();
@@ -110,19 +131,26 @@ Page({
   },
   doPay() {
     if (this.data.paying) return;
+    if (!isOpen()) {
+      wx.showModal({ title: "当前已打烊", content: statusText(), showCancel: false });
+      return;
+    }
     this.setData({ paying: true });
     const app = getApp();
     const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
     const selected = getSelected();
+    const q = this._quote();
+    let note = this.data.note || taste.delivery;
+    if (q.gift && note.indexOf(q.gift) < 0) note = note + " · " + q.gift;
     const order = {
       id: "H" + Date.now(),
       items: app.globalData.cart.slice(),
       address: app.globalData.address,
-      note: this.data.note || taste.delivery,
+      note,
       packs,
-      coupon: selected ? selected.title : "",
-      couponOff: this.data.couponOff,
-      total: this.data.payTotal,
+      coupon: selected && q.couponOk ? selected.title : "",
+      couponOff: q.couponOk ? q.off : 0,
+      total: q.payText,
       status: "paid",
       statusText: "已支付",
       createdAt: Date.now(),

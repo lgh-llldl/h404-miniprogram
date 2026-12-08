@@ -45,3 +45,15 @@
 .phone { color: #888; margin-bottom: 16rpx; }
 .tip { text-align: center; padding: 0 40rpx; font-size: 22rpx; }
 .btn-ghost { margin-top: 16rpx; }
+.unbound { margin: 16rpx 24rpx 0; background: #ffd400; color: #111; font-weight: 800; padding: 16rpx 20rpx; border-radius: 12rpx; }
+.steps { text-align: left; }
+.steps .label { font-weight: 800; margin-bottom: 8rpx; }
+.step { display: flex; gap: 16rpx; align-items: flex-start; padding: 12rpx 0; }
+.sn { width: 40rpx; height: 40rpx; border-radius: 50%; background: #111; color: #ffd400; font-weight: 900; text-align: center; line-height: 40rpx; font-size: 22rpx; flex-shrink: 0; }
+.spot-btn { margin-top: 20rpx; }
+.page.spot { background: #111; }
+.page.spot .card { background: #111; color: #ffd400; }
+.page.spot .muted { color: #ffe56a; }
+.page.spot .name, .page.spot .phone { color: #ffd400; }
+.page.spot .spot-btn { background: #ffd400; color: #111; }
+.page.spot .qr-slot { margin-left: auto; margin-right: auto; }

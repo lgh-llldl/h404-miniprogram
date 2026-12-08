@@ -1,9 +1,11 @@
 <view class="page">
-  <view class="banner muted" wx:if="{{from==='checkout'}}">点选一张券返回结算</view>
-  <view class="card coupon {{item.selected?'sel':''}}" wx:for="{{coupons}}" wx:key="id" data-cid="{{item.id}}" bindtap="select">
+  <view class="banner" wx:if="{{from==='checkout'}}">这单有 {{usableNow}} 张能用 · 点可用的返回结算</view>
+  <view class="banner" wx:elif="{{from==='cart' || from==='menu'}}">按当前已选判断 · 点一张返回</view>
+  <view class="card coupon {{item.selected?'sel':''}} {{item.usable?'':'locked'}}" wx:for="{{coupons}}" wx:key="id" data-cid="{{item.id}}" bindtap="select">
     <view class="left">
       <view class="name">{{item.title}}</view>
       <view class="muted">{{item.desc}}</view>
+      <view class="reason">{{item.reason}}</view>
       <view class="tag">{{item.tag}}</view>
     </view>
     <view class="right">

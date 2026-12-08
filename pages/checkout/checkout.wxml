@@ -1,7 +1,7 @@
 <view class="page">
   <view class="mode-lock">宿舍专送（唯一）· {{tasteLine}}</view>
-  <view class="card">
-    <view class="label">送达床位</view>
+  <view class="card" bindtap="editAddress">
+    <view class="label">送达床位 · 点此修改</view>
     <view class="addr">{{addressText}}</view>
     <view class="muted">床位核对后当面交接 · 不进柜</view>
     <view class="muted">骑手来电可能是隐私号，别挂</view>
@@ -20,7 +20,7 @@
   </view>
 
   <view class="card">
-    <view class="label">商品</view>
+    <view class="label">商品 · {{count}} 件</view>
     <view class="line" wx:for="{{cart}}" wx:key="cartKey">
       <view class="line-l">
         <text>{{item.emoji || ''}} {{item.name}} × {{item.num}}</text>
@@ -40,10 +40,17 @@
     <view class="pay-row muted"><text>商品合计</text><text>¥{{total}}</text></view>
     <view class="pay-row muted"><text>配送费（楼栋内）</text><text>¥0.00</text></view>
     <view class="pay-row muted" wx:if="{{couponOff}}"><text>优惠</text><text>-¥{{couponOff}}</text></view>
+    <view class="pay-row muted" wx:if="{{giftText}}"><text>赠送</text><text>{{giftText}}</text></view>
     <view class="pay-row">
       <text>应付</text>
       <text class="price big">¥{{payTotal}}</text>
     </view>
-    <view class="btn-primary warn {{paying?'off':''}}" bindtap="pay">{{paying?'提交中…':'提交订单（模拟支付）'}}</view>
+  </view>
+  <view class="pay-dock">
+    <view>
+      <view class="muted">{{shopOpen ? '应付 · 当面交' : '已打烊'}}</view>
+      <view class="price big">¥{{payTotal}}</view>
+    </view>
+    <view class="btn-primary warn dock-btn {{paying || !shopOpen ? 'off' : ''}}" bindtap="pay">{{paying ? '提交中…' : (shopOpen ? '提交订单' : '已打烊')}}</view>
   </view>
 </view>

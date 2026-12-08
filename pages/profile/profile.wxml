@@ -14,7 +14,7 @@
     <view class="st"><view class="n">{{taskCount}}</view><view class="muted">任务</view></view>
   </view>
 
-  <view class="card link" bindtap="goMember">床位通行码</view>
+  <view class="card link" bindtap="goMember">出示床位码</view>
   <view class="card link" bindtap="goAddress">常用床位地址</view>
   <view class="card link" bindtap="goCoupons">卡包 / 优惠券</view>
   <view class="card link" bindtap="goOrders">我的订单</view>

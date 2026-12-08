@@ -1,9 +1,10 @@
 const { categories, packagingOptions, findFood } = require("../../data/menu");
-const { calcTotal, calcCount, upsert, changeQty } = require("../../utils/cart");
+const { calcCount, upsert, changeQty } = require("../../utils/cart");
 const { pushRecentFood } = require("../../utils/recent");
 const taste = require("../../utils/taste");
 const { statusText } = require("../../utils/hours");
-const { getSelected, couponLabel } = require("../../data/coupons");
+const { getSelected } = require("../../data/coupons");
+const { quote } = require("../../utils/quote");
 const { filterMenu, countFoods, rememberSearch, recentAside, HOT_WORDS } = require("../../utils/search");
 const { shareCard } = require("../../utils/share");
 
@@ -95,14 +96,16 @@ Page({
     (this.data.viewCats || categories).forEach((c) => {
       catCounts[c.id] = c.foods.reduce((n, f) => n + (foodCounts[f.id] || 0), 0);
     });
+    const selected = getSelected();
+    const priced = quote({ items: cart, coupon: selected, weekday: new Date().getDay() });
     this.setData({
       cart,
       foodCounts,
       catCounts,
       count: calcCount(cart),
-      total: calcTotal(cart).toFixed(2),
+      total: priced.payText,
       drawer: calcCount(cart) === 0 ? false : this.data.drawer,
-      couponHint: couponLabel(getSelected())
+      couponHint: selected ? priced.couponReason : "暂未选券"
     });
   },
   openSheet(e) {
@@ -230,6 +233,9 @@ Page({
     if (this.data.count <= 0) return;
     this.setData({ drawer: !this.data.drawer, sheet: false });
   },
+  goCoupons() {
+    wx.navigateTo({ url: "/pages/coupons/coupons?from=menu" });
+  },
   goCheckout() {
     const a = getApp().globalData.address;
     if (!a) {
@@ -290,27 +296,23 @@ Page({
     });
   },
   measureSections() {
-    const run = () => {
-      wx.createSelectorQuery()
-        .selectAll(".block")
-        .boundingClientRect()
-        .select(".list")
-        .boundingClientRect()
-        .select(".list")
-        .scrollOffset()
-        .exec((res) => {
-          const blocks = (res && res[0]) || [];
-          const list = res && res[1];
-          const scroll = res && res[2];
-          if (!list || !blocks.length) {
-            this._offsets = [];
-            return;
-          }
-          const base = (scroll && scroll.scrollTop) || 0;
-          this._offsets = blocks.map((b) => b.top - list.top + base);
-        });
-    };
-    setTimeout(run, 60);
+    setTimeout(() => {
+      const query = wx.createSelectorQuery();
+      query.selectAll(".block").boundingClientRect();
+      query.select(".list").boundingClientRect();
+      query.select(".list").scrollOffset();
+      query.exec((res) => {
+        const blocks = (res && res[0]) || [];
+        const list = res && res[1];
+        const scroll = res && res[2];
+        if (!list || !blocks.length) {
+          this._offsets = [];
+          return;
+        }
+        const base = (scroll && scroll.scrollTop) || 0;
+        this._offsets = blocks.map((b) => b.top - list.top + base);
+      });
+    }, 60);
   },
   onListScroll(e) {
     const top = (e.detail && e.detail.scrollTop) || 0;

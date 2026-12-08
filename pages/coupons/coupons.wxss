@@ -8,6 +8,8 @@
 .tag { display: inline-block; background: #ffd400; color: #111; font-size: 22rpx; padding: 4rpx 12rpx; border-radius: 8rpx; font-weight: 800; }
 
 .banner{margin:16rpx 24rpx;padding:16rpx 20rpx;background:#fff8d6;border-radius:12rpx;font-weight:700}
+.reason{margin-top:8rpx;color:#8a6a00;font-size:22rpx;font-weight:700}
+.coupon.locked{opacity:.72}
 .coupon.sel{border:2rpx solid #ffd400;background:#fffdf0}
 .btn.use{background:#ffd400;color:#111;margin-top:8rpx}
 .right .btn{display:block}

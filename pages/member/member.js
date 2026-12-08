@@ -1,8 +1,23 @@
 const taste = require("../../utils/taste");
 const { drawBedQr } = require("../../utils/qrdraw");
+const { maskPhone } = require("../../utils/format");
+const { shareCard } = require("../../utils/share");
 
 Page({
-  data: { address: null, codeId: "----", maskPhone: "", lastCred: "", tasteLine: taste.line, qrImage: "" },
+  data: {
+    address: null,
+    codeId: "----",
+    maskedPhone: "",
+    lastCred: "",
+    tasteLine: taste.line,
+    qrImage: "",
+    spotlight: false,
+    steps: [
+      "骑手到门口先别挂，可能是隐私号",
+      "把这页床位码亮给他看，或读下面的号码",
+      "核对寝室和床位后当面拿走，不进柜"
+    ]
+  },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 2 });
@@ -19,7 +34,7 @@ Page({
     this.setData({
       address,
       codeId,
-      maskPhone: phone ? phone.slice(-4) : "",
+      maskedPhone: phone ? maskPhone(phone) : "",
       lastCred: orders[0] ? (orders[0].cred || orders[0].id) : ""
     });
     this.paintQr();
@@ -40,18 +55,41 @@ Page({
     wx.navigateTo({ url: "/pages/address/address" });
   },
   copyCode() {
+    const a = this.data.address;
+    const place = a ? " " + a.dorm + a.room + "室" + a.bed : "";
     wx.setClipboardData({
-      data: "H404床位码 " + this.data.codeId + (this.data.address ? (" " + this.data.address.dorm + this.data.address.room + this.data.address.bed) : "")
+      data: "H404床位核对 " + this.data.codeId + place + " · 当面交不进柜"
     });
   },
   onShareAppMessage() {
-    return { title: "H404 床位码 · 当面交核对", path: "/pages/member/member" };
+    const a = this.data.address;
+    return shareCard("bed", {
+      bound: !!a,
+      place: a ? a.dorm + " " + a.room + "室 " + a.bed : ""
+    });
   },
-  brighten() {
+  raiseBrightness(silent) {
     wx.setScreenBrightness({
       value: 1,
-      fail: () => wx.showToast({ title: "请手动调高亮度", icon: "none" })
+      fail: () => {
+        if (!silent) wx.showToast({ title: "请手动把亮度拉满", icon: "none" });
+      },
+      success: () => {
+        if (!silent) wx.showToast({ title: "已把亮度拉高", icon: "none" });
+      }
     });
-    wx.showToast({ title: "已尽量调亮", icon: "none" });
+  },
+  brighten() {
+    this.raiseBrightness(false);
+  },
+  toggleSpot() {
+    const spotlight = !this.data.spotlight;
+    this.setData({ spotlight });
+    wx.setNavigationBarColor({
+      frontColor: "#ffffff",
+      backgroundColor: spotlight ? "#000000" : "#111111",
+      fail() {}
+    });
+    if (spotlight) this.raiseBrightness(true);
   }
 });
