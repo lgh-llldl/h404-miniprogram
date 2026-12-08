@@ -12,5 +12,6 @@ Page({
       { q: "床位码给谁看？", a: "骑手到门口出示。核对寝室和床位后当面交，不进柜。" }
     ]
   },
-  goMenu(){ wx.navigateTo({ url: "/pages/menu/menu" }); }
+  goMenu(){ wx.navigateTo({ url: "/pages/menu/menu" }); },
+  goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); }
 });

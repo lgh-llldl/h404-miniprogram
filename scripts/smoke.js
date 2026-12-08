@@ -124,4 +124,7 @@ const rows = coupons.annotate([c2], { subtotal: 3, items: [], weekday: 1 });
 assert.strictEqual(rows[0].usable, false);
 assert.ok(fs.existsSync(require("path").join(__dirname,"../pages/packaging/packaging.js")));
 assert.ok(filterMenu(categories, "红茶").some((c) => c.foods.some((f) => f.id === "drink-tea")));
+const tips=require("../data/tips");
+assert.ok(tips.dormTips.length>=3);
+assert.ok(tips.randomTip().length>2);
 console.log("smoke ok");

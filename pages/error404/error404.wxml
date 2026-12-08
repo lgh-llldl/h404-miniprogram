@@ -3,4 +3,5 @@
   <view class="name">页面崩溃了</view>
   <view class="muted">{{tip}}</view>
   <view class="btn-primary" bindtap="goHome">回首页</view>
+  <view class="btn-ghost" style="margin:24rpx" bindtap="goPackaging">看履约说明</view>
 </view>
