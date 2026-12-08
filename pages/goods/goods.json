@@ -1,4 +1,4 @@
 {
   "navigationBarTitleText": "商品",
-  "usingComponents": {}
+  "usingComponents": { "pack-bar": "/components/pack-bar/pack-bar" }
 }

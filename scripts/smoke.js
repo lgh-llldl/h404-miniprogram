@@ -37,4 +37,5 @@ const taste=require("../utils/taste");
 assert.ok(taste.line.includes("当面交"));
 const fs=require("fs");
 assert.ok(fs.existsSync(require("path").join(__dirname,"../components/cart-drawer/cart-drawer.js")));
+assert.ok(fs.existsSync(require("path").join(__dirname,"../components/pack-bar/pack-bar.js")));
 console.log("smoke ok");

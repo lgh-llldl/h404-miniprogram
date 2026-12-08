@@ -1,0 +1,7 @@
+
+.label{font-weight:800;margin-bottom:8rpx}
+.tip{margin-bottom:8rpx}
+.row{display:flex;align-items:center;gap:16rpx;padding:14rpx 0}
+.check{width:40rpx;height:40rpx;border-radius:8rpx;border:2rpx solid #111;text-align:center;line-height:36rpx;font-size:24rpx}
+.check.on{background:#ffd400;font-weight:900}
+.muted{color:#888;font-size:24rpx}

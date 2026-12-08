@@ -1,0 +1,8 @@
+<view class="wrap">
+  <view class="label">{{title}}</view>
+  <view class="muted tip" wx:if="{{tip}}">{{tip}}</view>
+  <view class="row" wx:for="{{options}}" wx:key="id" data-id="{{item.id}}" bindtap="onToggle">
+    <view class="check {{item.on?'on':''}}">{{item.on?'✓':''}}</view>
+    <text>{{item.label}}</text>
+  </view>
+</view>

@@ -9,14 +9,8 @@
   </view>
 
   <view class="card">
-    <view class="label">履约与分装</view>
-    <view class="muted pack-merge">可按单改；默认当面交/分装保脆</view>
-    <view class="pack-row" wx:for="{{packOpts}}" wx:key="id" data-id="{{item.id}}" bindtap="togglePack">
-      <view class="check {{item.on?'on':''}}">{{item.on?'✓':''}}</view>
-      <text>{{item.label}}</text>
-    </view>
+    <pack-bar title="履约与分装" tip="可按单改；默认当面交/分装保脆" options="{{packOpts}}" bind:toggle="onPackToggle" />
   </view>
-
   <view class="card row" bindtap="goCoupons">
     <view>
       <view class="label">优惠券</view>

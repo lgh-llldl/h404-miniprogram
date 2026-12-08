@@ -27,6 +27,10 @@ Page({
     });
     wx.setNavigationBarTitle({ title: food.name });
   },
+  onPackToggle(e) {
+    const id = (e.detail && e.detail.id) || e.currentTarget.dataset.id;
+    this.togglePack({ currentTarget: { dataset: { id } } });
+  },
   togglePack(e) {
     const id = e.currentTarget.dataset.id;
     const packOpts = this.data.packOpts.map((p) =>
