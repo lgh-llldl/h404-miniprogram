@@ -2,6 +2,7 @@ const { findFood, packagingOptions } = require("../../data/menu");
 const { upsert } = require("../../utils/cart");
 const { closedNotice } = require("../../utils/hours");
 const { pushRecentFood } = require("../../utils/recent");
+const { describeGoods } = require("../../utils/goodsState");
 
 Page({
   data: {
@@ -11,7 +12,9 @@ Page({
     packOpts: [],
     imgErr: false,
     shopOpen: true,
-    closedBanner: ""
+    closedBanner: "",
+    missingTitle: "这道餐不在菜单里",
+    missingSub: "回菜单再选"
   },
   onImgErr() {
     this.setData({ imgErr: true });
@@ -21,9 +24,11 @@ Page({
     this.setData({ shopOpen: notice.open, closedBanner: notice.open ? "" : notice.content });
   },
   onLoad(q) {
-    const food = findFood(q.id);
-    if (!food) {
-      wx.showToast({ title: "商品不存在", icon: "none" });
+    const food = findFood(q && q.id);
+    const view = describeGoods(food);
+    if (!view.ok) {
+      this.setData({ food: null, missingTitle: view.title, missingSub: view.sub });
+      wx.setNavigationBarTitle({ title: "菜单里没有" });
       return;
     }
     const packOpts = packagingOptions.map((p) => ({ ...p, on: !!p.default }));
@@ -53,7 +58,11 @@ Page({
     const num = this.data.num + 1;
     this.setData({ num, line: (num * Number(this.data.food.price)).toFixed(2) });
   },
+  goMenu() {
+    wx.navigateBack({ fail: () => wx.navigateTo({ url: "/pages/menu/menu" }) });
+  },
   add() {
+    if (!this.data.food) return;
     const notice = closedNotice();
     if (!notice.open) {
       wx.showModal({ title: notice.title, content: notice.content, showCancel: false });

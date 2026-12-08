@@ -6,3 +6,4 @@
 .st { flex: 1; text-align: center; }
 .st .n { font-size: 36rpx; font-weight: 900; }
 .link { font-weight: 700; }
+.link .muted { font-weight: 500; margin-top: 6rpx; }

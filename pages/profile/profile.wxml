@@ -9,17 +9,35 @@
   </view>
 
   <view class="stats card">
-    <view class="st"><view class="n">{{orderCount}}</view><view class="muted">订单</view></view>
-    <view class="st"><view class="n">{{couponCount}}</view><view class="muted">已领券</view></view>
-    <view class="st"><view class="n">{{taskCount}}</view><view class="muted">任务</view></view>
+    <view class="st" bindtap="goOrders"><view class="n">{{orderCount}}</view><view class="muted">订单</view></view>
+    <view class="st" bindtap="goCoupons"><view class="n">{{couponCount}}</view><view class="muted">已领券</view></view>
+    <view class="st" bindtap="goPlay"><view class="n">{{taskCount}}</view><view class="muted">任务</view></view>
   </view>
 
-  <view class="card link" bindtap="goMember">床位通行码</view>
-  <view class="card link" bindtap="goAddress">常用床位地址</view>
-  <view class="card link" bindtap="goCoupons">卡包 / 优惠券</view>
-  <view class="card link" bindtap="goOrders">我的订单</view>
-  <view class="card link" bindtap="goPlay">轻玩法</view>
-  <view class="card link" bindtap="goTickets">少餐退补记录</view>
+  <view class="card link" bindtap="goMember">
+    <view>出示床位码</view>
+    <view class="muted">{{bedText}} · {{bedHint}}</view>
+  </view>
+  <view class="card link" bindtap="goAddress">
+    <view>常用床位</view>
+    <view class="muted">改楼栋、寝室或床</view>
+  </view>
+  <view class="card link" bindtap="goCoupons">
+    <view>卡包</view>
+    <view class="muted">{{couponHint}}</view>
+  </view>
+  <view class="card link" bindtap="goOrders">
+    <view>我的订单</view>
+    <view class="muted">{{orderHint}}</view>
+  </view>
+  <view class="card link" bindtap="goPlay">
+    <view>轻玩法</view>
+    <view class="muted">每天抽 1 次，不扣钱</view>
+  </view>
+  <view class="card link" bindtap="goTickets">
+    <view>少餐退补</view>
+    <view class="muted">{{ticketHint}}</view>
+  </view>
   <view class="card link" bindtap="goPackaging">履约与分装说明</view>
   <view class="card link" bindtap="goHelp">常见问题</view>
   <view class="card link" bindtap="goCaptain">本栋楼长招募</view>

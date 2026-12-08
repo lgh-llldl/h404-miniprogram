@@ -4,5 +4,7 @@
     <view class="muted">{{item.a}}</view>
   </view>
   <view class="btn-primary" bindtap="goMenu">去点餐</view>
+  <view class="btn-ghost" style="margin:24rpx" bindtap="goCoupons">去卡包领券</view>
+  <view class="btn-ghost" style="margin:24rpx" bindtap="goMember">出示床位码</view>
   <view class="btn-ghost" style="margin:24rpx" bindtap="goPackaging">履约与分装说明</view>
 </view>
