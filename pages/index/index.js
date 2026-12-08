@@ -4,7 +4,15 @@ Page({
   data: {
     highlights: [],
     dormText: "未绑定宿舍床位 · 点此设置",
-    lastOrder: null
+    lastOrder: null,
+    imgErr: {}
+  },
+  onImgErr(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id || this.data.imgErr[id]) return;
+    const imgErr = Object.assign({}, this.data.imgErr);
+    imgErr[id] = true;
+    this.setData({ imgErr });
   },
   onShow() {
     const a = getApp().globalData.address;

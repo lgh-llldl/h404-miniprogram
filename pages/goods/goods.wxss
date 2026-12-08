@@ -1,5 +1,5 @@
 .hero{margin:24rpx;padding:40rpx 24rpx;background:#111;color:#fff;border-radius:24rpx;text-align:center}
-.pic{width:160rpx;height:160rpx;margin:0 auto 16rpx;border-radius:24rpx;background:#222;color:#ffd400;display:flex;align-items:center;justify-content:center;font-size:72rpx}
+.pic{width:200rpx;height:200rpx;margin:0 auto 16rpx;border-radius:28rpx;background:#fff6d6;color:#111;display:flex;align-items:center;justify-content:center;font-size:88rpx}
 .name{font-size:40rpx;font-weight:900}
 .price{font-size:44rpx;font-weight:900;color:#ffd400;margin:12rpx 0}
 .hero .muted{color:#bbb}
@@ -16,4 +16,4 @@
 .page{padding-bottom:160rpx}
 
 .pic{position:relative;overflow:hidden}
-.pic-img{position:absolute;inset:0;width:100%;height:100%;opacity:.35}
+.pic-img{position:absolute;inset:0;width:100%;height:100%}

@@ -85,8 +85,8 @@
   <view class="section">人气桶装</view>
   <view class="card food-card" wx:for="{{highlights}}" wx:key="id" data-id="{{item.id}}" bindtap="goMenu">
     <view class="emoji">
-      <image class="emoji-img" src="/assets/foods/{{item.id}}.png" mode="aspectFill"/>
-      <text>{{item.emoji || '🍗'}}</text>
+      <image wx:if="{{!imgErr[item.id]}}" class="emoji-img" src="/assets/foods/{{item.id}}.png" mode="aspectFill" data-id="{{item.id}}" binderror="onImgErr"/>
+      <text wx:else>{{item.emoji || '🍗'}}</text>
     </view>
     <view class="row grow">
       <view>
