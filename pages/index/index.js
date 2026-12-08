@@ -3,6 +3,8 @@ const taste = require("../../utils/taste");
 const { statusText, isOpen } = require("../../utils/hours");
 const { claimedCount } = require("../../data/coupons");
 const { getRecentFoods } = require("../../utils/recent");
+const { randomTip } = require("../../data/tips");
+const { shareCard } = require("../../utils/share");
 
 Page({
   data: {
@@ -16,6 +18,7 @@ Page({
     hoursText: statusText(),
     shopOpen: true,
     annText: "",
+    dormTip: "",
     imgErr: {}
   },
   onImgErr(e) {
@@ -31,7 +34,7 @@ Page({
       dormText: a ? `${a.dorm} · ${a.room}室 · ${a.bed}` : "未绑定宿舍床位 · 点此设置"
     });
     const hour = new Date().getHours();
-    this.setData({ nightHint: hour >= 21 || hour < 5, couponCount: claimedCount(), hoursText: statusText(hour), shopOpen: isOpen(hour), annText: isOpen(hour) ? (taste.hook + " · " + taste.line) : statusText(hour) });
+    this.setData({ nightHint: hour >= 21 || hour < 5, couponCount: claimedCount(), hoursText: statusText(hour), shopOpen: isOpen(hour), annText: isOpen(hour) ? (taste.hook + " · " + taste.line) : statusText(hour), dormTip: randomTip() });
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0 });
     }
@@ -53,10 +56,7 @@ Page({
   goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
   onShareAppMessage() {
-    return {
-      title: "H404 " + taste.hook + " · " + taste.line,
-      path: "/pages/index/index"
-    };
+    return shareCard("home");
   },
   reorderLast() {
     const o = this.data.lastOrder;

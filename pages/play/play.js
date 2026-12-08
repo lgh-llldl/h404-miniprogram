@@ -3,6 +3,7 @@ const { statusText } = require("../../utils/hours");
 const { dorms } = require("../../data/dorms");
 const { dayKey, alreadyDrawn, drawPrize, lotteryHint } = require("../../utils/lottery");
 const { STUDENT_STEPS } = require("../../utils/handoff");
+const { shareCard } = require("../../utils/share");
 const TASKS = [
   { id: "dorm", title: "任务：请一寝室吃", desc: "完成后发崩溃星期三券（人工核销）", cta: "去卡券", done: false },
   { id: "lid", title: "任务：扫盒盖码复购", desc: "扫盒盖上的码，再来一单", cta: "去点餐", done: false },
@@ -73,7 +74,7 @@ Page({
   },
   goWed() { wx.navigateTo({ url: "/pages/menu/menu?cat=wed" }); },
   onShareAppMessage() {
-    return { title: "H404 崩溃星期三 · 当面交到床", path: "/pages/play/play" };
+    return shareCard("play");
   },
   toastJoin() {
     wx.showToast({ title: "群二维码还没贴，班长贴在楼道后再进", icon: "none" });

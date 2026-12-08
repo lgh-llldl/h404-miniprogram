@@ -1,6 +1,7 @@
 const taste = require("../../utils/taste");
 const { statusText, closedNotice } = require("../../utils/hours");
 const { randomTip } = require("../../data/tips");
+const { shareCard } = require("../../utils/share");
 const { STUDENT_STEPS } = require("../../utils/handoff");
 Page({
   data: {
@@ -22,6 +23,6 @@ Page({
   goMenu(){ wx.navigateTo({ url: "/pages/menu/menu" }); },
   goHelp(){ wx.navigateTo({ url: "/pages/help/help" }); },
   onShareAppMessage(){
-    return { title: "H404 " + taste.line, path: "/pages/packaging/packaging" };
+    return shareCard("packaging");
   }
 });
