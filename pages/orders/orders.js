@@ -8,7 +8,8 @@ Page({
     const orders = (wx.getStorageSync("h404_orders") || []).map((o) => ({
       ...o,
       summary: (o.items || []).map((i) => i.name).slice(0, 3).join(" · "),
-      timeText: fmtTime(o.createdAt)
+      timeText: fmtTime(o.createdAt),
+      tagClass: o.status === "delivered" ? "done" : "active"
     }));
     this.setData({ orders });
     this.applyFilter(this.data.filter);

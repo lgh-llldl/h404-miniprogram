@@ -17,11 +17,7 @@
         <view class="muted" wx:if="{{item.packsText}}">{{item.packsText}}</view>
         <view class="bar">
           <text class="price">¥{{item.price}}</text>
-          <view class="qty">
-            <text class="op" data-key="{{item.cartKey}}" data-delta="-1" bindtap="change">−</text>
-            <text>{{item.num}}</text>
-            <text class="op" data-key="{{item.cartKey}}" data-delta="1" bindtap="change">+</text>
-          </view>
+          <qty value="{{item.num}}" data-key="{{item.cartKey}}" bind:change="onQty"/>
         </view>
       </view>
     </view>

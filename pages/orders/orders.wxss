@@ -8,3 +8,6 @@
 .bottom { margin-top: 16rpx; }
 .tag { background: #ffd400; color: #111; font-size: 20rpx; padding: 4rpx 10rpx; border-radius: 8rpx; font-weight: 700; }
 .name { font-weight: 800; }
+
+.tag.active{background:#111;color:#ffd400}
+.tag.done{background:#e8e8e8;color:#666}

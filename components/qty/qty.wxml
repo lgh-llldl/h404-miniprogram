@@ -1,0 +1,5 @@
+<view class="ops">
+  <view class="op minus" catchtap="onMinus">−</view>
+  <text class="n">{{value}}</text>
+  <view class="op plus" catchtap="onPlus">+</view>
+</view>

@@ -11,6 +11,14 @@ Page({
     }));
     this.setData({ cart, total: calcTotal(cart).toFixed(2) });
   },
+  onQty(e) {
+    const key = e.currentTarget.dataset.key;
+    const delta = e.detail.delta;
+    const app = getApp();
+    const cart = require("../../utils/cart").changeQty(app.globalData.cart.slice(), key, delta);
+    app.saveCart(cart);
+    this.sync();
+  },
   change(e) {
     const { key, delta } = e.currentTarget.dataset;
     const app = getApp();
