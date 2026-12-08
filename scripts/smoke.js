@@ -33,4 +33,6 @@ assert.strictEqual(coupons.getSelected("c2").off, 2);
 assert.strictEqual(coupons.couponLabel(null), "暂未选券");
 assert.strictEqual(coupons.couponLabel(coupons.getSelected("c2")), "新客独行盒减 2 元 -¥2");
 assert.strictEqual(coupons.couponLabel(coupons.getSelected("c1")), "崩溃星期三 · 四人桶券");
+const taste=require("../utils/taste");
+assert.ok(taste.line.includes("当面交"));
 console.log("smoke ok");

@@ -2,6 +2,7 @@ App({
   globalData: {
     brand: "H404",
     hook: "崩溃星期三",
+    taste: require("./utils/taste"),
     dormCount: 4,
     cart: [],
     address: null
