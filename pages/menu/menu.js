@@ -211,7 +211,9 @@ Page({
   },
   toggleDrawer() {
     if (this.data.count <= 0) return;
-    this.setData({ drawer: !this.data.drawer, sheet: false });
+    const open = !this.data.drawer;
+    if (open) { try { wx.vibrateShort({ type: "light" }); } catch (e) {} }
+    this.setData({ drawer: open, sheet: false });
   },
   goCheckout() {
     const a = getApp().globalData.address;

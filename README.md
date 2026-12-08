@@ -42,3 +42,9 @@ SKU 见 `data/menu.js`。
 - `components/cart-drawer` 点餐购物车抽屉
 - `components/pack-bar` 履约分装开关
 - `components/qty` 数量步进
+
+## 工具
+
+- `utils/taste.js` 履约文案
+- `utils/hours.js` 营业时段
+- `utils/demo.js` 内测种子数据
