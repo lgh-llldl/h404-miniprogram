@@ -300,4 +300,47 @@ assert.ok(read("pages/member/member.wxml").includes('open-type="share"'));
 ["pages/play/play.wxml", "pages/orders/orders.wxml", "pages/profile/profile.wxml", "custom-tab-bar/index.wxml"].forEach((rel) => {
   assert.strictEqual((read(rel).match(/<button/g) || []).length, 0, rel);
 });
+const theme = require("../utils/theme");
+const tokenWxss = fs.readFileSync(require("path").join(__dirname, "../styles/tokens.wxss"), "utf8");
+const patternWxss = fs.readFileSync(require("path").join(__dirname, "../styles/patterns.wxss"), "utf8");
+const appWxss = fs.readFileSync(require("path").join(__dirname, "../app.wxss"), "utf8");
+Object.keys(theme.cssVars).forEach((name) => {
+  assert.ok(tokenWxss.indexOf(theme.cssDecl(name)) >= 0, theme.cssDecl(name));
+});
+["--h404-red: #e10613;", "--h404-cream: #fff6f2;", "--h404-promo: #2a1214;", "--h404-blush: #ffe4dc;", "--h404-promo-ink: #fff6f1;"].forEach((line) => {
+  assert.ok(tokenWxss.indexOf(line) >= 0, line);
+});
+theme.BLOCKED_HEX.forEach((hex) => {
+  assert.ok(tokenWxss.toUpperCase().indexOf(hex) < 0, hex);
+  assert.ok(theme.themeBlob().toUpperCase().indexOf(hex) < 0, hex);
+});
+assert.ok(!theme.BANNED.test(theme.themeBlob()));
+assert.ok(appWxss.indexOf("styles/tokens.wxss") >= 0);
+assert.ok(appWxss.indexOf(".btn-order") >= 0);
+assert.ok(appWxss.indexOf(".promo-dark") >= 0);
+const slots = theme.homeSlots();
+assert.strictEqual(slots.swipe, false);
+slots.fulfill.forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
+slots.features.forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
+assert.ok(homeWxml.indexOf(slots.promoKicker) > 0);
+assert.ok(homeWxml.indexOf(slots.promoTitle) > 0);
+assert.ok(homeWxml.indexOf("ui-hero") < 0);
+assert.strictEqual(theme.colors.red, "#e10613");
+assert.strictEqual(theme.colors.cream, "#fff6f2");
+assert.strictEqual(theme.colors.promo, "#2a1214");
+assert.strictEqual(theme.colors.gold, "#f0b429");
+assert.strictEqual(theme.gradientCss("missing"), theme.cssVars["grad-night"]);
+assert.strictEqual(theme.decorAt(0).id, "lantern");
+theme.patterns.forEach((pattern) => {
+  pattern.classes.forEach((cls) => assert.ok(patternWxss.indexOf("." + cls) >= 0, cls));
+});
+theme.decors.forEach((decor) => {
+  const svgPath = require("path").join(__dirname, "../assets/decor", decor.id + ".svg");
+  const svg = fs.readFileSync(svgPath, "utf8");
+  assert.ok(svg.indexOf("<svg") >= 0);
+  assert.ok(!theme.BANNED.test(svg + decor.note));
+});
+["ui-hero", "ui-chips", "ui-modes", "ui-features", "ui-member", "ui-promo", "ui-product", "hero-deco"].forEach((name) => {
+  assert.ok(fs.existsSync(require("path").join(__dirname, "../components", name, name + ".wxml")), name);
+});
 console.log("smoke ok");

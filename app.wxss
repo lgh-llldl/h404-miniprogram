@@ -1,11 +1,8 @@
+@import "./styles/tokens.wxss";
+@import "./styles/patterns.wxss";
+
 /* H404 dorm-first: 当面交 · 不进柜 · 分装保脆 */
 page {
-  --h404-ink: #111111;
-  --h404-yellow: #ffd400;
-  --h404-bg: #f5f5f5;
-  --h404-muted: #888888;
-  --h404-card: #ffffff;
-  --h404-radius: 16rpx;
   background: var(--h404-bg);
   color: var(--h404-ink);
   font-size: 28rpx;
@@ -47,20 +44,6 @@ page {
 .name { font-weight: 800; }
 .safe-bottom { padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
 
-/* Order-flow tokens. Existing ink/yellow stays for other pages. */
-page {
-  --h404-red: #e10613;
-  --h404-red-deep: #9d0812;
-  --h404-red-soft: #fff1ec;
-  --h404-cream: #fff6f2;
-  --h404-blush: #ffe4dc;
-  --h404-promo: #2a1214;
-  --h404-promo-2: #6e1520;
-  --h404-promo-ink: #fff6f1;
-  --h404-warm: #c4512a;
-  --h404-line: #f0e2dc;
-  --h404-muted-warm: #8d6f68;
-}
 .btn-order {
   background: var(--h404-red);
   color: #fff;

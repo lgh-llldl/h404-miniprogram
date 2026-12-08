@@ -1,0 +1,19 @@
+<view class="h404-theme">
+  <view class="h404-section" wx:if="{{title}}">{{title}}</view>
+  <view class="h404-modes">
+    <view
+      class="h404-mode {{item.on ? 'on' : ''}}"
+      wx:for="{{items}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="onPick"
+    >
+      <view class="h404-mode-mark">{{item.mark}}</view>
+      <view class="h404-mode-copy">
+        <view class="h404-mode-title">{{item.title}}</view>
+        <view class="h404-mode-sub">{{item.sub}}</view>
+      </view>
+      <view class="h404-mode-go">›</view>
+    </view>
+  </view>
+</view>
