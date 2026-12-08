@@ -28,6 +28,12 @@ Page({
   goMember() { wx.switchTab({ url: "/pages/member/member" }); },
   goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
+  onShareAppMessage() {
+    return {
+      title: "H404 崩溃星期三 · 宿舍床位当面交",
+      path: "/pages/index/index"
+    };
+  },
   reorderLast() {
     const o = this.data.lastOrder;
     if (!o) return;

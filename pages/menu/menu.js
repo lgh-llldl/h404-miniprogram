@@ -125,6 +125,7 @@ Page({
     app.saveCart(cart);
     this.setData({ sheet: false });
     this.refreshCart();
+    try { wx.vibrateShort({ type: "light" }); } catch (e) {}
     wx.showToast({ title: "已加入", icon: "success" });
   },
   changeLine(e) {

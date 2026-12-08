@@ -52,6 +52,7 @@ Page({
       num: this.data.num
     });
     app.saveCart(cart);
+    try { wx.vibrateShort({ type: "light" }); } catch (e) {}
     wx.showToast({ title: "已加入", icon: "success" });
     setTimeout(() => wx.navigateBack({ fail: () => wx.navigateTo({ url: "/pages/menu/menu" }) }), 400);
   }

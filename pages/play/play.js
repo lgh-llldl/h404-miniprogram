@@ -13,7 +13,9 @@ Page({
     dorms: ["1号楼", "2号楼", "3号楼", "4号楼"],
     tasks: TASKS,
     lotResult: "",
-    drawnToday: false
+    drawnToday: false,
+    isWed: false,
+    wedHint: ""
   },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
@@ -23,10 +25,13 @@ Page({
     const tasks = TASKS.map((t) => ({ ...t, done: !!doneMap[t.id] }));
     const day = new Date().toISOString().slice(0, 10);
     const lot = wx.getStorageSync("h404_lot") || {};
+    const isWed = new Date().getDay() === 3;
     this.setData({
       tasks,
       drawnToday: lot.day === day,
-      lotResult: lot.day === day ? lot.result : ""
+      lotResult: lot.day === day ? lot.result : "",
+      isWed,
+      wedHint: isWed ? "今天就是崩溃星期三 · 抽签+点桶更应景" : "周三开放主推节奏 · 也可先抽签攒券"
     });
   },
   drawLot() {
