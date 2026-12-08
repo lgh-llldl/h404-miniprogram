@@ -57,6 +57,13 @@
     <view class="tag">V我39.9</view>
   </view>
 
+  <view class="card banner soft" wx:if="{{nightHint}}" bindtap="goMenu">
+    <view>
+      <view class="tag">夜宵</view>
+      <view class="name">夜修补给可点</view>
+      <view class="muted">{{tasteLine}} · 热食到床</view>
+    </view>
+  </view>
   <view class="card dark">
     <view class="tag">冬</view>
     <view class="name">不出门 · 热食到床</view>

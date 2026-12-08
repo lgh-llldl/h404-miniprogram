@@ -9,6 +9,7 @@ Page({
     lastOrder: null,
     recentFoods: [],
     tasteLine: taste.line,
+    nightHint: false,
     imgErr: {}
   },
   onImgErr(e) {
@@ -23,6 +24,8 @@ Page({
     this.setData({
       dormText: a ? `${a.dorm} · ${a.room}室 · ${a.bed}` : "未绑定宿舍床位 · 点此设置"
     });
+    const hour = new Date().getHours();
+    this.setData({ nightHint: hour >= 21 || hour < 5 });
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0 });
     }

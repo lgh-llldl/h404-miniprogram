@@ -1,6 +1,6 @@
 <view class="page">
   <view class="card">
-    <view class="banner">仅宿舍床位 · 当面交 · 不进柜 · 不支持校外</view>
+    <view class="banner">仅宿舍床位 · {{tasteLine}} · 不支持校外</view>
     <view class="muted">手机仅履约核对，不进群公告</view>
     <view class="label">宿舍楼（4 栋）</view>
     <view class="chips">

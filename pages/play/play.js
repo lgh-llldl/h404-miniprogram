@@ -1,3 +1,4 @@
+const taste = require("../../utils/taste");
 const { dorms } = require("../../data/dorms");
 
 function localDay() {
@@ -22,6 +23,8 @@ Page({
     lotResult: "",
     drawnToday: false,
     isWed: false,
+    hook: taste.hook,
+    tasteLine: taste.line,
     wedHint: ""
   },
   onShow() {

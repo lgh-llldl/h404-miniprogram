@@ -1,3 +1,4 @@
+const taste = require("../../utils/taste");
 const { dorms } = require("../../data/dorms");
 Page({
   data: {
@@ -6,7 +7,8 @@ Page({
     room: "",
     bed: "",
     phone: "",
-    next: ""
+    next: "",
+    tasteLine: taste.line
   },
   onLoad(query) {
     this.setData({ next: query.next || "" });
