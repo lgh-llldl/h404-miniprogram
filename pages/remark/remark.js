@@ -1,10 +1,11 @@
+const taste = require("../../utils/taste");
 Page({
   data: {
     note: "",
-    presets: ["当面交 · 不进柜", "放到寝室门口敲门", "找楼长交接", "少打电话发微信", "不要辣", "多拿酱", "酱薯条分装保脆"]
+    presets: [taste.delivery, "放到寝室门口敲门", "找楼长交接", "少打电话发微信", "不要辣", "多拿酱", "酱薯条分装保脆"]
   },
   onLoad(q) {
-    this.setData({ note: decodeURIComponent(q.note || "") || "当面交 · 不进柜" });
+    this.setData({ note: decodeURIComponent(q.note || "") || taste.delivery });
   },
   pick(e) {
     const t = e.currentTarget.dataset.t;

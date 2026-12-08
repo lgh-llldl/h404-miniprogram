@@ -1,7 +1,8 @@
+const taste = require("../../utils/taste");
 const { listCoupons, COUPONS } = require("../../data/coupons");
 
 Page({
-  data: { coupons: [], from: "", selectedId: "" },
+  data: { coupons: [], from: "", selectedId: "", tasteLine: taste.line },
   onLoad(q) {
     this._from = (q && q.from) || "";
     this.setData({ from: this._from });
