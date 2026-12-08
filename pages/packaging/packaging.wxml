@@ -10,6 +10,10 @@
     <view class="h">当面交四步</view>
     <view class="muted" wx:for="{{steps}}" wx:key="*this">{{index+1}}. {{item}}</view>
   </view>
+  <view class="card">
+    <view class="h">楼长职责摘要</view>
+    <view class="muted" wx:for="{{duties}}" wx:key="*this">· {{item}}</view>
+  </view>
   <view class="card" wx:for="{{items}}" wx:key="t">
     <view class="h">{{item.t}}</view>
     <view class="muted">{{item.d}}</view>
