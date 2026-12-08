@@ -4,6 +4,7 @@
     <view class="muted">宿舍专送唯一履约。热食到床，减少偷拿与受潮。</view>
     <view class="muted">{{hoursText}}</view>
     <view class="muted">小贴士：{{tip}}</view>
+    <view class="muted" wx:if="{{!closed.open}}">{{closed.content}}</view>
   </view>
   <view class="card" wx:for="{{items}}" wx:key="t">
     <view class="h">{{item.t}}</view>

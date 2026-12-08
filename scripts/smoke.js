@@ -51,7 +51,7 @@ const tips=require("../data/tips");
 assert.ok(tips.dormTips.length>=3);
 assert.ok(tips.randomTip().length>2);
 const faq=require("../data/faq");
-assert.ok(faq.buildFaqs().length>=5);
+assert.ok(faq.buildFaqs().length>=6);
 assert.strictEqual(hours.isOpen(9), false);
 assert.strictEqual(hours.isOpen(10), true);
 assert.strictEqual(hours.isOpen(0), true);

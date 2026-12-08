@@ -1,5 +1,6 @@
 const taste = require("../utils/taste");
 const { statusText } = require("../utils/hours");
+const { statusPhrase } = require("../utils/orderStatus");
 
 function buildFaqs() {
   return [
@@ -9,8 +10,7 @@ function buildFaqs() {
     { q: "少了餐怎么办？", a: "订单详情里提交少餐退补，班长跟进。" },
     { q: "分装为什么重要？", a: taste.pack + "，到床更脆，酱不渗。" },
     { q: "营业时间？", a: statusText() + "（演示档约 10:00–次日 01:00）。" },
-    { q: "券什么时候减价？", a: "满减和星期三条件写在卡上。不够、不是周三、或者袋子里没有对应餐，就不减价。" },
-    { q: "床位码给谁看？", a: "骑手到门口出示。核对寝室和床位后当面交，不进柜。" }
+    { q: "订单状态怎么看？", a: "例如「" + statusPhrase("building") + "」表示已进楼；「" + statusPhrase("delivered") + "」才算完成。" }
   ];
 }
 
