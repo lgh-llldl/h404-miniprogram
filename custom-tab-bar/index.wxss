@@ -18,3 +18,5 @@
 
 .item{position:relative}
 .badge{position:absolute;top:2rpx;right:18rpx;min-width:28rpx;height:28rpx;padding:0 6rpx;border-radius:999rpx;background:#ffd400;color:#111;font-size:18rpx;line-height:28rpx;font-weight:900}
+
+.item.on .fab,.item.center.on .fab{box-shadow:0 0 0 4rpx #ffd400,0 8rpx 20rpx rgba(0,0,0,.2)}

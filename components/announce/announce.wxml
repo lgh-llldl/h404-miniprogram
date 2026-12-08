@@ -1,1 +1,1 @@
-<view class="ann" wx:if="{{text}}">{{text}}</view>
+<view class="ann" wx:if="{{text}}" bindtap="onTap">{{text}}</view>

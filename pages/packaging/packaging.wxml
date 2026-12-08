@@ -2,10 +2,12 @@
   <view class="card">
     <view class="h">{{line}}</view>
     <view class="muted">宿舍专送唯一履约。热食到床，减少偷拿与受潮。</view>
+    <view class="muted">{{hoursText}}</view>
   </view>
   <view class="card" wx:for="{{items}}" wx:key="t">
     <view class="h">{{item.t}}</view>
     <view class="muted">{{item.d}}</view>
   </view>
   <view class="btn-primary" bindtap="goMenu">去点餐体验分装</view>
+  <view class="btn-ghost" style="margin:24rpx" bindtap="goHelp">常见问题</view>
 </view>
