@@ -7,5 +7,6 @@ Page({
   },
   onShow(){ this.setData({ dormTip: randomTip() }); },
   goHome() { wx.switchTab({ url: "/pages/index/index" }); },
-  goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); }
+  goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); },
+  onShareAppMessage(){ return { title: "H404 宿舍专送", path: "/pages/index/index" }; }
 });
