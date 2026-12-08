@@ -2,6 +2,7 @@ const { categories, packagingOptions, findFood } = require("../../data/menu");
 const { calcTotal, calcCount, upsert, changeQty, qtyOf } = require("../../utils/cart");
 const { pushRecentFood } = require("../../utils/recent");
 const taste = require("../../utils/taste");
+const { getSelected, couponLabel } = require("../../data/coupons");
 
 Page({
   data: {
@@ -28,6 +29,7 @@ Page({
     sheetLine: "0.00",
     packOpts: [],
     tasteLine: taste.line,
+    couponHint: "暂未选券",
     imgErr: {}
   },
   onImgErr(e) {
@@ -77,7 +79,8 @@ Page({
       catCounts,
       count: calcCount(cart),
       total: calcTotal(cart).toFixed(2),
-      drawer: calcCount(cart) === 0 ? false : this.data.drawer
+      drawer: calcCount(cart) === 0 ? false : this.data.drawer,
+      couponHint: couponLabel(getSelected())
     });
   },
   openSheet(e) {

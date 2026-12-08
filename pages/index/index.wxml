@@ -80,7 +80,7 @@
 
   <view class="section">快捷</view>
   <view class="grid2">
-    <view class="g2" bindtap="goCoupons"><view class="h">领券</view><view class="muted">卡券钱包</view></view>
+    <view class="g2" bindtap="goCoupons"><view class="h">领券</view><view class="muted">已领 {{couponCount}} 张</view></view>
     <view class="g2" bindtap="goMember"><view class="h">床位码</view><view class="muted">当面核对</view></view>
     <view class="g2" bindtap="goWed"><view class="h">崩溃星期三</view><view class="muted">39.9 四人桶</view></view>
     <view class="g2" bindtap="goOrders"><view class="h">再来一单</view><view class="muted">复用床位</view></view>
