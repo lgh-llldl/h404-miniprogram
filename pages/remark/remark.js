@@ -5,7 +5,13 @@ Page({
     presets: [taste.delivery, "放到寝室门口敲门", "找楼长交接", "少打电话发微信", "不要辣", "多拿酱", "酱薯条分装保脆"]
   },
   onLoad(q) {
-    this.setData({ note: decodeURIComponent(q.note || "") || taste.delivery });
+    let note = "";
+    try {
+      note = decodeURIComponent(q.note || "");
+    } catch (e) {
+      note = q.note || "";
+    }
+    this.setData({ note: note || taste.delivery });
   },
   pick(e) {
     const t = e.currentTarget.dataset.t;

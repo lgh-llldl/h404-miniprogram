@@ -14,7 +14,10 @@ Page({
   onPhone(e){ this.setData({ phone: e.detail.value }); },
   onWhy(e){ this.setData({ why: e.detail.value }); },
   submit(){
-    const { dorms, dormIndex, bed, phone, why } = this.data;
+    const { dorms, dormIndex } = this.data;
+    const bed = String(this.data.bed || "").trim();
+    const phone = String(this.data.phone || "").trim();
+    const why = String(this.data.why || "").trim();
     if (!bed || !/^1\d{10}$/.test(phone)) {
       wx.showToast({ title: "请填床位手机（" + taste.delivery + "）", icon: "none" });
       return;
