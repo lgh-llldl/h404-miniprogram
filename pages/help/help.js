@@ -10,5 +10,6 @@ Page({
       { q: "营业时间？", a: "演示档：约 10:00–次日 01:00（utils/hours）。" }
     ]
   },
-  goMenu(){ wx.navigateTo({ url: "/pages/menu/menu" }); }
+  goMenu(){ wx.navigateTo({ url: "/pages/menu/menu" }); },
+  goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); }
 });

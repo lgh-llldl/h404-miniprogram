@@ -1,1 +1,5 @@
-.h{font-weight:900;margin-bottom:8rpx}.btn-primary{margin:24rpx}
+
+.page{padding-bottom:48rpx}
+.h{font-weight:900;margin-bottom:8rpx;font-size:30rpx}
+.btn-primary{margin:24rpx}
+.btn-ghost{margin:0 24rpx 24rpx}
