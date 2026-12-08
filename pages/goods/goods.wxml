@@ -1,6 +1,9 @@
 <view class="page" wx:if="{{food}}">
   <view class="hero">
-    <view class="pic">{{food.emoji || 'H'}}</view>
+    <view class="pic">
+      <image class="pic-img" src="/assets/foods/{{food.id}}.png" mode="aspectFill"/>
+      <text>{{food.emoji || 'H'}}</text>
+    </view>
     <view class="name">{{food.name}}</view>
     <view class="tag" wx:if="{{food.tag}}">{{food.tag}}</view>
     <view class="price">¥{{food.price}}</view>

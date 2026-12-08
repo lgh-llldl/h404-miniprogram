@@ -41,3 +41,7 @@
 .slide.s2{background:linear-gradient(135deg,#1a1a1a,#444)}
 .slide.s3{background:linear-gradient(135deg,#222,#111);border:2rpx solid #ffd400}
 .slide .tag{background:#ffd400;color:#111}
+
+.emoji{position:relative;overflow:hidden}
+.emoji-img{position:absolute;inset:0;width:100%;height:100%;opacity:.4}
+.emoji text{position:relative;z-index:1}
