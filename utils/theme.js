@@ -177,7 +177,8 @@ function decorAt(index) {
 
 function homeSlots() {
   return {
-    swipe: false,
+    // In-page swiper on 首页. The page shell itself does not slide left/right.
+    swipe: true,
     nav: ["H404", taste.hook, "夜修补给"],
     fulfill: ["点餐到床", "当面交", "床位码"],
     features: ["抽奖", "寝室拼单", "星期三", "分装保脆"],

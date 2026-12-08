@@ -29,11 +29,12 @@
 
     <view class="stage">
       <view class="ground"></view>
-      <view class="actor" hover-class="dim" bindtap="goMenu">
+      <view class="actor side" hover-class="dim" bindtap="goMenu">
         <view class="shadow"></view>
         <view class="float rider-float">
           <view class="parcel">404</view>
           <view class="helm"></view>
+          <view class="visor"></view>
           <view class="torso"></view>
           <view class="stem"></view>
           <view class="deck"></view>
@@ -51,18 +52,21 @@
           <view class="bit bit1"><view class="bone"></view></view>
           <view class="bit bit2"><view class="bone"></view></view>
           <view class="bit bit3"><view class="bone"></view></view>
+          <view class="bit bit4"><view class="bone"></view></view>
           <view class="lip"></view>
           <view class="tub">
+            <view class="label"></view>
             <view class="brand">404</view>
             <view class="studs"><view></view><view></view><view></view></view>
           </view>
         </view>
       </view>
 
-      <view class="actor" hover-class="dim" bindtap="goAddress">
+      <view class="actor side" hover-class="dim" bindtap="goAddress">
         <view class="shadow"></view>
         <view class="float door-float">
           <view class="hut">
+            <view class="snow"></view>
             <view class="roof"></view>
             <view class="sign">当面交</view>
             <view class="leaf"><view class="knob"></view></view>
@@ -129,26 +133,33 @@
   </view>
 
   <view class="member" hover-class="dim" bindtap="goProfile">
-    <view class="wm">39.9</view>
+    <view class="wm">H404</view>
+    <view class="wm2">到床</view>
     <view class="mem-main">
-      <view class="avatar">{{boundMark}}</view>
+      <view class="avatar">
+        <block wx:if="{{bound}}">床</block>
+        <block wx:else>
+          <view class="ava-head"></view>
+          <view class="ava-body"></view>
+        </block>
+      </view>
       <view class="mem-copy">
         <view class="mem-title">{{memberTitle}}</view>
-      </view>
-    </view>
-    <view class="mem-stats">
-      <view class="st" hover-class="dim" catchtap="goAddress">
-        <view class="coin">床</view>
-        <text class="st-k">床位</text>
-        <text class="st-v">{{bedShort}}</text>
-      </view>
-      <view class="st" hover-class="dim" catchtap="goCoupons">
-        <text class="st-k">卡券</text>
-        <text class="st-v">{{couponText}}</text>
-      </view>
-      <view class="st" hover-class="dim" catchtap="reorderOrOrders">
-        <text class="st-k">订单</text>
-        <text class="st-v">{{orderShort}}</text>
+        <view class="mem-stats">
+          <view class="st" hover-class="dim" catchtap="goAddress">
+            <view class="coin">床</view>
+            <text class="st-k">床位</text>
+            <text class="st-v">{{bedShort}}</text>
+          </view>
+          <view class="st" hover-class="dim" catchtap="goCoupons">
+            <text class="st-k">卡券</text>
+            <text class="st-v">{{couponText}}</text>
+          </view>
+          <view class="st" hover-class="dim" catchtap="reorderOrOrders">
+            <text class="st-k">订单</text>
+            <text class="st-v">{{orderShort}}</text>
+          </view>
+        </view>
       </view>
     </view>
     <view class="recent" wx:if="{{recentFood}}" hover-class="dim" data-id="{{recentFood.id}}" catchtap="goFood">
@@ -158,34 +169,108 @@
     </view>
   </view>
 
-  <view class="promo" hover-class="dim" data-id="bucket-4" bindtap="goFood">
-    <view class="ember em1"></view>
-    <view class="ember em2"></view>
-    <view class="ember em3"></view>
-    <view class="ember em4"></view>
-    <view class="ember em5"></view>
-    <view class="promo-copy">
-      <view class="promo-kicker">产品广告</view>
-      <view class="spice">热辣</view>
-      <view class="promo-title">崩溃四人桶回归</view>
-      <view class="promo-sub">V我39.9 · 酱薯条分装保脆 · 当面交到床</view>
-    </view>
-    <view class="promo-stage">
-      <view class="food-glow"></view>
-      <view class="flame fl1"></view>
-      <view class="flame fl2"></view>
-      <view class="flame fl3"></view>
-      <view class="chili ch1"></view>
-      <view class="chili ch2"></view>
-      <view class="pbit p1"><view class="bone"></view></view>
-      <view class="pbit p2"><view class="bone"></view></view>
-      <view class="pbit p3"><view class="bone"></view></view>
-      <view class="plip"></view>
-      <view class="ptub">
-        <view class="pbrand">404</view>
-        <view class="studs"><view></view><view></view><view></view></view>
-      </view>
-    </view>
+  <view class="promo">
+    <swiper
+      class="promo-swiper"
+      autoplay
+      circular
+      interval="3800"
+      duration="480"
+      indicator-dots
+      indicator-color="rgba(255,246,241,0.38)"
+      indicator-active-color="#ffd56a"
+    >
+      <swiper-item>
+        <view class="pslide tone-fire" hover-class="dim" data-id="bucket-4" bindtap="goFood">
+          <view class="orb o1"></view>
+          <view class="orb o2"></view>
+          <view class="ember em1"></view>
+          <view class="ember em2"></view>
+          <view class="ember em3"></view>
+          <view class="ember em4"></view>
+          <view class="promo-copy">
+            <view class="promo-kicker">产品广告</view>
+            <view class="spice">热辣<view class="spice-tail"></view></view>
+            <view class="promo-title">崩溃四人桶回归</view>
+            <view class="promo-sub">V我39.9 · 分装保脆 · 当面交到床</view>
+          </view>
+          <view class="promo-stage">
+            <view class="food-glow"></view>
+            <view class="flame fl1"></view>
+            <view class="flame fl2"></view>
+            <view class="flame fl3"></view>
+            <view class="chili ch1"></view>
+            <view class="chili ch2"></view>
+            <view class="pbit p1"><view class="bone"></view></view>
+            <view class="pbit p2"><view class="bone"></view></view>
+            <view class="pbit p3"><view class="bone"></view></view>
+            <view class="pbit p4"><view class="bone"></view></view>
+            <view class="plip"></view>
+            <view class="ptub">
+              <view class="plabel"></view>
+              <view class="pbrand">404</view>
+              <view class="studs"><view></view><view></view><view></view></view>
+            </view>
+          </view>
+        </view>
+      </swiper-item>
+      <swiper-item>
+        <view class="pslide tone-wed" hover-class="dim" data-id="wed-solo" bindtap="goFood">
+          <view class="orb o1"></view>
+          <view class="orb o2"></view>
+          <view class="ember em1"></view>
+          <view class="ember em3"></view>
+          <view class="promo-copy">
+            <view class="promo-kicker">产品广告</view>
+            <view class="spice">周三<view class="spice-tail"></view></view>
+            <view class="promo-title">星期三桶 39.9</view>
+            <view class="promo-sub">寝室局 · 酱薯条分装保脆</view>
+          </view>
+          <view class="promo-stage">
+            <view class="food-glow"></view>
+            <view class="flame fl1"></view>
+            <view class="flame fl2"></view>
+            <view class="ribbon">39.9</view>
+            <view class="pbit p1"><view class="bone"></view></view>
+            <view class="pbit p2"><view class="bone"></view></view>
+            <view class="pbit p3"><view class="bone"></view></view>
+            <view class="plip"></view>
+            <view class="ptub">
+              <view class="plabel"></view>
+              <view class="pbrand">404</view>
+              <view class="studs"><view></view><view></view><view></view></view>
+            </view>
+          </view>
+        </view>
+      </swiper-item>
+      <swiper-item>
+        <view class="pslide tone-night" hover-class="dim" data-id="night-fix" bindtap="goFood">
+          <view class="orb o1"></view>
+          <view class="moon"></view>
+          <view class="ember em2"></view>
+          <view class="ember em4"></view>
+          <view class="promo-copy">
+            <view class="promo-kicker">产品广告</view>
+            <view class="spice">夜修<view class="spice-tail"></view></view>
+            <view class="promo-title">夜修补给还热着</view>
+            <view class="promo-sub">21:00 后可点 · 当面交不进柜</view>
+          </view>
+          <view class="promo-stage">
+            <view class="food-glow"></view>
+            <view class="flame fl2"></view>
+            <view class="flame fl3"></view>
+            <view class="pbit p2"><view class="bone"></view></view>
+            <view class="pbit p3"><view class="bone"></view></view>
+            <view class="plip"></view>
+            <view class="ptub">
+              <view class="plabel"></view>
+              <view class="pbrand">404</view>
+              <view class="studs"><view></view><view></view><view></view></view>
+            </view>
+          </view>
+        </view>
+      </swiper-item>
+    </swiper>
     <view class="vlabel" hover-class="dim" catchtap="goPackaging">
       <text>履</text><text>约</text><text>说</text><text>明</text>
     </view>
