@@ -16,5 +16,8 @@ Page({
   },
   onShow(){ this.setData({ hoursText: statusText(), tip: randomTip() }); },
   goMenu(){ wx.navigateTo({ url: "/pages/menu/menu" }); },
-  goHelp(){ wx.navigateTo({ url: "/pages/help/help" }); }
+  goHelp(){ wx.navigateTo({ url: "/pages/help/help" }); },
+  onShareAppMessage(){
+    return { title: "H404 " + taste.line, path: "/pages/packaging/packaging" };
+  }
 });

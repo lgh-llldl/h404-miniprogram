@@ -46,7 +46,10 @@ Page({
     this.setData({ phone: e.detail.value });
   },
   save() {
-    const { dorms, dormIndex, room, bed, phone, next } = this.data;
+    const { dorms, dormIndex, next } = this.data;
+    const room = String(this.data.room || "").trim();
+    const bed = String(this.data.bed || "").trim();
+    const phone = String(this.data.phone || "").trim();
     const why = missingField(room, bed, phone);
     if (why) {
       wx.showToast({ title: why, icon: "none" });
