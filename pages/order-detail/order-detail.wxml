@@ -1,52 +1,66 @@
-  <view class="muted" style="padding:16rpx 24rpx 0">{{tip}}</view>
-<view class="page" wx:if="{{order}}">
-  <view class="card hero">
-    <view class="muted">宿舍送达凭证</view>
+<view class="warm warm-root">
+<block wx:if="{{order}}">
+  <view class="hero od-hero">
+    <view class="hero-kicker">宿舍送达凭证</view>
     <view class="cred">{{order.cred || order.id}}</view>
-    <view class="title">{{phrase || order.statusText}}</view>
-    <view class="muted">{{addressText}}</view>
-    <view class="muted" wx:if="{{timeText}}">下单 {{timeText}}</view>
+    <view class="od-status">{{phrase || order.statusText}}</view>
+    <view class="od-sub">{{addressText}}</view>
+    <view class="od-sub" wx:if="{{timeText}}">下单 {{timeText}}</view>
+  </view>
+
+  <view class="page">
+  <view class="tip-strip lift">
+    <view class="tip-ico">贴</view>
+    <view class="tip-t">{{tip}}</view>
   </view>
 
   <view class="card">
-    <view class="label">送到哪一步</view>
+    <view class="h">送到哪一步</view>
     <view class="muted">{{hint}}</view>
     <view class="steps">
-      <view wx:for="{{timeline}}" wx:key="key" class="step {{item.on?'on':''}}">
-        <view class="dot"></view>
-        <view class="lab">{{item.label}}</view>
+      <view wx:for="{{timeline}}" wx:key="key" class="tl {{item.on?'on':''}}">
+        <view class="tl-dot"></view>
+        <view class="tl-lab">{{item.label}}</view>
       </view>
     </view>
-    <view class="btn-primary" wx:if="{{canAdvance}}" bindtap="advance">看看下一步</view>
+    <view class="btn-primary in-card" wx:if="{{canAdvance}}" bindtap="advance">看看下一步</view>
   </view>
 
   <view class="card">
-    <view class="label">商品</view>
+    <view class="h">商品</view>
     <view class="line" wx:for="{{order.items}}" wx:key="id">{{item.emoji || ''}} {{item.name}} × {{item.num}}</view>
     <view class="muted" wx:if="{{packsText}}">分装：{{packsText}}</view>
     <view class="muted" wx:if="{{order.note}}">备注：{{order.note}}</view>
     <view class="muted" wx:if="{{order.coupon}}">券：{{order.coupon}}<text wx:if="{{order.couponOff}}"> -¥{{order.couponOff}}</text></view>
-    <view class="price">¥{{order.total}}</view>
+    <view class="price od-total">¥{{order.total}}</view>
   </view>
 
   <view class="card">
     <view class="h">分享到寝室群</view>
     <view class="muted">室友下单你得券（首版人工发券）</view>
-    <view class="btn-ghost" bindtap="copyInvite">复制邀请文案</view>
+    <view class="btn-ghost in-card" bindtap="copyInvite">复制邀请文案</view>
   </view>
 
   <view class="card issue">
     <view class="h">少了餐 / 要退补</view>
     <view class="muted">说明缺什么，班长会跟进补送或退款</view>
     <textarea class="area" placeholder="例如：少了薯条一份 / 酱渗了" value="{{issueText}}" bindinput="onIssue" maxlength="120" />
-    <view class="btn-primary warn" bindtap="reportMissing">提交少餐退补</view>
+    <view class="btn-primary warn in-card" bindtap="reportMissing">提交少餐退补</view>
   </view>
 
-  <view class="btn-primary" style="margin:24rpx" bindtap="reorder">再来一单</view>
-  <view class="btn-ghost block" bindtap="goOrders">返回订单列表</view>
+  <view class="btn-primary" bindtap="reorder">再来一单</view>
+  <view class="btn-ghost" bindtap="goOrders">返回订单列表</view>
+  </view>
+</block>
+<view class="page" wx:else>
+  <view class="hero od-hero">
+    <view class="hero-kicker">H404 宿舍专送</view>
+    <view class="hero-title">{{missingTitle}}</view>
+    <view class="hero-sub">{{tip}}</view>
+  </view>
+  <view class="card lift center">
+    <view class="muted">{{missingSub}}</view>
+    <view class="btn-primary in-card" bindtap="goOrders">回订单</view>
+  </view>
 </view>
-<view class="card" wx:else>
-  <view class="name">{{missingTitle}}</view>
-  <view class="muted">{{missingSub}}</view>
-  <view class="btn-primary" bindtap="goOrders">回订单</view>
 </view>
