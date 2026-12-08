@@ -50,4 +50,6 @@ assert.ok(fs.existsSync(require("path").join(__dirname,"../pages/packaging/packa
 const tips=require("../data/tips");
 assert.ok(tips.dormTips.length>=3);
 assert.ok(tips.randomTip().length>2);
+const faq=require("../data/faq");
+assert.ok(faq.buildFaqs().length>=5);
 console.log("smoke ok");
