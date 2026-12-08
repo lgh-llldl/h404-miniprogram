@@ -63,6 +63,16 @@ const categories = [
         serves: 1
       },
       {
+        id: "wedges",
+        name: "脆薯角",
+        desc: "分装保脆 · 配酱",
+        price: 9.9,
+        tag: "分装",
+        emoji: "🔶",
+        packHint: "默认分装保脆",
+        serves: 1
+      },
+      {
         id: "fries-l",
         name: "大份薯条",
         desc: "独立分装 · 到床仍脆",
