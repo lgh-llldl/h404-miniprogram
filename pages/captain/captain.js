@@ -27,5 +27,8 @@ Page({
     wx.setStorageSync("h404_captains", list);
     wx.showToast({ title: "已提交意向", icon: "success" });
     setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/play/play" }) }), 500);
+  },
+  onShareAppMessage(){
+    return { title: "招募宿舍楼长 · H404 当面交", path: "/pages/captain/captain" };
   }
 });

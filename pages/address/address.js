@@ -1,7 +1,10 @@
 const taste = require("../../utils/taste");
+const { statusText } = require("../../utils/hours");
 const { dorms } = require("../../data/dorms");
 Page({
+  onShow(){ this.setData({ hoursText: statusText() }); },
   data: {
+    hoursText: statusText(),
     dorms,
     dormIndex: 0,
     room: "",
