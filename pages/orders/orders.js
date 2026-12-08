@@ -35,6 +35,7 @@ Page({
     if (!order) return;
     getApp().saveCart((order.items || []).slice());
     if (order.address) getApp().saveAddress(order.address);
+    wx.showToast({ title: "已带入结算", icon: "none" });
     wx.navigateTo({ url: "/pages/checkout/checkout" });
   },
   goMenu() { wx.navigateTo({ url: "/pages/menu/menu" }); }
