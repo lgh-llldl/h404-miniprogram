@@ -32,3 +32,7 @@
 | pages/profile | 我的 |
 
 SKU 见 `data/menu.js`。
+
+## 近期
+
+- PR #1 已合并：结算选券回跳、浅色餐图、床位码示意 QR。

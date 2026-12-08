@@ -45,6 +45,7 @@
     <view class="chip" bindtap="goWed"><text class="d">周</text>崩溃星期三</view>
     <view class="chip" bindtap="goMenu"><text class="d">+</text>表白加购</view>
     <view class="chip" bindtap="goCoupons"><text class="d">券</text>今日优惠</view>
+    <view class="chip" bindtap="goMenu"><text class="d">脆</text>分装保脆</view>
     <view class="chip" bindtap="goPlay"><text class="d">玩</text>轻玩法</view>
   </scroll-view>
 
