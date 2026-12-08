@@ -24,6 +24,7 @@ Page({
   goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
   goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
+  goHelp(){ wx.navigateTo({ url: "/pages/help/help" }); },
   goCaptain() { wx.navigateTo({ url: "/pages/captain/captain" }); },
   goTickets() {
     const tickets = wx.getStorageSync("h404_tickets") || [];

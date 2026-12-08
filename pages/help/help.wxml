@@ -1,0 +1,7 @@
+<view class="page">
+  <view class="card" wx:for="{{faqs}}" wx:key="q">
+    <view class="h">{{item.q}}</view>
+    <view class="muted">{{item.a}}</view>
+  </view>
+  <view class="btn-primary" bindtap="goMenu">去点餐</view>
+</view>

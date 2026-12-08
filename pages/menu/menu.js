@@ -97,6 +97,11 @@ Page({
   closeSheet() {
     this.setData({ sheet: false });
   },
+  onPackToggle(e) {
+    const id = (e.detail && e.detail.id) || (e.currentTarget && e.currentTarget.dataset.id);
+    if (!id) return;
+    this.togglePack({ currentTarget: { dataset: { id } } });
+  },
   togglePack(e) {
     const id = e.currentTarget.dataset.id;
     const packOpts = this.data.packOpts.map((p) =>

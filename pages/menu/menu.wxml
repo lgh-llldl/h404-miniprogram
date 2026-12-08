@@ -91,11 +91,7 @@
         <view class="muted">{{sheetFood.packHint}}</view>
       </view>
     </view>
-    <view class="sheet-sec">履约与分装（默认全开）</view>
-    <view class="pack-row" wx:for="{{packOpts}}" wx:key="id" data-id="{{item.id}}" bindtap="togglePack">
-      <view class="check {{item.on?'on':''}}">{{item.on?'✓':''}}</view>
-      <text>{{item.label}}</text>
-    </view>
+    <pack-bar title="履约与分装（默认全开）" tip="{{tasteLine}}" options="{{packOpts}}" bind:toggle="onPackToggle" />
     <view class="sheet-sec">数量</view>
     <view class="ops sheet-ops">
       <view class="op minus" bindtap="sheetMinus">−</view>
