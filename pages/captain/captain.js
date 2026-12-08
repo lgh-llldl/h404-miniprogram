@@ -1,5 +1,6 @@
 const taste = require("../../utils/taste");
 const { dorms } = require("../../data/dorms");
+const { CAPTAIN_DUTIES, captainMissing } = require("../../utils/handoff");
 Page({
   data: {
     dorms,
@@ -7,6 +8,7 @@ Page({
     bed: "",
     phone: "",
     why: "",
+    duties: CAPTAIN_DUTIES,
     tasteLine: taste.line
   },
   pick(e){ this.setData({ dormIndex: Number(e.currentTarget.dataset.index) }); },
@@ -18,8 +20,9 @@ Page({
     const bed = String(this.data.bed || "").trim();
     const phone = String(this.data.phone || "").trim();
     const why = String(this.data.why || "").trim();
-    if (!bed || !/^1\d{10}$/.test(phone)) {
-      wx.showToast({ title: "请填床位手机（" + taste.delivery + "）", icon: "none" });
+    const whyMissing = captainMissing(bed, phone);
+    if (whyMissing) {
+      wx.showToast({ title: whyMissing, icon: "none" });
       return;
     }
     const list = wx.getStorageSync("h404_captains") || [];

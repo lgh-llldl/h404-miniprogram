@@ -85,4 +85,26 @@ assert.strictEqual(status.emptyListCopy("all", 0).title, "还没有订单");
 ["厨房打烊了", guide.title, status.statusPhrase("building")].forEach((s) => {
   assert.ok(!/肯德基|KFC|kfc/.test(s));
 });
+const lottery = require("../utils/lottery");
+const handoff = require("../utils/handoff");
+assert.strictEqual(lottery.dayKey(new Date(2026, 11, 8)), "2026-12-08");
+assert.strictEqual(lottery.alreadyDrawn({ day: "2026-12-08" }, "2026-12-08"), true);
+assert.strictEqual(lottery.alreadyDrawn({ day: "2026-12-07" }, "2026-12-08"), false);
+assert.strictEqual(lottery.alreadyDrawn(null, "2026-12-08"), false);
+assert.strictEqual(lottery.drawPrize(0).id, "bucket");
+assert.ok(lottery.drawPrize(0.5).text.length > 4);
+assert.ok(lottery.lotteryHint(true).includes("星期三"));
+assert.ok(lottery.lotteryHint(false).includes("1 次"));
+assert.strictEqual(handoff.captainMissing("", "13800138000"), "写下寝室和床位，如 312 · 上铺A");
+assert.strictEqual(handoff.captainMissing("312 · 上铺A", "12"), "手机号要 11 位，班长联系用");
+assert.strictEqual(handoff.captainMissing("312 · 上铺A", "13800138000"), "");
+assert.ok(handoff.STUDENT_STEPS.length >= 4);
+assert.ok(handoff.CAPTAIN_DUTIES.length >= 3);
+assert.strictEqual(coupons.walletState([]).kind, "none");
+assert.strictEqual(coupons.walletState([{ claimed: false, selected: false }]).kind, "unclaimed");
+assert.strictEqual(coupons.walletState([{ claimed: true, selected: false }]).title, "已领 1 张");
+assert.strictEqual(coupons.walletState([{ claimed: true, selected: true, title: "新客券" }]).kind, "selected");
+[lottery.drawPrize(0).text, handoff.STUDENT_STEPS.join(""), coupons.walletState([]).title].forEach((s) => {
+  assert.ok(!/肯德基|KFC|kfc/.test(s));
+});
 console.log("smoke ok");

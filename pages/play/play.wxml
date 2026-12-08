@@ -6,13 +6,14 @@
   </view>
 
   <view class="card lottery">
-    <view class="tag">每周三</view>
+    <view class="tag">每天 1 次</view>
     <view class="h">{{hook}}抽签</view>
-    <view class="muted">每周三抽一次 · 中签得崩溃四人桶 39.9 券，班长核销。</view>
+    <view class="muted">{{hoursText}} · 抽签不扣钱</view>
+    <view class="muted">中了是券，班长核销，不会自动扣款。</view>
     <view class="lot-res" style="background:#111;color:#ffd400" wx:if="{{wedHint}}">{{wedHint}}</view>
     <view class="lot-res" wx:if="{{lotResult}}">{{lotResult}}</view>
     <view class="btn-ghost" style="margin-top:12rpx" bindtap="goWed">去点{{hook}}四人桶 39.9</view>
-    <view class="btn-primary" bindtap="drawLot">{{drawnToday ? '今日已抽 · 再看结果' : '抽一次（每天 1 次）'}}</view>
+    <view class="btn-primary" bindtap="drawLot">{{drawnToday ? '今天已经抽过' : '抽一次'}}</view>
   </view>
 
   <view class="card" wx:for="{{tasks}}" wx:key="id">
@@ -30,20 +31,17 @@
   <view class="card row" wx:for="{{dorms}}" wx:key="*this">
     <view>
       <view class="h">{{item}}群</view>
-      <view class="muted">每天≤2条 · 链直达下单</view>
+      <view class="muted">每天最多 2 条 · 点了就能下单</view>
     </view>
     <view class="btn" bindtap="toastJoin">加群</view>
   </view>
 
   <view class="card">
-    <view class="h">门禁交接 SOP</view>
+    <view class="h">骑手到了怎么接</view>
     <view class="sop-list">
-      <view class="muted">1. 进不了楼 → 楼长/同学交接</view>
-      <view class="muted">2. 禁挂车把手 / 禁丢柜</view>
-      <view class="muted">3. 当面交前不停「已送达」</view>
-      <view class="muted">4. 盒盖封口贴 + 真图回传</view>
+      <view class="muted" wx:for="{{steps}}" wx:key="*this">{{index + 1}}. {{item}}</view>
     </view>
   </view>
 
-  <view class="note">加群二维码由班长线下投放。期末周可 21:00 推一条夜宵。</view>
+  <view class="note">群二维码由班长贴在楼道。期末周晚上可以多一条夜宵。</view>
 </view>

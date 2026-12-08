@@ -7,3 +7,4 @@
 .area{min-height:140rpx}
 .btn-primary{margin-top:28rpx}
 .tip{padding:16rpx 32rpx}
+.duty{padding:8rpx 0;font-size:26rpx}

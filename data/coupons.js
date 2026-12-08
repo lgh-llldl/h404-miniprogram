@@ -40,4 +40,21 @@ function couponLabel(selected) {
   return off ? (selected.title + " -¥" + off) : selected.title;
 }
 
-module.exports = { COUPONS, listCoupons, claimedCount, getSelected, couponLabel };
+function walletState(list) {
+  const rows = list || [];
+  const total = rows.length;
+  const claimed = rows.filter((c) => c.claimed).length;
+  const selected = rows.find((c) => c.selected);
+  if (!total) {
+    return { kind: "none", title: "现在没有可领的券", sub: "有新券时会出现在这里" };
+  }
+  if (!claimed) {
+    return { kind: "unclaimed", title: "还没领券", sub: "先领取，结算时再选用一张" };
+  }
+  if (!selected) {
+    return { kind: "unselected", title: "已领 " + claimed + " 张", sub: "还没选结算要用的那张" };
+  }
+  return { kind: "selected", title: "结算将使用", sub: selected.title };
+}
+
+module.exports = { COUPONS, listCoupons, claimedCount, getSelected, couponLabel, walletState };
