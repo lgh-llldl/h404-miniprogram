@@ -10,7 +10,7 @@
 
   <view class="stats card">
     <view class="st"><view class="n">{{orderCount}}</view><view class="muted">订单</view></view>
-    <view class="st"><view class="n">{{couponCount}}</view><view class="muted">卡券</view></view>
+    <view class="st"><view class="n">{{couponCount}}</view><view class="muted">已领券</view></view>
     <view class="st"><view class="n">{{taskCount}}</view><view class="muted">任务</view></view>
   </view>
 
