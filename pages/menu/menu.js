@@ -32,6 +32,7 @@ Page({
     tasteLine: taste.line,
     hoursText: statusText(),
     couponHint: "暂未选券",
+    searchHistory: [],
     imgErr: {}
   },
   onImgErr(e) {
@@ -55,6 +56,9 @@ Page({
       hoursText: statusText(),
       dormText: a ? `${a.dorm} · ${a.room}室 · ${a.bed}` : "未绑定宿舍床位 · 点此设置"
     });
+    try {
+      this.setData({ searchHistory: wx.getStorageSync("h404_search") || [] });
+    } catch (e) {}
     this.refreshCart();
   },
   onNav(e) {
@@ -147,6 +151,9 @@ Page({
     app.saveCart(cart);
     pushRecentFood(food);
     this.setData({ sheet: false });
+    try {
+      this.setData({ searchHistory: wx.getStorageSync("h404_search") || [] });
+    } catch (e) {}
     this.refreshCart();
     try { wx.vibrateShort({ type: "light" }); } catch (e) {}
     wx.showToast({ title: "已加入", icon: "success" });
@@ -165,6 +172,9 @@ Page({
     cart[i].num += Number(delta);
     if (cart[i].num <= 0) cart.splice(i, 1);
     app.saveCart(cart);
+    try {
+      this.setData({ searchHistory: wx.getStorageSync("h404_search") || [] });
+    } catch (e) {}
     this.refreshCart();
   },
   onDrawerChange(e) {
@@ -173,6 +183,9 @@ Page({
     const app = getApp();
     const cart = changeQty(app.globalData.cart.slice(), key, delta);
     app.saveCart(cart);
+    try {
+      this.setData({ searchHistory: wx.getStorageSync("h404_search") || [] });
+    } catch (e) {}
     this.refreshCart();
   },
   changeKey(e) {
@@ -180,10 +193,16 @@ Page({
     const app = getApp();
     const cart = changeQty(app.globalData.cart.slice(), key, delta);
     app.saveCart(cart);
+    try {
+      this.setData({ searchHistory: wx.getStorageSync("h404_search") || [] });
+    } catch (e) {}
     this.refreshCart();
   },
   clearCart() {
     getApp().saveCart([]);
+    try {
+      this.setData({ searchHistory: wx.getStorageSync("h404_search") || [] });
+    } catch (e) {}
     this.refreshCart();
   },
   toggleDrawer() {
@@ -197,6 +216,10 @@ Page({
       return;
     }
     wx.navigateTo({ url: "/pages/checkout/checkout" });
+  },
+  tapHist(e) {
+    const keyword = e.currentTarget.dataset.k;
+    this.onSearch({ detail: { value: keyword } });
   },
   clearSearch() {
     this.setData({ keyword: "", viewCats: categories, active: 0, intoView: "foodtype0" });
@@ -222,7 +245,11 @@ Page({
         })
       }))
       .filter((c) => c.foods.length);
-    this.setData({ keyword, viewCats, active: 0, intoView: "foodtype0" });
+    let hist = [];
+    try { hist = wx.getStorageSync("h404_search") || []; } catch (e) {}
+    hist = [keyword].concat(hist.filter((x) => x !== keyword)).slice(0, 6);
+    try { wx.setStorageSync("h404_search", hist); } catch (e) {}
+    this.setData({ keyword, viewCats, active: 0, intoView: "foodtype0", searchHistory: hist });
   },
   onListScroll(e) {
     // lightweight sticky active: based on scrollTop thresholds per block approx 280px

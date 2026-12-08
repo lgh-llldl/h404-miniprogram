@@ -8,6 +8,9 @@
   <view class="search-wrap">
     <input class="search" placeholder="搜：四人桶 / 薯条 / 表白" value="{{keyword}}" bindinput="onSearch" confirm-type="search"/>
   </view>
+  <view class="hist" wx:if="{{!keyword && searchHistory.length}}">
+    <text class="hist-item" wx:for="{{searchHistory}}" wx:key="*this" data-k="{{item}}" bindtap="tapHist">{{item}}</text>
+  </view>
 
   <view class="layout">
     <scroll-view scroll-y class="nav" enhanced show-scrollbar="{{false}}">
