@@ -1,6 +1,7 @@
+const taste = require("../../utils/taste");
 const { fmtTime } = require("../../utils/format");
 Page({
-  data: { orders: [], list: [], filter: "all" },
+  data: { orders: [], list: [], filter: "all", tasteLine: taste.line },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 3 });

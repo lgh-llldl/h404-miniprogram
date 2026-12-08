@@ -1,7 +1,8 @@
+const taste = require("../../utils/taste");
 const { drawBedQr } = require("../../utils/qrdraw");
 
 Page({
-  data: { address: null, codeId: "----", maskPhone: "", lastCred: "", qrImage: "" },
+  data: { address: null, codeId: "----", maskPhone: "", lastCred: "", tasteLine: taste.line, qrImage: "" },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 2 });

@@ -35,4 +35,6 @@ assert.strictEqual(coupons.couponLabel(coupons.getSelected("c2")), "新客独行
 assert.strictEqual(coupons.couponLabel(coupons.getSelected("c1")), "崩溃星期三 · 四人桶券");
 const taste=require("../utils/taste");
 assert.ok(taste.line.includes("当面交"));
+const fs=require("fs");
+assert.ok(fs.existsSync(require("path").join(__dirname,"../components/cart-drawer/cart-drawer.js")));
 console.log("smoke ok");

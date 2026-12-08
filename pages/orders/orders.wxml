@@ -7,7 +7,7 @@
 
   <view class="card empty" wx:if="{{list.length===0}}">
     <view class="name">还没有订单</view>
-    <view class="muted">去点一桶崩溃？当面交送到床位</view>
+    <view class="muted">去点一桶崩溃？{{tasteLine}} 送到床位</view>
     <view class="btn-primary" bindtap="goMenu">去点餐</view>
   </view>
 

@@ -18,5 +18,5 @@
     <view class="btn-primary" style="margin-top:20rpx" bindtap="brighten">提高屏幕亮度（便于核对）</view>
   </view>
   <view class="muted tip" wx:if="{{lastCred}}">最近送达凭证 {{lastCred}}</view>
-  <view class="muted tip">示意码 · 当面交核对用 · 不进柜</view>
+  <view class="muted tip">示意码 · {{tasteLine}}</view>
 </view>
