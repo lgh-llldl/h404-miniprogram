@@ -1,0 +1,8 @@
+.label { color: #666; font-size: 24rpx; margin-bottom: 8rpx; }
+.btn-primary { margin-top: 24rpx; }
+.price { margin-top: 8rpx; font-weight: 600; }
+
+.btn-primary.warn { background:#ffd400; color:#111; }
+
+.row{display:flex;justify-content:space-between;align-items:center}
+.link{font-weight:700}

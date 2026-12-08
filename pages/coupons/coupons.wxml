@@ -1,0 +1,7 @@
+<view class="card" wx:for="{{coupons}}" wx:key="id">
+  <view class="name">{{item.title}}</view>
+  <view class="muted">{{item.desc}}</view>
+  <view class="tag">{{item.tag}}</view>
+</view>
+
+<view class="note muted">首版人工核销 · 不做积分商城</view>

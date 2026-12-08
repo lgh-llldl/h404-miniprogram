@@ -1,0 +1,54 @@
+Page({
+  data: {
+    dorms: ["1号楼", "2号楼", "3号楼", "4号楼"],
+    dormIndex: 0,
+    room: "",
+    bed: "",
+    phone: "",
+    next: ""
+  },
+  onLoad(query) {
+    this.setData({ next: query.next || "" });
+    const saved = getApp().globalData.address;
+    if (saved) {
+      this.setData({
+        dormIndex: Math.max(0, this.data.dorms.indexOf(saved.dorm)),
+        room: saved.room || "",
+        bed: saved.bed || "",
+        phone: saved.phone || ""
+      });
+    }
+  },
+  pickDorm(e){ this.setData({ dormIndex: Number(e.currentTarget.dataset.index) }); },
+  onDorm(e) {
+    this.setData({ dormIndex: Number(e.detail.value) });
+  },
+  onRoom(e) {
+    this.setData({ room: e.detail.value });
+  },
+  onBed(e) {
+    this.setData({ bed: e.detail.value });
+  },
+  onPhone(e) {
+    this.setData({ phone: e.detail.value });
+  },
+  save() {
+    const { dorms, dormIndex, room, bed, phone, next } = this.data;
+    if (!room || !bed || !phone) {
+      wx.showToast({ title: "请填完整", icon: "none" });
+      return;
+    }
+    if (!/^1\d{10}$/.test(phone)) {
+      wx.showToast({ title: "手机号需11位", icon: "none" });
+      return;
+    }
+    const address = { dorm: dorms[dormIndex], room, bed, phone };
+    getApp().saveAddress(address);
+    if (next === "checkout") {
+      wx.redirectTo({ url: "/pages/checkout/checkout" });
+    } else {
+      wx.showToast({ title: "已保存" });
+      setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/profile/profile" }) }), 400);
+    }
+  }
+});

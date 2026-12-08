@@ -1,0 +1,4 @@
+.center { text-align: center; padding: 48rpx 32rpx; }
+.code { width: 360rpx; height: 360rpx; margin: 32rpx auto; background: #111; color: #ffd400; border-radius: 24rpx; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 36rpx; white-space: pre-line; }
+.name { font-weight: 700; margin-bottom: 24rpx; }
+.btn-ghost { margin-top: 16rpx; }

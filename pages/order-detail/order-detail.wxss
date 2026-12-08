@@ -1,0 +1,7 @@
+.title { font-size: 36rpx; font-weight: 700; margin-bottom: 16rpx; }
+.steps { margin: 16rpx 0 24rpx; }
+.step { padding: 8rpx 0; color: #aaa; }
+.step.on { color: #111; font-weight: 600; }
+.btn-primary { margin-top: 24rpx; }
+
+.cred{font-size:40rpx;font-weight:900;letter-spacing:2rpx;margin:8rpx 0 16rpx}

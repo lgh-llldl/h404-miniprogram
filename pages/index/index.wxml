@@ -1,0 +1,51 @@
+<view class="dorm-bar" bindtap="goAddress">
+  <view class="muted">宿舍专送（唯一履约 · 当面交少被偷 · 不进柜）</view>
+  <view class="dorm-main">{{dormText}}</view>
+</view>
+<view class="hero-pair">
+  <view class="hp" bindtap="goMenu"><view class="tag">主路径</view><view class="t">开始点餐</view><view class="muted">对标点餐不排队</view></view>
+  <view class="hp alt" bindtap="goMenu"><view class="tag">英雄入口</view><view class="t">随心配桶</view><view class="muted">39.9 四人桶</view></view>
+</view>
+<view class="tiles">
+  <view class="tile" bindtap="goMenu"><view class="d">周</view>崩溃星期三</view>
+  <view class="tile" bindtap="goCoupons"><view class="d">+</view>表白加购</view>
+  <view class="tile" bindtap="goCoupons"><view class="d">券</view>今日优惠</view>
+  <view class="tile" bindtap="goPlay"><view class="d">玩</view>轻玩法</view>
+</view>
+<view class="card banner">
+  <view>
+    <view class="name">盒盖超大码</view>
+    <view class="muted">扫码再崩溃 · 盖面/封口贴 · 真图真送到</view>
+  </view>
+  <view class="tag">V我39.9</view>
+</view>
+<view class="card dark">
+  <view class="tag">冬</view>
+  <view class="name">不出门 · 热食到床</view>
+  <view class="muted">冬天宿舍躺着点餐心智 · 案例65</view>
+</view>
+<view class="card banner" bindtap="goPlay">
+  <view>
+    <view class="tag">社群</view>
+    <view class="name">加入楼栋群</view>
+    <view class="muted">按楼建群 · 每天最多 2 条 · 链接直达下单</view>
+  </view>
+</view>
+<view class="section">活动</view>
+<view class="grid2">
+  <view class="g2" bindtap="goCoupons"><view class="h">领券</view><view class="muted">卡券钱包</view></view>
+  <view class="g2" bindtap="goMember"><view class="h">床位码</view><view class="muted">中置凭证</view></view>
+  <view class="g2" bindtap="goMenu"><view class="h">崩溃星期三</view><view class="muted">周节奏</view></view>
+  <view class="g2" bindtap="goOrders"><view class="h">再来一单</view><view class="muted">复用床位</view></view>
+</view>
+<view class="section">人气桶装</view>
+<view class="card" wx:for="{{highlights}}" wx:key="id" bindtap="goMenu">
+  <view class="row">
+    <view>
+      <view class="name">{{item.name}}</view>
+      <view class="muted">{{item.desc}}</view>
+    </view>
+    <view class="price">¥{{item.price}}</view>
+  </view>
+</view>
+<view class="foot muted">首页=战役开关板；底栏中置床位码对标 2022-05 会员码位置（非宣称现网）。无肯德基商标。</view>

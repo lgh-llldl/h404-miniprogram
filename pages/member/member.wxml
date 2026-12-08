@@ -1,0 +1,8 @@
+<view class="card center">
+  <view class="muted">对标肯德基+「会员码」入口 · H404 床位轻量版</view>
+  <view class="code">H404{"\n"}床位码</view>
+  <view class="name" wx:if="{{address}}">{{address.dorm}} {{address.room}} {{address.bed}}</view>
+  <view class="muted" wx:else>尚未绑定床位</view>
+  <view class="btn-ghost" bindtap="goAddress">绑定 / 修改床位</view>
+</view>
+<view class="muted tip">骑手当面核对 · 床位/手机不对外展示（案例77）</view>

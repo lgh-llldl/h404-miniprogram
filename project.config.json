@@ -1,0 +1,16 @@
+{
+  "description": "H404 宿舍专送小程序基础框架（对标肯德基+信息架构，宿舍床位配送）",
+  "packOptions": { "ignore": [], "include": [] },
+  "setting": {
+    "bundle": false,
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "urlCheck": false
+  },
+  "compileType": "miniprogram",
+  "libVersion": "3.5.5",
+  "appid": "touristappid",
+  "projectname": "h404-miniprogram",
+  "condition": {}
+}

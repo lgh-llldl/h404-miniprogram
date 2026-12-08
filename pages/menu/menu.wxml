@@ -1,0 +1,33 @@
+<view class="dorm-bar" bindtap="goAddress">{{dormText}}</view>
+<view class="muted tip" style="padding:8px 12px">分类置顶「崩溃星期三」· 底条「选好了 · 去结算」</view>
+<view class="layout">
+  <scroll-view scroll-y class="nav">
+    <view
+      wx:for="{{categories}}"
+      wx:key="id"
+      class="nav-item {{active==index?'on':''}}"
+      data-index="{{index}}"
+      bindtap="onNav"
+    >{{item.name}}</view>
+  </scroll-view>
+  <scroll-view scroll-y class="list" scroll-into-view="{{intoView}}">
+    <view wx:for="{{categories}}" wx:key="id" id="foodtype{{index}}" class="block">
+      <view class="cat">{{item.name}}</view>
+      <view class="food" wx:for="{{item.foods}}" wx:for-item="food" wx:key="id">
+        <view class="pic">H404</view>
+        <view class="meta">
+          <view class="name">{{food.name}} <text class="tag" wx:if="{{food.tag}}">{{food.tag}}</text></view>
+          <view class="muted">{{food.desc}}</view>
+          <view class="bar">
+            <text class="price">¥{{food.price}}</text>
+            <view class="add" data-id="{{food.id}}" data-name="{{food.name}}" data-price="{{food.price}}" bindtap="add">+</view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+</view>
+<view class="cart-bar" wx:if="{{count>0}}" bindtap="goCart">
+  <text>已选 {{count}} · ¥{{total}}</text>
+  <text class="go">选好了 · 去结算</text>
+</view>

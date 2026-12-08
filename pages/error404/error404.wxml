@@ -1,0 +1,6 @@
+<view class="wrap">
+  <view class="code">404</view>
+  <view class="sub">HUNGER NOT FOUND</view>
+  <view class="msg">饿了？这不是错误，是入口。</view>
+  <view class="btn-primary warn" bindtap="goMenu">开始点餐</view>
+</view>

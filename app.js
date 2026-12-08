@@ -1,0 +1,23 @@
+App({
+  globalData: {
+    brand: "H404",
+    hook: "崩溃星期三",
+    dormCount: 4,
+    cart: [],
+    address: null
+  },
+  onLaunch() {
+    const cart = wx.getStorageSync("h404_cart") || [];
+    const address = wx.getStorageSync("h404_address") || null;
+    this.globalData.cart = cart;
+    this.globalData.address = address;
+  },
+  saveCart(cart) {
+    this.globalData.cart = cart;
+    wx.setStorageSync("h404_cart", cart);
+  },
+  saveAddress(address) {
+    this.globalData.address = address;
+    wx.setStorageSync("h404_address", address);
+  }
+});

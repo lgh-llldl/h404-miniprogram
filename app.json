@@ -1,0 +1,53 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/play/play",
+    "pages/menu/menu",
+    "pages/member/member",
+    "pages/orders/orders",
+    "pages/profile/profile",
+    "pages/cart/cart",
+    "pages/address/address",
+    "pages/checkout/checkout",
+    "pages/order-detail/order-detail",
+    "pages/coupons/coupons",
+    "pages/error404/error404"
+  ],
+  "window": {
+    "navigationBarTitleText": "H404",
+    "navigationBarBackgroundColor": "#111111",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f5f5f5",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#999999",
+    "selectedColor": "#111111",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/play/play",
+        "text": "轻玩法"
+      },
+      {
+        "pagePath": "pages/member/member",
+        "text": "床位码"
+      },
+      {
+        "pagePath": "pages/orders/orders",
+        "text": "订单"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "我的"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

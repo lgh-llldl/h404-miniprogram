@@ -1,0 +1,2 @@
+.title { font-size: 40rpx; font-weight: 700; }
+.link { font-weight: 600; }

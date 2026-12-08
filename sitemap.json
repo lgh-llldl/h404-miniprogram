@@ -1,0 +1,4 @@
+{
+  "desc": "H404 sitemap",
+  "rules": [{ "action": "allow", "page": "*" }]
+}

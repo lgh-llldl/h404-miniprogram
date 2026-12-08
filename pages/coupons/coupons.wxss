@@ -1,0 +1,2 @@
+.name { font-weight: 700; margin-bottom: 8rpx; }
+.tag { margin-top: 12rpx; }

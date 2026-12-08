@@ -1,0 +1,9 @@
+<view class="card" wx:if="{{orders.length===0}}">还没有订单。去点一桶崩溃？</view>
+<view class="card" wx:for="{{orders}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
+  <view class="row">
+    <text>{{item.id}}</text>
+    <text class="tag">{{item.statusText}}</text>
+  </view>
+  <view class="muted">¥{{item.total}}</view>
+  <view class="btn-ghost" catchtap="reorder" data-id="{{item.id}}">再来一单</view>
+</view>

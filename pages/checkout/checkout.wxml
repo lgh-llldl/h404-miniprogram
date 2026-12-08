@@ -1,0 +1,28 @@
+<view class="card">
+  <view class="label">送达</view>
+  <view>{{addressText}}</view>
+  <view class="muted">床位核对后交接
+  <view class="muted">骑手来电可能是隐私号/700，别挂（案例103）</view></view>
+  <view class="muted">送达预估 · 出餐后约 15–25 分钟（楼栋内）</view>
+  <view class="muted">防丢 · 盒盖封口贴（黄角易撕）· 酱/薯条分装保脆 · 真图回传</view>
+  <view class="muted">上楼 · 可选楼长交接</view>
+</view>
+<view class="card row" bindtap="goCoupons">
+  <view>
+    <view class="label">优惠券</view>
+    <view class="muted">显眼入口 · 对标结算卡券</view>
+  </view>
+  <view class="link">选券 ›</view>
+</view>
+<view class="card" wx:for="{{cart}}" wx:key="id">
+  <view>{{item.name}} × {{item.num}}</view>
+  <view class="price">¥{{item.line}}</view>
+</view>
+<view class="card">
+  <view class="label">备注</view>
+  <input placeholder="寝室暗号 / 楼长交接（默认当面交）" value="{{note}}" bindinput="onNote" />
+</view>
+<view class="card">
+  <view>合计 ¥{{total}}</view>
+  <view class="btn-primary warn" bindtap="pay">提交订单（模拟支付）</view>
+</view>
