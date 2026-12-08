@@ -5,7 +5,7 @@ const { getSelected, couponLabel } = require("../../data/coupons");
 const taste = require("../../utils/taste");
 const { isOpen, closedNotice } = require("../../utils/hours");
 const { checkoutReady, confirmLines } = require("../../utils/checkoutReady");
-const { toMenu } = require("../../utils/nav");
+const { toMenu, toCart } = require("../../utils/nav");
 
 Page({
   data: {
@@ -108,6 +108,8 @@ Page({
     this.setData({ packOpts });
   },
   goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); },
+  goCart() { toCart(); },
+  goAddress() { wx.navigateTo({ url: "/pages/address/address?next=checkout" }); },
   goReady() {
     if (this.data.readyKind === "needBed") {
       wx.navigateTo({ url: "/pages/address/address?next=checkout" });

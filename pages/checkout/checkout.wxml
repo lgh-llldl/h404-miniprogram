@@ -1,57 +1,78 @@
-<view class="page">
-  <view class="card" wx:if="{{readyKind!=='ready'}}">
+<view class="page {{readyKind==='ready' ? 'has-bar' : ''}}">
+  <view class="gate" wx:if="{{readyKind!=='ready'}}">
     <view class="name">{{readyTitle}}</view>
     <view class="muted">{{readySub}}</view>
-    <view class="btn-primary" style="margin-top:24rpx" bindtap="goReady">{{readyCta}}</view>
+    <view class="btn-order gate-btn" bindtap="goReady">{{readyCta}}</view>
   </view>
   <block wx:else>
-  <view class="mode-lock" bindtap="goPackaging">宿舍专送（唯一）· {{tasteLine}} · 说明›</view>
-  <view class="closed-note" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
-  <view class="card">
-    <view class="label">送达床位</view>
-    <view class="addr">{{addressText}}</view>
-    <view class="muted">床位核对后当面交接 · 不进柜</view>
-    <view class="muted">骑手来电可能是隐私号，别挂</view>
-    <view class="eta">{{etaText}}</view>
-  </view>
-
-  <view class="card">
-    <pack-bar title="履约与分装" tip="可按单改；默认当面交/分装保脆" options="{{packOpts}}" bind:toggle="onPackToggle" />
-  </view>
-  <view class="card row" bindtap="goCoupons">
-    <view>
-      <view class="label">优惠券</view>
-      <view class="muted">{{couponText}}</view>
-    </view>
-    <view class="link">选券 ›</view>
-  </view>
-
-  <view class="card">
-    <view class="label">商品 · {{count}} 件</view>
-    <view class="line" wx:for="{{cart}}" wx:key="cartKey">
-      <view class="line-l">
-        <text>{{item.emoji || ''}} {{item.name}} × {{item.num}}</text>
-        <view class="muted" wx:if="{{item.packsText}}">{{item.packsText}}</view>
+    <view class="promo" bindtap="goPackaging">
+      <view class="promo-k">H404 宿舍专送</view>
+      <view class="steps">
+        <text class="step done">选好了</text>
+        <text class="sep">›</text>
+        <text class="step on">确认</text>
+        <text class="sep">›</text>
+        <text class="step">当面交</text>
       </view>
-      <view class="price">¥{{item.line}}</view>
+      <view class="promo-s">{{tasteLine}} · 说明 ›</view>
     </view>
-  </view>
+    <view class="closed" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
 
-  <view class="card" bindtap="goRemark">
-    <view class="label">备注</view>
-    <view class="field">{{note || '当面交 · 不进柜'}}</view>
-    <view class="muted tip">点此编辑 · 默认当面交不进柜</view>
-  </view>
-
-  <view class="card pay">
-    <view class="pay-row muted"><text>商品合计</text><text>¥{{total}}</text></view>
-    <view class="pay-row muted"><text>配送费（楼栋内）</text><text>¥0.00</text></view>
-    <view class="pay-row muted" wx:if="{{couponOff}}"><text>优惠</text><text>-¥{{couponOff}}</text></view>
-    <view class="pay-row">
-      <text>应付</text>
-      <text class="price big">¥{{payTotal}}</text>
+    <view class="card addr" bindtap="goAddress">
+      <view class="addr-top">
+        <view class="kicker">送到这张床</view>
+        <view class="link">改床位 ›</view>
+      </view>
+      <view class="addr-main">{{addressText}}</view>
+      <view class="muted">床位核对后当面交接 · 不进柜</view>
+      <view class="muted">骑手来电可能是隐私号，别挂</view>
+      <view class="eta">{{etaText}}</view>
     </view>
-    <view class="btn-primary warn {{paying || !shopOpen ? 'off' : ''}}" bindtap="pay">{{paying ? '提交中…' : (shopOpen ? '提交订单（模拟支付）' : '厨房打烊，10:00 再下')}}</view>
-  </view>
+
+    <view class="card">
+      <pack-bar title="履约与分装" tip="可按单改；默认当面交/分装保脆" options="{{packOpts}}" bind:toggle="onPackToggle" />
+    </view>
+
+    <view class="card row" bindtap="goCoupons">
+      <view class="grow">
+        <view class="kicker">优惠</view>
+        <view class="muted">{{couponText}}</view>
+      </view>
+      <view class="link">选券 ›</view>
+    </view>
+
+    <view class="card">
+      <view class="row head">
+        <view class="kicker">餐品 · {{count}} 件</view>
+        <view class="link" catchtap="goCart">改餐品 ›</view>
+      </view>
+      <view class="line" wx:for="{{cart}}" wx:key="cartKey">
+        <view class="line-l">
+          <text class="line-name">{{item.emoji || ''}} {{item.name}} × {{item.num}}</text>
+          <view class="muted" wx:if="{{item.packsText}}">{{item.packsText}}</view>
+        </view>
+        <view class="price">¥{{item.line}}</view>
+      </view>
+    </view>
+
+    <view class="card" bindtap="goRemark">
+      <view class="kicker">备注</view>
+      <view class="field">{{note || '当面交 · 不进柜'}}</view>
+      <view class="muted tip">点此编辑</view>
+    </view>
+
+    <view class="card bill">
+      <view class="pay-row"><text>商品合计</text><text>¥{{total}}</text></view>
+      <view class="pay-row"><text>配送费（楼栋内）</text><text>¥0.00</text></view>
+      <view class="pay-row cut" wx:if="{{couponOff}}"><text>优惠</text><text>-¥{{couponOff}}</text></view>
+    </view>
+
+    <view class="paybar">
+      <view class="pay-sum">
+        <view class="pay-label">应付</view>
+        <view class="pay-num">¥{{payTotal}}</view>
+      </view>
+      <view class="btn-order pay-go {{paying || !shopOpen ? 'off' : ''}}" bindtap="pay">{{paying ? '提交中…' : (shopOpen ? '提交订单（模拟）' : '厨房打烊')}}</view>
+    </view>
   </block>
 </view>

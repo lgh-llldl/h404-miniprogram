@@ -1,25 +1,32 @@
-<view class="page" wx:if="{{food}}">
-  <view class="closed-note" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
-  <view class="hero">
-    <view class="pic">
-      <image wx:if="{{!imgErr}}" class="pic-img" src="/assets/foods/{{food.id}}.png" mode="aspectFill" binderror="onImgErr"/>
-      <text wx:else>{{food.emoji || '🍗'}}</text>
-    </view>
-    <view class="name">{{food.name}}</view>
-    <view class="tag" wx:if="{{food.tag}}">{{food.tag}}</view>
-    <view class="price">¥{{food.price}}</view>
-    <view class="muted">{{food.desc}}</view>
-    <view class="muted" wx:if="{{imgErr}}">图片没出来，不影响下单</view>
+<view class="page has-bar" wx:if="{{food}}">
+  <view class="closed" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
+  <view class="stage">
+    <image wx:if="{{!imgErr}}" class="stage-img" src="/assets/foods/{{food.id}}.png" mode="aspectFill" binderror="onImgErr"/>
+    <text wx:else class="stage-emoji">{{food.emoji || '🍗'}}</text>
   </view>
-  <view class="card">
-    <view class="label">建议人数</view>
-    <view>{{food.serves || 1}} 人</view>
+  <view class="info">
+    <view class="kicker">H404</view>
+    <view class="name-row">
+      <view class="name">{{food.name}}</view>
+      <view class="tag" wx:if="{{food.tag}}">{{food.tag}}</view>
+    </view>
+    <view class="price">¥{{food.price}}</view>
+    <view class="desc">{{food.desc}}</view>
+    <view class="muted" wx:if="{{imgErr}}">图片没出来，不影响下单</view>
+    <view class="chips">
+      <text class="chip">建议 {{food.serves || 1}} 人</text>
+      <text class="chip" wx:if="{{food.packHint}}">{{food.packHint}}</text>
+    </view>
+  </view>
+  <view class="ribbon">
+    <view class="ribbon-t">宿舍专送</view>
+    <view class="ribbon-s">当面交 · 不进柜 · 热食到床</view>
   </view>
   <view class="card">
     <pack-bar title="履约与分装" tip="宿舍专送 · 当面交 · 不进柜" options="{{packOpts}}" bind:toggle="onPackToggle" />
   </view>
   <view class="card">
-    <view class="label">数量</view>
+    <view class="kicker">数量</view>
     <view class="ops">
       <view class="op minus" bindtap="minus">−</view>
       <text class="n">{{num}}</text>
@@ -27,13 +34,17 @@
     </view>
   </view>
   <view class="foot">
-    <view class="btn-primary" bindtap="add">加入购物车 · ¥{{line}}</view>
+    <view class="foot-sum">
+      <view class="foot-label">小计</view>
+      <view class="foot-num">¥{{line}}</view>
+    </view>
+    <view class="btn-order foot-go" bindtap="add">加入购物袋</view>
   </view>
 </view>
 <view class="page missing" wx:else>
-  <view class="card">
+  <view class="gate">
     <view class="name">{{missingTitle}}</view>
     <view class="muted">{{missingSub}}</view>
-    <view class="btn-primary" bindtap="goMenu">回菜单</view>
+    <view class="btn-order gate-btn" bindtap="goMenu">回菜单</view>
   </view>
 </view>

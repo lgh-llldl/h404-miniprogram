@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "商品",
+  "navigationBarBackgroundColor": "#E10613",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#FFF6F2",
   "usingComponents": { "pack-bar": "/components/pack-bar/pack-bar" }
 }
