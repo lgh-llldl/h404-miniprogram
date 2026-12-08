@@ -50,3 +50,13 @@ SKU 见 `data/menu.js`。
 - `utils/taste.js` 履约文案
 - `utils/hours.js` 营业时段
 - `utils/demo.js` 内测种子数据
+
+## 新增工具（履约/玩法）
+- `utils/handoff.js` 当面交学生四步 / 楼长职责
+- `utils/orderStatus.js` 订单学生可读状态
+- `utils/place.js` 床位预览与寝室校验
+- `utils/lottery.js` 每日抽签（不扣款）
+- `utils/goodsState.js` 商品缺失态
+- `utils/profile.js` 我的页文案拼装
+- `data/tips.js` / `data/faq.js` 宿舍 tip 与 FAQ
+
