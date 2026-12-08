@@ -1,5 +1,6 @@
 const { categories } = require("../../data/menu");
 const taste = require("../../utils/taste");
+const { statusText, isOpen } = require("../../utils/hours");
 const { claimedCount } = require("../../data/coupons");
 const { getRecentFoods } = require("../../utils/recent");
 
@@ -12,6 +13,8 @@ Page({
     tasteLine: taste.line,
     nightHint: false,
     couponCount: 0,
+    hoursText: statusText(),
+    shopOpen: true,
     imgErr: {}
   },
   onImgErr(e) {
@@ -27,7 +30,7 @@ Page({
       dormText: a ? `${a.dorm} · ${a.room}室 · ${a.bed}` : "未绑定宿舍床位 · 点此设置"
     });
     const hour = new Date().getHours();
-    this.setData({ nightHint: hour >= 21 || hour < 5, couponCount: claimedCount() });
+    this.setData({ nightHint: hour >= 21 || hour < 5, couponCount: claimedCount(), hoursText: statusText(hour), shopOpen: isOpen(hour) });
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0 });
     }

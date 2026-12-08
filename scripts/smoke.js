@@ -38,4 +38,7 @@ assert.ok(taste.line.includes("当面交"));
 const fs=require("fs");
 assert.ok(fs.existsSync(require("path").join(__dirname,"../components/cart-drawer/cart-drawer.js")));
 assert.ok(fs.existsSync(require("path").join(__dirname,"../components/pack-bar/pack-bar.js")));
+const hours=require("../utils/hours");
+assert.strictEqual(typeof hours.isOpen, "function");
+assert.ok(hours.statusText(12).includes("营业")||hours.statusText(12).includes("专送"));
 console.log("smoke ok");

@@ -3,6 +3,7 @@ const { maskPhone } = require("../../utils/format");
 const { packagingOptions } = require("../../data/menu");
 const { getSelected, couponLabel } = require("../../data/coupons");
 const taste = require("../../utils/taste");
+const { isOpen, statusText } = require("../../utils/hours");
 
 Page({
   data: {
@@ -93,6 +94,10 @@ Page({
     });
   },
   pay() {
+    if (!isOpen()) {
+      wx.showModal({ title: "当前已打烊", content: statusText(), showCancel: false });
+      return;
+    }
     const that = this;
     wx.showModal({
       title: "确认提交",
