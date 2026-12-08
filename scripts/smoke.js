@@ -82,6 +82,18 @@ assert.strictEqual(status.statusTag("delivered"), "done");
 assert.strictEqual(status.statusPhrase("mystery", "自定义"), "自定义");
 assert.strictEqual(status.emptyListCopy("active", 2).title, "没有进行中的单");
 assert.strictEqual(status.emptyListCopy("all", 0).title, "还没有订单");
+assert.strictEqual(status.progressSteps("paid")[0].label, "已付款，等出餐");
+assert.strictEqual(status.progressSteps("paid")[0].on, true);
+assert.strictEqual(status.progressSteps("paid")[2].on, false);
+assert.strictEqual(status.nextStatus("picked"), "building");
+assert.strictEqual(status.nextStatus("delivered"), "");
+assert.ok(status.progressHint("building").indexOf("下一步") >= 0);
+assert.strictEqual(status.progressHint("delivered"), "已经交到床位");
+assert.strictEqual(status.missingOrderCopy().title, "找不到这张单");
+const { fitToast } = require("../utils/toast");
+assert.strictEqual(fitToast("已加入袋子里了呀", "success").length <= 7, true);
+assert.strictEqual(fitToast("已加入", "success"), "已加入");
+assert.ok(fitToast("请先说明少了什么东西才行", "none").length <= 24);
 ["厨房打烊了", guide.title, status.statusPhrase("building")].forEach((s) => {
   assert.ok(!/肯德基|KFC|kfc/.test(s));
 });

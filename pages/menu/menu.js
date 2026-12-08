@@ -4,6 +4,7 @@ const { pushRecentFood } = require("../../utils/recent");
 const taste = require("../../utils/taste");
 const { statusText, closedNotice } = require("../../utils/hours");
 const { getSelected, couponLabel } = require("../../data/coupons");
+const { fitToast } = require("../../utils/toast");
 
 Page({
   data: {
@@ -168,7 +169,7 @@ Page({
     } catch (e) {}
     this.refreshCart();
     try { wx.vibrateShort({ type: "light" }); } catch (e) {}
-    wx.showToast({ title: "已加入", icon: "success" });
+    wx.showToast({ title: fitToast("已加入", "success"), icon: "success" });
   },
   changeLine(e) {
     const { id, delta } = e.currentTarget.dataset;
