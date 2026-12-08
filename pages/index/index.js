@@ -73,7 +73,7 @@ Page({
       recentFood: recent[0] || null,
       bound: bound,
       boundMark: bound ? "床" : "H",
-      memberTitle: bound ? "床位已绑定，热食交到手" : "绑定床位，热食交到手",
+      memberTitle: bound ? "床位已绑定，热食交到手" : "请绑定，享受更多床位福利",
       memberSub: bound ? a.dorm + " · 当面交" : "先写楼栋、寝室和床",
       bedShort: bound ? a.bed : "—",
       couponText: coupons ? coupons + " 张" : "—",
