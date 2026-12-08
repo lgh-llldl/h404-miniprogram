@@ -2,6 +2,7 @@ const { categories, packagingOptions, findFood } = require("../../data/menu");
 const { calcTotal, calcCount, upsert, changeQty, qtyOf } = require("../../utils/cart");
 const { pushRecentFood } = require("../../utils/recent");
 const taste = require("../../utils/taste");
+const { statusText } = require("../../utils/hours");
 const { getSelected, couponLabel } = require("../../data/coupons");
 
 Page({
@@ -29,6 +30,7 @@ Page({
     sheetLine: "0.00",
     packOpts: [],
     tasteLine: taste.line,
+    hoursText: statusText(),
     couponHint: "暂未选券",
     imgErr: {}
   },
@@ -50,6 +52,7 @@ Page({
   onShow() {
     const a = getApp().globalData.address;
     this.setData({
+      hoursText: statusText(),
       dormText: a ? `${a.dorm} · ${a.room}室 · ${a.bed}` : "未绑定宿舍床位 · 点此设置"
     });
     this.refreshCart();

@@ -1,4 +1,5 @@
 const taste = require("../../utils/taste");
+const { statusText, isOpen } = require("../../utils/hours");
 const { dorms } = require("../../data/dorms");
 
 function localDay() {
@@ -25,6 +26,7 @@ Page({
     isWed: false,
     hook: taste.hook,
     tasteLine: taste.line,
+    hoursText: statusText(),
     wedHint: ""
   },
   onShow() {

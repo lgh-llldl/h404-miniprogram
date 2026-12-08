@@ -2,6 +2,7 @@
   <view class="dorm-bar" bindtap="goAddress">
     <view class="dorm-main">{{dormText}}</view>
     <view class="muted">{{tasteLine}}</view>
+    <view class="muted">{{hoursText}}</view>
   </view>
 
   <view class="search-wrap">
