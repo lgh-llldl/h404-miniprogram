@@ -7,6 +7,7 @@ const { hash } = require("../utils/qrdraw");
 assert.ok(categories.length >= 4);
 assert.strictEqual(findFood("bucket-4").price, 39.9);
 assert.ok(findFood("wedges"));
+assert.ok(findFood("drink-tea"));
 assert.ok(packagingOptions.some((p) => p.id === "face"));
 assert.ok(foodImage("bucket-4").includes("bucket-4"));
 

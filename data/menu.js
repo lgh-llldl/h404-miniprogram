@@ -147,6 +147,16 @@ const categories = [
         serves: 1
       },
       {
+        id: "drink-tea",
+        name: "冰红茶",
+        desc: "听装 · 冷热分袋",
+        price: 3.0,
+        tag: "分袋",
+        emoji: "🧋",
+        packHint: "冷热分袋",
+        serves: 1
+      },
+      {
         id: "drink-cola",
         name: "冰可乐",
         desc: "听装 · 与热食分袋",
