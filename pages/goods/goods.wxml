@@ -1,0 +1,31 @@
+<view class="page" wx:if="{{food}}">
+  <view class="hero">
+    <view class="pic">{{food.emoji || 'H'}}</view>
+    <view class="name">{{food.name}}</view>
+    <view class="tag" wx:if="{{food.tag}}">{{food.tag}}</view>
+    <view class="price">¥{{food.price}}</view>
+    <view class="muted">{{food.desc}}</view>
+  </view>
+  <view class="card">
+    <view class="label">建议人数</view>
+    <view>{{food.serves || 1}} 人</view>
+  </view>
+  <view class="card">
+    <view class="label">履约与分装</view>
+    <view class="pack-row" wx:for="{{packOpts}}" wx:key="id" data-id="{{item.id}}" bindtap="togglePack">
+      <view class="check {{item.on?'on':''}}">{{item.on?'✓':''}}</view>
+      <text>{{item.label}}</text>
+    </view>
+  </view>
+  <view class="card">
+    <view class="label">数量</view>
+    <view class="ops">
+      <view class="op minus" bindtap="minus">−</view>
+      <text class="n">{{num}}</text>
+      <view class="op plus" bindtap="plus">+</view>
+    </view>
+  </view>
+  <view class="foot">
+    <view class="btn-primary" bindtap="add">加入购物车 · ¥{{line}}</view>
+  </view>
+</view>

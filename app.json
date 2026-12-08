@@ -3,6 +3,7 @@
     "pages/index/index",
     "pages/play/play",
     "pages/menu/menu",
+    "pages/goods/goods",
     "pages/member/member",
     "pages/orders/orders",
     "pages/profile/profile",
@@ -11,7 +12,8 @@
     "pages/checkout/checkout",
     "pages/order-detail/order-detail",
     "pages/coupons/coupons",
-    "pages/error404/error404"
+    "pages/error404/error404",
+    "pages/remark/remark"
   ],
   "window": {
     "navigationBarTitleText": "H404",

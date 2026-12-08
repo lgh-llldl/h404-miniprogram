@@ -4,10 +4,14 @@
     <view class="muted">当面交 · 不进柜 · 酱/薯条分装保脆</view>
   </view>
 
+  <view class="search-wrap">
+    <input class="search" placeholder="搜：四人桶 / 薯条 / 表白" value="{{keyword}}" bindinput="onSearch" confirm-type="search"/>
+  </view>
+
   <view class="layout">
     <scroll-view scroll-y class="nav" enhanced show-scrollbar="{{false}}">
       <view
-        wx:for="{{categories}}"
+        wx:for="{{viewCats}}"
         wx:key="id"
         class="nav-item {{active==index?'on':''}}"
         data-index="{{index}}"
@@ -16,11 +20,11 @@
     </scroll-view>
 
     <scroll-view scroll-y class="list" scroll-into-view="{{intoView}}" enhanced>
-      <view wx:for="{{categories}}" wx:key="id" id="foodtype{{index}}" class="block">
+      <view wx:for="{{viewCats}}" wx:key="id" id="foodtype{{index}}" class="block">
         <view class="cat">{{item.name}}</view>
         <view class="food" wx:for="{{item.foods}}" wx:for-item="food" wx:key="id">
-          <view class="pic">{{food.emoji || 'H'}}</view>
-          <view class="meta">
+          <view class="pic" data-id="{{food.id}}" bindtap="goGoods">{{food.emoji || 'H'}}</view>
+          <view class="meta" data-id="{{food.id}}" bindtap="goGoods">
             <view class="name">{{food.name}}
               <text class="tag" wx:if="{{food.tag}}">{{food.tag}}</text>
             </view>

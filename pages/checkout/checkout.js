@@ -54,6 +54,11 @@ Page({
   },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
   onNote(e) { this.setData({ note: e.detail.value }); },
+  goRemark() {
+    wx.navigateTo({
+      url: "/pages/remark/remark?note=" + encodeURIComponent(this.data.note || "当面交 · 不进柜")
+    });
+  },
   pay() {
     const app = getApp();
     const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);

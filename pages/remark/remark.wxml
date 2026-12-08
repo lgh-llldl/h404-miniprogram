@@ -1,0 +1,13 @@
+<view class="page">
+  <view class="card">
+    <view class="label">快捷备注</view>
+    <view class="chips">
+      <view class="chip" wx:for="{{presets}}" wx:key="*this" data-t="{{item}}" bindtap="pick">{{item}}</view>
+    </view>
+  </view>
+  <view class="card">
+    <textarea class="area" maxlength="50" placeholder="其他备注" value="{{note}}" bindinput="onInput"/>
+    <view class="muted">{{note.length}}/50</view>
+  </view>
+  <view class="btn-primary" bindtap="save">完成</view>
+</view>

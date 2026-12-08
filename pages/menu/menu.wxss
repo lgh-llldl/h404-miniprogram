@@ -1,3 +1,6 @@
+.search-wrap{margin:12rpx 24rpx 0}
+.search{background:#fff;border-radius:999rpx;padding:18rpx 28rpx;font-size:26rpx}
+.layout { display: flex; height: calc(100vh - 240rpx); margin-top: 12rpx; }
 .page { min-height: 100vh; background: #f5f5f5; padding-bottom: calc(140rpx + env(safe-area-inset-bottom)); }
 .dorm-bar { margin: 16rpx 24rpx 0; padding: 20rpx 24rpx; background: #fff; border-radius: 16rpx; }
 .dorm-main { font-weight: 800; font-size: 28rpx; }

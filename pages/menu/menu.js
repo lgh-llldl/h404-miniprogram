@@ -4,6 +4,8 @@ const { calcTotal, calcCount, upsert, changeQty, qtyOf } = require("../../utils/
 Page({
   data: {
     categories,
+    viewCats: categories,
+    keyword: "",
     active: 0,
     intoView: "foodtype0",
     count: 0,
@@ -152,6 +154,30 @@ Page({
       return;
     }
     wx.navigateTo({ url: "/pages/checkout/checkout" });
+  },
+  onSearch(e) {
+    const keyword = (e.detail.value || "").trim();
+    if (!keyword) {
+      this.setData({ keyword: "", viewCats: categories, active: 0, intoView: "foodtype0" });
+      return;
+    }
+    const viewCats = categories
+      .map((c) => ({
+        ...c,
+        foods: c.foods.filter(
+          (f) =>
+            f.name.includes(keyword) ||
+            (f.desc && f.desc.includes(keyword)) ||
+            (f.tag && f.tag.includes(keyword))
+        )
+      }))
+      .filter((c) => c.foods.length);
+    this.setData({ keyword, viewCats, active: 0, intoView: "foodtype0" });
+  },
+  goGoods(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: "/pages/goods/goods?id=" + id });
   },
   goAddress() {
     wx.navigateTo({ url: "/pages/address/address" });

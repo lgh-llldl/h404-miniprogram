@@ -34,10 +34,10 @@
     </view>
   </view>
 
-  <view class="card">
+  <view class="card" bindtap="goRemark">
     <view class="label">备注</view>
-    <input class="field" placeholder="寝室暗号 / 楼长交接" value="{{note}}" bindinput="onNote" />
-    <view class="muted tip">默认：当面交 · 不进柜</view>
+    <view class="field">{{note || '当面交 · 不进柜'}}</view>
+    <view class="muted tip">点此编辑 · 默认当面交不进柜</view>
   </view>
 
   <view class="card pay">

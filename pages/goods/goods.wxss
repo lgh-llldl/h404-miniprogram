@@ -1,0 +1,16 @@
+.hero{margin:24rpx;padding:40rpx 24rpx;background:#111;color:#fff;border-radius:24rpx;text-align:center}
+.pic{width:160rpx;height:160rpx;margin:0 auto 16rpx;border-radius:24rpx;background:#222;color:#ffd400;display:flex;align-items:center;justify-content:center;font-size:72rpx}
+.name{font-size:40rpx;font-weight:900}
+.price{font-size:44rpx;font-weight:900;color:#ffd400;margin:12rpx 0}
+.hero .muted{color:#bbb}
+.label{color:#888;font-size:24rpx;margin-bottom:12rpx}
+.pack-row{display:flex;align-items:center;gap:16rpx;padding:14rpx 0}
+.check{width:40rpx;height:40rpx;border-radius:8rpx;border:2rpx solid #111;text-align:center;line-height:36rpx}
+.check.on{background:#ffd400;font-weight:900}
+.ops{display:flex;align-items:center;gap:24rpx}
+.op{width:56rpx;height:56rpx;border-radius:50%;text-align:center;line-height:56rpx;font-weight:800;font-size:32rpx}
+.op.plus{background:#111;color:#ffd400}
+.op.minus{border:2rpx solid #111;line-height:52rpx}
+.n{font-weight:800;min-width:40rpx;text-align:center}
+.foot{position:fixed;left:24rpx;right:24rpx;bottom:calc(24rpx + env(safe-area-inset-bottom))}
+.page{padding-bottom:160rpx}

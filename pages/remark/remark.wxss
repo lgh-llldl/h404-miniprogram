@@ -1,0 +1,5 @@
+.label{font-weight:800;margin-bottom:12rpx}
+.chips{display:flex;flex-wrap:wrap;gap:12rpx}
+.chip{background:#f3f3f3;padding:14rpx 22rpx;border-radius:999rpx;font-size:24rpx}
+.area{width:100%;min-height:180rpx;background:#f7f7f7;border-radius:12rpx;padding:16rpx;box-sizing:border-box}
+.btn-primary{margin:24rpx}
