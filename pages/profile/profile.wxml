@@ -1,10 +1,23 @@
-<view class="card">
-  <view class="title">H404</view>
-  <view class="muted">V我39.9 · 宿舍床位专送</view>
+<view class="page">
+  <view class="card head">
+    <view class="avatar">H</view>
+    <view>
+      <view class="title">H404</view>
+      <view class="muted">V我39.9 · 宿舍床位专送 · 当面交不进柜</view>
+    </view>
+  </view>
+
+  <view class="stats card">
+    <view class="st"><view class="n">{{orderCount}}</view><view class="muted">订单</view></view>
+    <view class="st"><view class="n">{{couponCount}}</view><view class="muted">卡券</view></view>
+    <view class="st"><view class="n">{{taskCount}}</view><view class="muted">任务</view></view>
+  </view>
+
+  <view class="card link" bindtap="goMember">床位通行码</view>
+  <view class="card link" bindtap="goAddress">常用床位地址</view>
+  <view class="card link" bindtap="goCoupons">卡包 / 优惠券</view>
+  <view class="card link" bindtap="goOrders">我的订单</view>
+  <view class="card link" bindtap="goPlay">轻玩法</view>
+  <view class="card link" bindtap="goTickets">少餐退补记录</view>
+  <view class="card muted">客服：先走班长内测群（上线后替换）</view>
 </view>
-<view class="card link" bindtap="goMember">床位通行码</view>
-<view class="card link" bindtap="goAddress">常用床位地址</view>
-<view class="card link" bindtap="goCoupons">卡包 / 优惠券</view>
-<view class="card link" bindtap="goOrders">我的订单</view>
-<view class="card muted">客服：先走班长内测群（上线后替换）</view>
-<view class="card" bindtap="goPlay">轻玩法（大玩家位）</view>

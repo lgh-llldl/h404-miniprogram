@@ -1,1 +1,4 @@
-{ "navigationBarTitleText": "H404" }
+{
+  "navigationBarTitleText": "H404",
+  "usingComponents": {}
+}

@@ -1,9 +1,25 @@
-<view class="card" wx:if="{{orders.length===0}}">还没有订单。去点一桶崩溃？</view>
-<view class="card" wx:for="{{orders}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
-  <view class="row">
-    <text>{{item.id}}</text>
-    <text class="tag">{{item.statusText}}</text>
+<view class="page">
+  <view class="tabs">
+    <view class="tab {{filter==='all'?'on':''}}" data-f="all" bindtap="setFilter">全部</view>
+    <view class="tab {{filter==='active'?'on':''}}" data-f="active" bindtap="setFilter">进行中</view>
+    <view class="tab {{filter==='done'?'on':''}}" data-f="done" bindtap="setFilter">已送达</view>
   </view>
-  <view class="muted">¥{{item.total}}</view>
-  <view class="btn-ghost" catchtap="reorder" data-id="{{item.id}}">再来一单</view>
+
+  <view class="card empty" wx:if="{{list.length===0}}">
+    <view class="name">还没有订单</view>
+    <view class="muted">去点一桶崩溃？当面交送到床位</view>
+    <view class="btn-primary" bindtap="goMenu">去点餐</view>
+  </view>
+
+  <view class="card order" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
+    <view class="row">
+      <text class="id">{{item.cred || item.id}}</text>
+      <text class="tag">{{item.statusText}}</text>
+    </view>
+    <view class="muted">{{item.summary}}</view>
+    <view class="row bottom">
+      <text class="price">¥{{item.total}}</text>
+      <view class="btn-ghost" catchtap="reorder" data-id="{{item.id}}">再来一单</view>
+    </view>
+  </view>
 </view>

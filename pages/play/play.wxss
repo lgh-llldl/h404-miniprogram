@@ -1,7 +1,14 @@
-.card{background:#fff;margin:12px;padding:14px;border-radius:12px}
-.h{font-weight:800;margin-bottom:6px}
-.muted{color:#888;font-size:13px}
-.btn{display:inline-block;margin-top:10px;padding:8px 14px;background:#111;color:#fff;border-radius:999px;font-size:13px}
-.note{margin:12px 16px;color:#999;font-size:12px}
-.section{margin:8px 16px;font-weight:800}
-.row{display:flex;justify-content:space-between;align-items:center}
+.page { padding-bottom: calc(140rpx + env(safe-area-inset-bottom)); }
+.card { background: #fff; margin: 16rpx 24rpx; padding: 28rpx; border-radius: 20rpx; }
+.hero { background: #111; color: #fff; }
+.hero .muted { color: #bbb; }
+.h { font-weight: 800; margin: 8rpx 0; }
+.muted { color: #888; font-size: 24rpx; }
+.btn { display: inline-block; margin-top: 16rpx; padding: 14rpx 28rpx; background: #111; color: #fff; border-radius: 999rpx; font-size: 24rpx; font-weight: 700; }
+.btn-primary { background: #ffd400; color: #111; border-radius: 48rpx; text-align: center; padding: 24rpx; font-weight: 800; margin-top: 16rpx; }
+.lottery { border: 2rpx solid #ffd400; }
+.lot-res { margin-top: 16rpx; padding: 20rpx; background: #fff8d6; border-radius: 12rpx; font-weight: 800; }
+.section { margin: 16rpx 32rpx 0; font-weight: 800; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 16rpx; }
+.note { margin: 12rpx 32rpx 48rpx; color: #999; font-size: 22rpx; }
+.tag { display: inline-block; background: #ffd400; color: #111; font-size: 20rpx; padding: 4rpx 10rpx; border-radius: 8rpx; font-weight: 700; }

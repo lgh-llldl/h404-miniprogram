@@ -1,6 +1,6 @@
-<view class="wrap">
-  <view class="code">404</view>
-  <view class="sub">HUNGER NOT FOUND</view>
-  <view class="msg">饿了？这不是错误，是入口。</view>
-  <view class="btn-primary warn" bindtap="goMenu">开始点餐</view>
+<view class="card center">
+  <view class="big">404</view>
+  <view class="name">页面崩溃了</view>
+  <view class="muted">星期三也别慌 · 回首页重新点餐</view>
+  <view class="btn-primary" bindtap="goHome">回首页</view>
 </view>

@@ -1,55 +1,42 @@
-<view class="card">
-  <view class="h">轻玩法（对标大玩家）</view>
-  <view class="muted">任务/抽奖可后置。首版只放低成本任务与楼栋群入口。</view>
-</view>
-<view class="card">
-  <view class="h">任务：请一寝室吃</view>
-  <view class="muted">完成后发崩溃星期三券（人工核销即可）</view>
-  <navigator url="/pages/coupons/coupons" class="btn">去卡券</navigator>
-</view>
-<view class="card">
-  <view class="h">任务：扫盒盖码复购</view>
-  <view class="muted">对齐包装媒介</view>
-  <navigator url="/pages/menu/menu" class="btn">去点餐</navigator>
-</view>
-<view class="card">
-  <view class="h">任务：开箱真图发群</view>
-  <view class="muted">饭照相内容燃料 · 案例60</view>
-  <view class="btn" bindtap="toastJoin">领感谢券</view>
-</view>
-<view class="card">
-  <view class="h">任务：楼道贴纸扫码</view>
-  <view class="muted">黄贴纸拉群 · 案例61</view>
-  <view class="btn" bindtap="toastJoin">看投放点</view>
-</view>
-
-
-<view class="card">
-  <view class="h">任务：发盒盖/贴纸素材</view>
-  <view class="muted">UGC素材曝光可远超抽奖 · 案例122</view>
-  <view class="btn" bindtap="toastJoin">领素材包</view>
-</view>
-<view class="card">
-  <view class="h">任务：崩溃星期三段子</view>
-  <view class="muted">用户造梗>硬广 · 精选发群≤2条/天 · 案例106</view>
-  <view class="btn" bindtap="toastJoin">我要投稿</view>
-</view>
-<view class="card">
-  <view class="h">招募：本栋楼长</view>
-  <view class="muted">每栋 1 人 · 真住本栋 · 案例89/82</view>
-  <view class="btn" bindtap="toastJoin">我感兴趣</view>
-</view>
-<view class="section">楼栋福利群（对标官方福利群）</view>
-<view class="card row" wx:for="{{dorms}}" wx:key="*this">
-  <view>
-    <view class="h">{{item}}群</view>
-    <view class="muted">每天≤2条 · 链直达下单</view>
+<view class="page">
+  <view class="hero card">
+    <view class="tag">轻玩法</view>
+    <view class="h">低成本任务 · 不做复杂游戏</view>
+    <view class="muted">楼栋群 + 盒盖扫码 + 真图 UGC 优先于纯抽奖</view>
   </view>
-  <view class="btn" bindtap="toastJoin">加群</view>
-</view>
 
-<view class="card">
-  <view class="h">门禁交接 SOP</view>
-  <view class="muted">进不了楼→楼长/同学交接；禁挂车把手；当面交前不停「已送达」（案例101/102）</view>
+  <view class="card lottery">
+    <view class="tag">每周三</view>
+    <view class="h">崩溃星期三抽签</view>
+    <view class="muted">灵感：固定曜日轻互动（非抄商标）。中签得 39.9 四人桶券，人工核销。</view>
+    <view class="lot-res" wx:if="{{lotResult}}">{{lotResult}}</view>
+    <view class="btn-primary" bindtap="drawLot">{{drawnToday ? '今日已抽 · 再看结果' : '抽一次（每天 1 次）'}}</view>
+  </view>
+
+  <view class="card" wx:for="{{tasks}}" wx:key="id">
+    <view class="row">
+      <view>
+        <view class="h">{{item.title}}</view>
+        <view class="muted">{{item.desc}}</view>
+      </view>
+      <view class="tag" wx:if="{{item.done}}">已完成</view>
+    </view>
+    <view class="btn" data-id="{{item.id}}" bindtap="doTask">{{item.cta}}</view>
+  </view>
+
+  <view class="section">楼栋福利群</view>
+  <view class="card row" wx:for="{{dorms}}" wx:key="*this">
+    <view>
+      <view class="h">{{item}}群</view>
+      <view class="muted">每天≤2条 · 链直达下单</view>
+    </view>
+    <view class="btn" bindtap="toastJoin">加群</view>
+  </view>
+
+  <view class="card">
+    <view class="h">门禁交接 SOP</view>
+    <view class="muted">进不了楼→楼长/同学交接；禁挂车把手；当面交前不停「已送达」</view>
+  </view>
+
+  <view class="note">假 AI 点餐入口不做。加群二维码由班长线下投放。期末周可 21:00 推夜宵一条。</view>
 </view>
-<view class="note">不做复杂游戏；假 AI 点餐入口不做。加群二维码由班长线下投放。期末周可 21:00 推夜宵一条。</view>

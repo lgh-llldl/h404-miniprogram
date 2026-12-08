@@ -1,7 +1,22 @@
 <view class="bar">
-  <view class="item {{selected===0?'on':''}}" data-path="/pages/index/index" data-index="0" bindtap="switchTab"><view class="ico">⌂</view>首页</view>
-  <view class="item {{selected===1?'on':''}}" data-path="/pages/play/play" data-index="1" bindtap="switchTab"><view class="ico">✦</view>轻玩法</view>
-  <view class="item center" data-path="/pages/member/member" data-index="2" bindtap="switchTab"><view class="fab">码</view>床位码</view>
-  <view class="item {{selected===3?'on':''}}" data-path="/pages/orders/orders" data-index="3" bindtap="switchTab"><view class="ico">单</view>订单</view>
-  <view class="item {{selected===4?'on':''}}" data-path="/pages/profile/profile" data-index="4" bindtap="switchTab"><view class="ico">我</view>我的</view>
+  <view class="item {{selected===0?'on':''}}" data-path="/pages/index/index" data-index="0" bindtap="switchTab">
+    <view class="ico">⌂</view>
+    <view>首页</view>
+  </view>
+  <view class="item {{selected===1?'on':''}}" data-path="/pages/play/play" data-index="1" bindtap="switchTab">
+    <view class="ico">✦</view>
+    <view>轻玩法</view>
+  </view>
+  <view class="item center" data-path="/pages/member/member" data-index="2" bindtap="switchTab">
+    <view class="fab">码</view>
+    <view>床位码</view>
+  </view>
+  <view class="item {{selected===3?'on':''}}" data-path="/pages/orders/orders" data-index="3" bindtap="switchTab">
+    <view class="ico">单</view>
+    <view>订单</view>
+  </view>
+  <view class="item {{selected===4?'on':''}}" data-path="/pages/profile/profile" data-index="4" bindtap="switchTab">
+    <view class="ico">我</view>
+    <view>我的</view>
+  </view>
 </view>

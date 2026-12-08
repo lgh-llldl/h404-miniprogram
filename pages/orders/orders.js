@@ -1,22 +1,38 @@
 Page({
-  data: { orders: [] },
+  data: { orders: [], list: [], filter: "all" },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 3 });
     }
-
-    this.setData({ orders: wx.getStorageSync("h404_orders") || [] });
+    const orders = (wx.getStorageSync("h404_orders") || []).map((o) => ({
+      ...o,
+      summary: (o.items || []).map((i) => i.name).slice(0, 3).join(" · ")
+    }));
+    this.setData({ orders });
+    this.applyFilter(this.data.filter);
+  },
+  setFilter(e) {
+    const f = e.currentTarget.dataset.f;
+    this.setData({ filter: f });
+    this.applyFilter(f);
+  },
+  applyFilter(f) {
+    const orders = this.data.orders;
+    let list = orders;
+    if (f === "active") list = orders.filter((o) => o.status !== "delivered");
+    if (f === "done") list = orders.filter((o) => o.status === "delivered");
+    this.setData({ list });
   },
   open(e) {
     wx.navigateTo({ url: "/pages/order-detail/order-detail?id=" + e.currentTarget.dataset.id });
   },
   reorder(e) {
     const id = e.currentTarget.dataset.id;
-    const orders = wx.getStorageSync("h404_orders") || [];
-    const order = orders.find((o) => o.id === id);
+    const order = (wx.getStorageSync("h404_orders") || []).find((o) => o.id === id);
     if (!order) return;
-    getApp().saveCart(order.items.slice());
+    getApp().saveCart((order.items || []).slice());
     if (order.address) getApp().saveAddress(order.address);
     wx.navigateTo({ url: "/pages/checkout/checkout" });
-  }
+  },
+  goMenu() { wx.navigateTo({ url: "/pages/menu/menu" }); }
 });

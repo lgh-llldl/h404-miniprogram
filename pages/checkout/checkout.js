@@ -1,40 +1,68 @@
 const { calcTotal } = require("../../utils/cart");
+const { packagingOptions } = require("../../data/menu");
 
 Page({
   data: {
     cart: [],
     total: "0.00",
     addressText: "",
-    note: ""
+    note: "当面交 · 不进柜",
+    packOpts: [],
+    couponText: "暂未选券"
   },
   onShow() {
     const app = getApp();
-    const cart = (app.globalData.cart || []).map((i) => ({
+    const raw = app.globalData.cart || [];
+    if (!raw.length) {
+      wx.showToast({ title: "购物车为空", icon: "none" });
+      setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/index/index" }) }), 400);
+      return;
+    }
+    const cart = raw.map((i) => ({
       ...i,
-      line: (i.price * i.num).toFixed(2)
+      cartKey: i.cartKey || i.id,
+      packsText: (i.packs || []).join(" · "),
+      line: (Number(i.price) * Number(i.num)).toFixed(2)
     }));
     const a = app.globalData.address;
     if (!a) {
       wx.redirectTo({ url: "/pages/address/address?next=checkout" });
       return;
     }
+    const savedPacks = wx.getStorageSync("h404_pack_opts");
+    const packOpts = packagingOptions.map((p) => ({
+      ...p,
+      on: savedPacks && typeof savedPacks[p.id] === "boolean" ? savedPacks[p.id] : !!p.default
+    }));
     this.setData({
       cart,
-      total: calcTotal(app.globalData.cart).toFixed(2),
-      addressText: `${a.dorm} ${a.room}室 ${a.bed} · ${a.phone}`
+      total: calcTotal(raw).toFixed(2),
+      addressText: `${a.dorm} ${a.room}室 ${a.bed} · ${a.phone}`,
+      packOpts,
+      note: this.data.note || "当面交 · 不进柜"
     });
   },
-  goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
-  onNote(e) {
-    this.setData({ note: e.detail.value });
+  togglePack(e) {
+    const id = e.currentTarget.dataset.id;
+    const packOpts = this.data.packOpts.map((p) =>
+      p.id === id ? { ...p, on: !p.on } : p
+    );
+    const map = {};
+    packOpts.forEach((p) => { map[p.id] = p.on; });
+    wx.setStorageSync("h404_pack_opts", map);
+    this.setData({ packOpts });
   },
+  goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
+  onNote(e) { this.setData({ note: e.detail.value }); },
   pay() {
     const app = getApp();
+    const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
     const order = {
       id: "H" + Date.now(),
       items: app.globalData.cart.slice(),
       address: app.globalData.address,
-      note: this.data.note,
+      note: this.data.note || "当面交 · 不进柜",
+      packs,
       total: this.data.total,
       status: "paid",
       statusText: "已支付",

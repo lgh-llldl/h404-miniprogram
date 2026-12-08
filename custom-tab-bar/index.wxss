@@ -1,6 +1,15 @@
-.bar { position: fixed; left: 0; right: 0; bottom: 0; height: 110rpx; background: #fff; display: flex; border-top: 1rpx solid #e8e8e8; padding-bottom: env(safe-area-inset-bottom); z-index: 99; }
+.bar {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 110rpx;
+  background: #fff; display: flex; border-top: 1rpx solid #e8e8e8;
+  padding-bottom: env(safe-area-inset-bottom); z-index: 99;
+}
 .item { flex: 1; text-align: center; font-size: 20rpx; color: #999; padding-top: 10rpx; }
-.item.on { color: #111; font-weight: 700; }
+.item.on { color: #111; font-weight: 800; }
 .ico { font-size: 32rpx; line-height: 40rpx; }
 .center { position: relative; }
-.fab { width: 96rpx; height: 96rpx; margin: -40rpx auto 0; border-radius: 50%; background: #111; color: #ffd400; font-weight: 800; font-size: 28rpx; line-height: 96rpx; border: 6rpx solid #fff; box-shadow: 0 8rpx 20rpx rgba(0,0,0,.2); }
+.fab {
+  width: 96rpx; height: 96rpx; margin: -40rpx auto 0; border-radius: 50%;
+  background: #111; color: #ffd400; font-weight: 900; font-size: 28rpx; line-height: 96rpx;
+  border: 6rpx solid #fff; box-shadow: 0 8rpx 20rpx rgba(0,0,0,.2);
+}
+.item.on .ico { color: #111; }

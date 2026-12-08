@@ -1,7 +1,13 @@
-<view class="card" wx:for="{{coupons}}" wx:key="id">
-  <view class="name">{{item.title}}</view>
-  <view class="muted">{{item.desc}}</view>
-  <view class="tag">{{item.tag}}</view>
+<view class="page">
+  <view class="card coupon" wx:for="{{coupons}}" wx:key="id">
+    <view class="left">
+      <view class="name">{{item.title}}</view>
+      <view class="muted">{{item.desc}}</view>
+    </view>
+    <view class="right">
+      <view class="tag">{{item.tag}}</view>
+      <view class="btn {{item.claimed?'off':''}}" data-id="{{item.id}}" bindtap="claim">{{item.claimed?'已领':'领取'}}</view>
+    </view>
+  </view>
+  <view class="note muted">首版人工核销 · 不做积分商城 · 当面交履约优先</view>
 </view>
-
-<view class="note muted">首版人工核销 · 不做积分商城</view>

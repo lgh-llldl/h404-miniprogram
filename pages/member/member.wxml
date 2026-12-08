@@ -1,8 +1,18 @@
-<view class="card center">
-  <view class="muted">对标肯德基+「会员码」入口 · H404 床位轻量版</view>
-  <view class="code">H404{"\n"}床位码</view>
-  <view class="name" wx:if="{{address}}">{{address.dorm}} {{address.room}} {{address.bed}}</view>
-  <view class="muted" wx:else>尚未绑定床位</view>
-  <view class="btn-ghost" bindtap="goAddress">绑定 / 修改床位</view>
+<view class="page">
+  <view class="card center">
+    <view class="muted">床位当面核对码 · 骑手扫/对照</view>
+    <view class="code-wrap">
+      <view class="code">
+        <view class="code-brand">H404</view>
+        <view class="code-sub">床位码</view>
+        <view class="code-id">{{codeId}}</view>
+      </view>
+    </view>
+    <view class="name" wx:if="{{address}}">{{address.dorm}} {{address.room}}室 {{address.bed}}</view>
+    <view class="muted" wx:else>尚未绑定床位</view>
+    <view class="phone" wx:if="{{maskPhone}}">尾号 {{maskPhone}}</view>
+    <view class="btn-ghost" bindtap="goAddress">绑定 / 修改床位</view>
+    <view class="btn-primary" style="margin-top:20rpx" bindtap="brighten">提高屏幕亮度（便于核对）</view>
+  </view>
+  <view class="muted tip">手机仅履约核对，不进群公告 · 当面交不进柜</view>
 </view>
-<view class="muted tip">骑手当面核对 · 床位/手机不对外展示（案例77）</view>

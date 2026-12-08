@@ -1,1 +1,4 @@
-{ "navigationBarTitleText": "床位通行码" }
+{
+  "navigationBarTitleText": "床位码",
+  "usingComponents": {}
+}

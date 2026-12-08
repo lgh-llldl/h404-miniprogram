@@ -7,33 +7,34 @@ const FLOW = [
 ];
 
 Page({
-  reportMissing(){ wx.showToast({ title: "已通知班长·少餐退补", icon: "none" }); },
-
-  copyInvite(){ wx.setClipboardData({ data: 'H404 崩溃星期三 · 宿舍床位专送 · 打开小程序再来一单' }); },
   data: {
     order: null,
     timeline: [],
     addressText: "",
-    canAdvance: false
+    canAdvance: false,
+    packsText: "",
+    issueText: ""
   },
   onLoad(query) {
     this.orderId = query.id;
   },
-  onShow() {
-    this.load();
-  },
+  onShow() { this.load(); },
   load() {
     const orders = wx.getStorageSync("h404_orders") || [];
     const order = orders.find((o) => o.id === this.orderId);
-    if (!order) return;
+    if (!order) {
+      this.setData({ order: null });
+      return;
+    }
     const idx = FLOW.findIndex((f) => f.key === order.status);
     const timeline = FLOW.map((f, i) => ({ ...f, on: i <= idx }));
     const a = order.address || {};
     this.setData({
       order,
       timeline,
-      addressText: `${a.dorm || ""} ${a.room || ""} ${a.bed || ""}`,
-      canAdvance: idx < FLOW.length - 1
+      addressText: `${a.dorm || ""} ${a.room || ""}室 ${a.bed || ""}`,
+      canAdvance: idx >= 0 && idx < FLOW.length - 1,
+      packsText: (order.packs || []).join(" · ")
     });
   },
   advance() {
@@ -46,5 +47,30 @@ Page({
     orders[i].statusText = FLOW[idx + 1].label;
     wx.setStorageSync("h404_orders", orders);
     this.load();
-  }
+  },
+  onIssue(e) { this.setData({ issueText: e.detail.value }); },
+  reportMissing() {
+    const text = (this.data.issueText || "").trim();
+    if (!text) {
+      wx.showToast({ title: "请先说明少了什么", icon: "none" });
+      return;
+    }
+    const tickets = wx.getStorageSync("h404_tickets") || [];
+    tickets.unshift({
+      id: "T" + Date.now(),
+      orderId: this.orderId,
+      text,
+      createdAt: Date.now(),
+      status: "open"
+    });
+    wx.setStorageSync("h404_tickets", tickets);
+    this.setData({ issueText: "" });
+    wx.showToast({ title: "已通知班长·少餐退补", icon: "none" });
+  },
+  copyInvite() {
+    wx.setClipboardData({
+      data: "H404 崩溃星期三 · 宿舍床位专送当面交不进柜 · 打开小程序再来一单 · V我39.9"
+    });
+  },
+  goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); }
 });

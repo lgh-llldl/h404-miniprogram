@@ -1,41 +1,34 @@
-# H404 微信小程序基础框架
+# H404 微信小程序
 
-宿舍床位专送。信息架构对标公开资料中的「肯德基+」：首页主按钮进点餐、分类菜单、抽屉式购物车、订单、轻量卡券/我的；差异是只送到宿舍床位，无堂食/到店取。
+宿舍床位专送。信息架构参考公开资料与开源点餐小程序（Undo101/KFC-miniprogram 购物车抽屉、tinypuppet/nxdc-milktea 点餐 IA 思路等），**不含**任何肯德基商标或官方素材。
 
-## 打开方式
+## 打开
 
-1. 安装微信开发者工具
-2. 导入本目录（`/workspace/h404-miniprogram`）
-3. AppID 可用测试号；`project.config.json` 里目前是 `touristappid`
-4. Tab 图标路径已写在 `app.json`，请在 `assets/` 下放 81x81 px 的 png，或暂时去掉 iconPath 字段
+1. 微信开发者工具导入本目录
+2. 本地预览可用已配置的 AppID；正式上线请换成 H404 自有 AppID
+3. 底栏：首页 | 轻玩法 | 床位码 | 订单 | 我的
+
+## 核心差异
+
+- 唯一履约：宿舍床位 **当面交 · 不进柜**
+- 包装：酱/薯条分装保脆、盒盖封口贴
+- 周节奏：**崩溃星期三** 39.9 四人桶
+- 点餐：左栏分类 + 分装半屏 + 底部「选好了」+ 购物车抽屉
 
 ## 页面
 
 | 路径 | 作用 |
 | --- | --- |
-| pages/index | 首页：崩溃星期三 + 送到寝室 |
-| pages/menu | 点餐：分类 + 加购 |
-| pages/cart | 购物车抽屉页 |
+| pages/index | 首页战役板 |
+| pages/menu | 点餐（抽屉购物车） |
+| pages/cart | 购物车页 |
 | pages/address | 楼栋·寝室·床位 |
 | pages/checkout | 确认下单 |
-| pages/orders | 订单列表 / 再来一单 |
-| pages/order-detail | 配送状态机 |
+| pages/orders | 订单 / 再来一单 |
+| pages/order-detail | 配送进度 + 少餐退补 |
+| pages/play | 轻玩法 / 周三抽签 |
+| pages/member | 床位码 |
 | pages/coupons | 卡券 |
 | pages/profile | 我的 |
 
-SKU mock 见 `data/menu.js`。命名均为建议名。
-
-## 对标说明（公开资料）
-
-首页大按钮 + 会员码/卡包/订单快捷；点餐左栏活动分类置顶；购物车「选好了」；订单「再来一单」。
-H404 差异：床位地址、无堂食到店取、崩溃星期三、少 SKU、黑黄视觉（非肯德基红/商标）。
-
-可点击 HTML 预览见仓库旁 `/workspace/h404-preview/`（预览 URL 写在 `/workspace/h404-preview-url.txt`）。
-
-## IA 真源与限制（2026-12-08）
-
-见 `/workspace/kfc-miniprogram-research.md`：
-- 底栏五栏+中置码：2022-05 最后视觉确认，不宣称是 2026 现网文案
-- 首页=战役开关板；点餐是独立 Tab / 从首页进入
-- 宿舍条占「到店取|外送」位置；无假履约开关
-- 禁止拷贝肯德基商标与截图进产品包
+SKU 见 `data/menu.js`。

@@ -1,2 +1,10 @@
-.row { display: flex; justify-content: space-between; margin-bottom: 8rpx; }
-.btn-ghost { margin-top: 16rpx; }
+.page { padding-bottom: calc(140rpx + env(safe-area-inset-bottom)); }
+.tabs { display: flex; gap: 12rpx; margin: 16rpx 24rpx; }
+.tab { flex: 1; text-align: center; background: #fff; padding: 16rpx; border-radius: 999rpx; font-size: 24rpx; color: #888; font-weight: 700; }
+.tab.on { background: #111; color: #ffd400; }
+.empty .btn-primary { margin-top: 24rpx; }
+.order .id { font-weight: 800; }
+.row { display: flex; justify-content: space-between; align-items: center; }
+.bottom { margin-top: 16rpx; }
+.tag { background: #ffd400; color: #111; font-size: 20rpx; padding: 4rpx 10rpx; border-radius: 8rpx; font-weight: 700; }
+.name { font-weight: 800; }

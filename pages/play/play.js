@@ -1,9 +1,68 @@
+const TASKS = [
+  { id: "dorm", title: "任务：请一寝室吃", desc: "完成后发崩溃星期三券（人工核销）", cta: "去卡券", done: false },
+  { id: "lid", title: "任务：扫盒盖码复购", desc: "对齐包装媒介", cta: "去点餐", done: false },
+  { id: "ugc", title: "任务：开箱真图发群", desc: "饭照相内容燃料", cta: "领感谢券", done: false },
+  { id: "sticker", title: "任务：楼道贴纸扫码", desc: "黄贴纸拉群", cta: "看投放点", done: false },
+  { id: "meme", title: "任务：崩溃星期三段子", desc: "用户造梗 > 硬广 · 精选发群≤2条/天", cta: "我要投稿", done: false },
+  { id: "asset", title: "任务：发盒盖/贴纸素材", desc: "UGC 曝光可远超抽奖", cta: "领素材包", done: false },
+  { id: "captain", title: "招募：本栋楼长", desc: "每栋 1 人 · 真住本栋", cta: "我感兴趣", done: false }
+];
+
 Page({
-  data: { dorms: ["1号楼", "2号楼", "3号楼", "4号楼"] },
+  data: {
+    dorms: ["1号楼", "2号楼", "3号楼", "4号楼"],
+    tasks: TASKS,
+    lotResult: "",
+    drawnToday: false
+  },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 1 });
     }
+    const doneMap = wx.getStorageSync("h404_tasks") || {};
+    const tasks = TASKS.map((t) => ({ ...t, done: !!doneMap[t.id] }));
+    const day = new Date().toISOString().slice(0, 10);
+    const lot = wx.getStorageSync("h404_lot") || {};
+    this.setData({
+      tasks,
+      drawnToday: lot.day === day,
+      lotResult: lot.day === day ? lot.result : ""
+    });
+  },
+  drawLot() {
+    const day = new Date().toISOString().slice(0, 10);
+    const lot = wx.getStorageSync("h404_lot") || {};
+    if (lot.day === day) {
+      this.setData({ lotResult: lot.result, drawnToday: true });
+      wx.showToast({ title: "今日已抽过", icon: "none" });
+      return;
+    }
+    const pool = [
+      "未中签 · 明天再来，先去点个独行盒",
+      "小奖：多酱两包券（人工核销）",
+      "中签！崩溃四人桶 39.9 券（人工核销）",
+      "未中签 · 转发寝室群再攒人品",
+      "小奖：薯条分装券"
+    ];
+    // soft pity: ~18% big prize
+    let result;
+    if (Math.random() < 0.18) result = pool[2];
+    else result = pool[Math.floor(Math.random() * pool.length)];
+    wx.setStorageSync("h404_lot", { day, result });
+    this.setData({ lotResult: result, drawnToday: true });
+  },
+  doTask(e) {
+    const id = e.currentTarget.dataset.id;
+    const doneMap = wx.getStorageSync("h404_tasks") || {};
+    doneMap[id] = true;
+    wx.setStorageSync("h404_tasks", doneMap);
+    const tasks = TASKS.map((t) => ({ ...t, done: !!doneMap[t.id] }));
+    this.setData({ tasks });
+    if (id === "lid" || id === "dorm") {
+      wx.navigateTo({ url: id === "lid" ? "/pages/menu/menu" : "/pages/coupons/coupons" });
+      return;
+    }
+    wx.showToast({ title: "已记下 · 班长核销", icon: "none" });
   },
   toastJoin() {
     wx.showToast({ title: "班长建群后贴码", icon: "none" });

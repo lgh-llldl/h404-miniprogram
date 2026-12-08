@@ -1,25 +1,33 @@
-<view class="card" wx:if="{{cart.length===0}}">
-  <view>购物车是空的</view>
-  <view class="muted">从首页开始点餐 · 当面交床位少被偷 · 不进柜</view>
-  <view class="btn-primary" style="margin-top:24rpx" bindtap="goMenu">去点餐</view>
-</view>
-<block wx:else>
-  <view class="card" wx:for="{{cart}}" wx:key="id">
-    <view class="name">{{item.name}}</view>
-    <view class="bar">
-      <text class="price">¥{{item.price}}</text>
-      <view class="qty">
-        <text class="op" data-id="{{item.id}}" data-delta="-1" bindtap="change">-</text>
-        <text>{{item.num}}</text>
-        <text class="op" data-id="{{item.id}}" data-delta="1" bindtap="change">+</text>
+<view class="page">
+  <view class="card" wx:if="{{cart.length===0}}">
+    <view class="empty-ico">🛒</view>
+    <view class="name">购物车是空的</view>
+    <view class="muted">从首页开始点餐 · 当面交床位 · 不进柜</view>
+    <view class="btn-primary" style="margin-top:24rpx" bindtap="goMenu">去点餐</view>
+  </view>
+  <block wx:else>
+    <view class="hint card">当面交床位 · 封口贴防丢 · 酱/薯条分装保脆</view>
+    <view class="card item" wx:for="{{cart}}" wx:key="cartKey">
+      <view class="emoji">{{item.emoji || '·'}}</view>
+      <view class="meta">
+        <view class="name">{{item.name}}</view>
+        <view class="muted" wx:if="{{item.packsText}}">{{item.packsText}}</view>
+        <view class="bar">
+          <text class="price">¥{{item.price}}</text>
+          <view class="qty">
+            <text class="op" data-key="{{item.cartKey}}" data-delta="-1" bindtap="change">−</text>
+            <text>{{item.num}}</text>
+            <text class="op" data-key="{{item.cartKey}}" data-delta="1" bindtap="change">+</text>
+          </view>
+        </view>
       </view>
     </view>
-  </view>
-  <view class="footer card">
-    <view>
-      <view class="muted">当面交床位 · 封口贴防丢 · 酱/薯条分装保脆</view>
-      <view>合计 ¥{{total}}</view>
+    <view class="footer card">
+      <view>
+        <view class="muted">宿舍专送合计</view>
+        <view class="total">¥{{total}}</view>
+      </view>
+      <view class="btn-primary" bindtap="checkout">去结算</view>
     </view>
-    <view class="btn-primary" bindtap="checkout">去结算</view>
-  </view>
-</block>
+  </block>
+</view>

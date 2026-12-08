@@ -1,18 +1,46 @@
-<view class="card" wx:if="{{order}}">
-  <view class="muted">宿舍送达凭证</view>
-  <view class="cred">{{order.cred || order.id}}</view>
-  <view class="title">{{order.statusText}}</view>
-  <view class="steps">
-    <view wx:for="{{timeline}}" wx:key="key" class="step {{item.on?'on':''}}">{{item.label}}</view>
+<view class="page" wx:if="{{order}}">
+  <view class="card hero">
+    <view class="muted">宿舍送达凭证</view>
+    <view class="cred">{{order.cred || order.id}}</view>
+    <view class="title">{{order.statusText}}</view>
+    <view class="muted">{{addressText}}</view>
   </view>
-  <view class="muted">{{addressText}}</view>
-  <view wx:for="{{order.items}}" wx:key="id">{{item.name}} × {{item.num}}</view>
-  <view class="price">¥{{order.total}}</view>
-  <view class="btn-primary" wx:if="{{canAdvance}}" bindtap="advance">模拟下一状态</view>
+
+  <view class="card">
+    <view class="label">配送进度</view>
+    <view class="steps">
+      <view wx:for="{{timeline}}" wx:key="key" class="step {{item.on?'on':''}}">
+        <view class="dot"></view>
+        <view class="lab">{{item.label}}</view>
+      </view>
+    </view>
+    <view class="btn-primary" wx:if="{{canAdvance}}" bindtap="advance">模拟下一状态</view>
+  </view>
+
+  <view class="card">
+    <view class="label">商品</view>
+    <view class="line" wx:for="{{order.items}}" wx:key="id">{{item.emoji || ''}} {{item.name}} × {{item.num}}</view>
+    <view class="muted" wx:if="{{packsText}}">分装：{{packsText}}</view>
+    <view class="muted" wx:if="{{order.note}}">备注：{{order.note}}</view>
+    <view class="price">¥{{order.total}}</view>
+  </view>
+
+  <view class="card">
+    <view class="h">分享到寝室群</view>
+    <view class="muted">室友下单你得券（首版人工发券）</view>
+    <view class="btn-ghost" bindtap="copyInvite">复制邀请文案</view>
+  </view>
+
+  <view class="card issue">
+    <view class="h">少了餐 / 要退补</view>
+    <view class="muted">说明缺什么，班长会跟进补送或退款</view>
+    <textarea class="area" placeholder="例如：少了薯条一份 / 酱渗了" value="{{issueText}}" bindinput="onIssue" maxlength="120" />
+    <view class="btn-primary warn" bindtap="reportMissing">提交少餐退补</view>
+  </view>
+
+  <view class="btn-ghost block" bindtap="goOrders">返回订单列表</view>
 </view>
-<view class="card">
-  <view class="h">分享到寝室群</view>
-  <view class="muted">室友下单你得券（对标群裂变；首版人工发券）</view>
-  <button class="btn" bindtap="copyInvite">复制邀请</button>
+<view class="card" wx:else>
+  <view>订单不存在</view>
+  <view class="btn-primary" bindtap="goOrders">回订单</view>
 </view>
-<view class="btn" bindtap="reportMissing">少了餐 / 要退补</view>

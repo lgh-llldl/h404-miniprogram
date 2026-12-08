@@ -1,29 +1,159 @@
-const { categories } = require("../../data/menu");
-const { calcTotal, upsert } = require("../../utils/cart");
+const { categories, packagingOptions, findFood } = require("../../data/menu");
+const { calcTotal, calcCount, upsert, changeQty, qtyOf } = require("../../utils/cart");
 
 Page({
-  data: { categories, active: 0, intoView: "foodtype0", count: 0, total: "0.00", dormText: "未绑定宿舍床位 · 点此设置" },
+  data: {
+    categories,
+    active: 0,
+    intoView: "foodtype0",
+    count: 0,
+    total: "0.00",
+    dormText: "未绑定宿舍床位 · 点此设置",
+    cart: [],
+    foodCounts: {},
+    drawer: false,
+    sheet: false,
+    sheetFood: null,
+    sheetNum: 1,
+    sheetLine: "0.00",
+    packOpts: []
+  },
+  onLoad(query) {
+    if (query && query.cat) {
+      const idx = categories.findIndex((c) => c.id === query.cat);
+      if (idx >= 0) {
+        this.setData({ active: idx, intoView: "foodtype" + idx });
+      }
+    }
+  },
   onShow() {
     const a = getApp().globalData.address;
-    this.setData({ dormText: a ? `${a.dorm} · ${a.room}室 · ${a.bed}` : "未绑定宿舍床位 · 点此设置" });
+    this.setData({
+      dormText: a ? `${a.dorm} · ${a.room}室 · ${a.bed}` : "未绑定宿舍床位 · 点此设置"
+    });
     this.refreshCart();
   },
   onNav(e) {
-    const index = e.currentTarget.dataset.index;
+    const index = Number(e.currentTarget.dataset.index);
     this.setData({ active: index, intoView: "foodtype" + index });
   },
-  add(e) {
-    const { id, name, price } = e.currentTarget.dataset;
+  refreshCart() {
+    const cart = (getApp().globalData.cart || []).map((i) => ({
+      ...i,
+      cartKey: i.cartKey || i.id,
+      packs: i.packs || [],
+      packsText: (i.packs || []).join(" · ")
+    }));
+    const foodCounts = {};
+    cart.forEach((i) => {
+      foodCounts[i.id] = (foodCounts[i.id] || 0) + i.num;
+    });
+    this.setData({
+      cart,
+      foodCounts,
+      count: calcCount(cart),
+      total: calcTotal(cart).toFixed(2),
+      drawer: calcCount(cart) === 0 ? false : this.data.drawer
+    });
+  },
+  openSheet(e) {
+    const id = e.currentTarget.dataset.id;
+    const food = findFood(id);
+    if (!food) return;
+    const packOpts = packagingOptions.map((p) => ({ ...p, on: !!p.default }));
+    this.setData({
+      sheet: true,
+      sheetFood: food,
+      sheetNum: 1,
+      sheetLine: Number(food.price).toFixed(2),
+      packOpts,
+      drawer: false
+    });
+  },
+  closeSheet() {
+    this.setData({ sheet: false });
+  },
+  togglePack(e) {
+    const id = e.currentTarget.dataset.id;
+    const packOpts = this.data.packOpts.map((p) =>
+      p.id === id ? { ...p, on: !p.on } : p
+    );
+    this.setData({ packOpts });
+  },
+  sheetMinus() {
+    const n = Math.max(1, this.data.sheetNum - 1);
+    this.setData({
+      sheetNum: n,
+      sheetLine: (n * Number(this.data.sheetFood.price)).toFixed(2)
+    });
+  },
+  sheetPlus() {
+    const n = this.data.sheetNum + 1;
+    this.setData({
+      sheetNum: n,
+      sheetLine: (n * Number(this.data.sheetFood.price)).toFixed(2)
+    });
+  },
+  confirmSheet() {
+    const food = this.data.sheetFood;
+    const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
+    const packKey = packs.join("|");
+    const cartKey = food.id + "::" + packKey;
     const app = getApp();
-    const cart = upsert(app.globalData.cart.slice(), { id, name, price: Number(price) });
+    const cart = upsert(app.globalData.cart.slice(), {
+      id: food.id,
+      cartKey,
+      name: food.name,
+      price: food.price,
+      emoji: food.emoji,
+      packs,
+      num: this.data.sheetNum
+    });
+    app.saveCart(cart);
+    this.setData({ sheet: false });
+    this.refreshCart();
+    wx.showToast({ title: "已加入", icon: "success" });
+  },
+  changeLine(e) {
+    const { id, delta } = e.currentTarget.dataset;
+    const app = getApp();
+    let cart = app.globalData.cart.slice();
+    // decrease from last matching line
+    const idxs = [];
+    cart.forEach((x, i) => {
+      if (x.id === id) idxs.push(i);
+    });
+    if (!idxs.length) return;
+    const i = idxs[idxs.length - 1];
+    cart[i].num += Number(delta);
+    if (cart[i].num <= 0) cart.splice(i, 1);
     app.saveCart(cart);
     this.refreshCart();
   },
-  refreshCart() {
-    const cart = getApp().globalData.cart || [];
-    const count = cart.reduce((n, i) => n + i.num, 0);
-    this.setData({ count, total: calcTotal(cart).toFixed(2) });
+  changeKey(e) {
+    const { key, delta } = e.currentTarget.dataset;
+    const app = getApp();
+    const cart = changeQty(app.globalData.cart.slice(), key, delta);
+    app.saveCart(cart);
+    this.refreshCart();
   },
-  goCart() { wx.navigateTo({ url: "/pages/cart/cart" }); },
-  goAddress() { wx.navigateTo({ url: "/pages/address/address" }); }
+  clearCart() {
+    getApp().saveCart([]);
+    this.refreshCart();
+  },
+  toggleDrawer() {
+    if (this.data.count <= 0) return;
+    this.setData({ drawer: !this.data.drawer, sheet: false });
+  },
+  goCheckout() {
+    const a = getApp().globalData.address;
+    if (!a) {
+      wx.navigateTo({ url: "/pages/address/address?next=checkout" });
+      return;
+    }
+    wx.navigateTo({ url: "/pages/checkout/checkout" });
+  },
+  goAddress() {
+    wx.navigateTo({ url: "/pages/address/address" });
+  }
 });

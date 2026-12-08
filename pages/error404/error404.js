@@ -1,1 +1,3 @@
-Page({ goMenu() { wx.switchTab({ url: "/pages/menu/menu" }); } });
+Page({
+  goHome() { wx.switchTab({ url: "/pages/index/index" }); }
+});

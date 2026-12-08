@@ -16,8 +16,9 @@ page {
   border-radius: 48rpx;
   text-align: center;
   padding: 24rpx;
-  font-weight: 600;
+  font-weight: 700;
 }
+.btn-primary.warn { background: #ffd400; color: #111; }
 .btn-ghost {
   border: 2rpx solid #111;
   color: #111;
@@ -25,22 +26,15 @@ page {
   text-align: center;
   padding: 22rpx;
 }
-.muted {
-  color: #888;
-  font-size: 24rpx;
-}
-.price {
-  color: #111;
-  font-weight: 700;
-}
+.muted { color: #888; font-size: 24rpx; }
+.price { color: #111; font-weight: 800; }
 .tag {
   display: inline-block;
-  background: #ffe566;
+  background: #ffd400;
   color: #111;
   font-size: 22rpx;
   padding: 4rpx 12rpx;
   border-radius: 8rpx;
+  font-weight: 700;
 }
-
-.btn-primary.warn { background:#ffd400; color:#111; }
-.tag { background:#ffd400; }
+.name { font-weight: 800; }

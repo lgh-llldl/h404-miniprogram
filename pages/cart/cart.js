@@ -1,29 +1,32 @@
-const { calcTotal } = require("../../utils/cart");
+const { calcTotal, changeQty } = require("../../utils/cart");
 
 Page({
   data: { cart: [], total: "0.00" },
-  onShow() {
-    this.sync();
-  },
+  onShow() { this.sync(); },
   sync() {
-    const cart = getApp().globalData.cart || [];
+    const cart = (getApp().globalData.cart || []).map((i) => ({
+      ...i,
+      cartKey: i.cartKey || i.id,
+      packsText: (i.packs || []).join(" · ")
+    }));
     this.setData({ cart, total: calcTotal(cart).toFixed(2) });
   },
   change(e) {
-    const { id, delta } = e.currentTarget.dataset;
+    const { key, delta } = e.currentTarget.dataset;
     const app = getApp();
-    let cart = app.globalData.cart.slice();
-    const idx = cart.findIndex((x) => x.id === id);
-    if (idx < 0) return;
-    cart[idx].num += Number(delta);
-    if (cart[idx].num <= 0) cart.splice(idx, 1);
+    const cart = changeQty(app.globalData.cart.slice(), key, Number(delta));
     app.saveCart(cart);
     this.sync();
   },
   goMenu() {
-    wx.switchTab({ url: "/pages/menu/menu" });
+    wx.navigateTo({ url: "/pages/menu/menu" });
   },
   checkout() {
-    wx.navigateTo({ url: "/pages/address/address?next=checkout" });
+    const a = getApp().globalData.address;
+    if (!a) {
+      wx.navigateTo({ url: "/pages/address/address?next=checkout" });
+      return;
+    }
+    wx.navigateTo({ url: "/pages/checkout/checkout" });
   }
 });

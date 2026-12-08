@@ -1,1 +1,4 @@
-{ "navigationBarTitleText": "宿舍地址" }
+{
+  "navigationBarTitleText": "床位地址",
+  "usingComponents": {}
+}

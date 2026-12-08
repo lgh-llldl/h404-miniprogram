@@ -1,20 +1,38 @@
 const { categories } = require("../../data/menu");
+
 Page({
-  goPlay(){ wx.switchTab({ url: "/pages/play/play" }); },
-  data: { highlights: [], dormText: "未绑定宿舍床位 · 点此设置" },
+  data: {
+    highlights: [],
+    dormText: "未绑定宿舍床位 · 点此设置",
+    lastOrder: null
+  },
   onShow() {
     const a = getApp().globalData.address;
-    this.setData({ dormText: a ? `${a.dorm} · ${a.room}室 · ${a.bed}` : "未绑定宿舍床位 · 点此设置" });
+    this.setData({
+      dormText: a ? `${a.dorm} · ${a.room}室 · ${a.bed}` : "未绑定宿舍床位 · 点此设置"
+    });
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0 });
     }
-
-    const wed = categories.find((c) => c.id === "hot") || categories[0];
-    this.setData({ highlights: (wed && wed.foods) || [] });
+    const hot = categories.find((c) => c.id === "hot") || categories[0];
+    const orders = wx.getStorageSync("h404_orders") || [];
+    this.setData({
+      highlights: (hot && hot.foods) || [],
+      lastOrder: orders[0] || null
+    });
   },
   goMenu() { wx.navigateTo({ url: "/pages/menu/menu" }); },
+  goWed() { wx.navigateTo({ url: "/pages/menu/menu?cat=wed" }); },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
   goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
-  goMember() { wx.navigateTo({ url: "/pages/member/member" }); },
-  goAddress() { wx.navigateTo({ url: "/pages/address/address" }); }
+  goMember() { wx.switchTab({ url: "/pages/member/member" }); },
+  goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
+  goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
+  reorderLast() {
+    const o = this.data.lastOrder;
+    if (!o) return;
+    getApp().saveCart((o.items || []).slice());
+    if (o.address) getApp().saveAddress(o.address);
+    wx.navigateTo({ url: "/pages/checkout/checkout" });
+  }
 });
