@@ -3,6 +3,9 @@
 
 /* H404 dorm-first: 当面交 · 不进柜 · 分装保脆 */
 page {
+  /* Whole page must not slide left/right on any page; in-page swiper/scroll-x is fine. */
+  width: 100%;
+  overflow-x: hidden;
   background: var(--h404-bg);
   color: var(--h404-ink);
   font-size: 28rpx;
