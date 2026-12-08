@@ -30,6 +30,8 @@
 | pages/member | 床位码 |
 | pages/coupons | 卡券 |
 | pages/profile | 我的 |
+| pages/help | 常见问题 |
+| pages/packaging | 履约与分装说明 |
 
 SKU 见 `data/menu.js`。
 
