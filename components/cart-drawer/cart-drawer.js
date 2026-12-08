@@ -1,0 +1,17 @@
+Component({
+  properties: {
+    open: { type: Boolean, value: false },
+    items: { type: Array, value: [] },
+    count: { type: Number, value: 0 },
+    tip: { type: String, value: "当面交 · 不进柜" }
+  },
+  methods: {
+    noop() {},
+    onClose() { this.triggerEvent("close"); },
+    onClear() { this.triggerEvent("clear"); },
+    onChange(e) {
+      const { key, delta } = e.currentTarget.dataset;
+      this.triggerEvent("change", { key, delta: Number(delta) });
+    }
+  }
+});

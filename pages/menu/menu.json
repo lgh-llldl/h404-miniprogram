@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "点餐",
-  "usingComponents": {}
+  "usingComponents": {
+    "cart-drawer": "/components/cart-drawer/cart-drawer"
+  }
 }

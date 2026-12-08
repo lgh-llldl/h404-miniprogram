@@ -1,4 +1,5 @@
 const { categories } = require("../../data/menu");
+const taste = require("../../utils/taste");
 const { getRecentFoods } = require("../../utils/recent");
 
 Page({
@@ -7,6 +8,7 @@ Page({
     dormText: "未绑定宿舍床位 · 点此设置",
     lastOrder: null,
     recentFoods: [],
+    tasteLine: taste.line,
     imgErr: {}
   },
   onImgErr(e) {

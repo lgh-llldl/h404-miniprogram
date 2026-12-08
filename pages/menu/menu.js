@@ -1,6 +1,7 @@
 const { categories, packagingOptions, findFood } = require("../../data/menu");
 const { calcTotal, calcCount, upsert, changeQty, qtyOf } = require("../../utils/cart");
 const { pushRecentFood } = require("../../utils/recent");
+const taste = require("../../utils/taste");
 
 Page({
   data: {
@@ -26,6 +27,7 @@ Page({
     sheetNum: 1,
     sheetLine: "0.00",
     packOpts: [],
+    tasteLine: taste.line,
     imgErr: {}
   },
   onImgErr(e) {
@@ -151,6 +153,14 @@ Page({
     const i = idxs[idxs.length - 1];
     cart[i].num += Number(delta);
     if (cart[i].num <= 0) cart.splice(i, 1);
+    app.saveCart(cart);
+    this.refreshCart();
+  },
+  onDrawerChange(e) {
+    const { key, delta } = e.detail || {};
+    if (!key) return;
+    const app = getApp();
+    const cart = changeQty(app.globalData.cart.slice(), key, delta);
     app.saveCart(cart);
     this.refreshCart();
   },

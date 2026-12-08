@@ -1,7 +1,7 @@
 <view class="page">
   <view class="dorm-bar" bindtap="goAddress">
     <view class="dorm-main">{{dormText}}</view>
-    <view class="muted">当面交 · 不进柜 · 酱/薯条分装保脆</view>
+    <view class="muted">{{tasteLine}}</view>
   </view>
 
   <view class="search-wrap">
@@ -75,29 +75,7 @@
     <view class="go" catchtap="goCheckout">选好了 · 去结算</view>
   </view>
 
-  <!-- 购物车抽屉 -->
-  <view class="mask" wx:if="{{drawer}}" bindtap="toggleDrawer"></view>
-  <view class="drawer {{drawer?'show':''}}">
-    <view class="drawer-hd">
-      <text>已选 {{count}} 件</text>
-      <text class="clear" bindtap="clearCart">清空</text>
-    </view>
-    <scroll-view scroll-y class="drawer-bd">
-      <view class="d-item" wx:for="{{cart}}" wx:key="cartKey">
-        <view class="d-emoji">{{item.emoji || '·'}}</view>
-        <view class="d-meta">
-          <view class="name">{{item.name}}</view>
-          <view class="muted" wx:if="{{item.packs.length}}">{{item.packsText}}</view>
-          <view class="price">¥{{item.price}}</view>
-        </view>
-        <view class="ops">
-          <view class="op minus" data-key="{{item.cartKey}}" data-delta="-1" catchtap="changeKey">−</view>
-          <text class="n">{{item.num}}</text>
-          <view class="op plus" data-key="{{item.cartKey}}" data-delta="1" catchtap="changeKey">+</view>
-        </view>
-      </view>
-    </scroll-view>
-  </view>
+  <cart-drawer open="{{drawer}}" items="{{cart}}" count="{{count}}" tip="{{tasteLine}}" bind:close="toggleDrawer" bind:clear="clearCart" bind:change="onDrawerChange" />
 
   <!-- 分装选项半屏 -->
   <view class="mask" wx:if="{{sheet}}" bindtap="closeSheet"></view>
