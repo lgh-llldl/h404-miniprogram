@@ -3,7 +3,7 @@ const { maskPhone } = require("../../utils/format");
 const { packagingOptions } = require("../../data/menu");
 const { getSelected, couponLabel } = require("../../data/coupons");
 const taste = require("../../utils/taste");
-const { isOpen, statusText } = require("../../utils/hours");
+const { isOpen, closedNotice } = require("../../utils/hours");
 
 Page({
   data: {
@@ -16,6 +16,8 @@ Page({
     couponText: "暂未选券",
     couponOff: 0,
     paying: false,
+    shopOpen: true,
+    closedBanner: "",
     tasteLine: taste.line,
     etaText: "出餐后约 15–25 分钟（楼栋内）"
   },
@@ -57,6 +59,8 @@ Page({
       couponText: couponLabel(selected),
       couponOff: off,
       paying: false,
+      shopOpen: isOpen(),
+      closedBanner: closedNotice().open ? "" : closedNotice().content,
     tasteLine: taste.line,
       etaText: "出餐后约 15–25 分钟 · " + a.dorm + " 当面交"
     });
@@ -95,8 +99,10 @@ Page({
     });
   },
   pay() {
-    if (!isOpen()) {
-      wx.showModal({ title: "当前已打烊", content: statusText(), showCancel: false });
+    const notice = closedNotice();
+    if (!notice.open) {
+      this.setData({ shopOpen: false, closedBanner: notice.content });
+      wx.showModal({ title: notice.title, content: notice.content, showCancel: false });
       return;
     }
     const that = this;

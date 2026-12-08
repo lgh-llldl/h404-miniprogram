@@ -1,11 +1,14 @@
 <view class="page">
   <view class="card" wx:if="{{cart.length===0}}">
-    <view class="empty-ico">🛒</view>
-    <view class="name">购物车是空的</view>
-    <view class="muted">从首页开始点餐 · {{tasteLine}}</view>
-    <view class="btn-primary" style="margin-top:24rpx" bindtap="goMenu">去点餐</view>
+    <view class="empty-ico">袋</view>
+    <view class="name">{{guideTitle}}</view>
+    <view class="step" wx:for="{{guideLines}}" wx:key="*this">{{index + 1}}. {{item}}</view>
+    <view class="muted">{{tasteLine}}</view>
+    <view class="btn-ghost bed-btn" wx:if="{{needBed}}" bindtap="goBed">先填床位</view>
+    <view class="btn-primary" style="margin-top:24rpx" bindtap="goMenu">{{guideCta}}</view>
   </view>
   <block wx:else>
+    <view class="closed-note" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
     <view class="hint card row">
       <text>当面交 · 封口贴 · 分装保脆</text>
       <text class="clear" bindtap="clearCart">清空</text>

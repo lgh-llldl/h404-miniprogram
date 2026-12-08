@@ -1,4 +1,5 @@
 <view class="page" wx:if="{{food}}">
+  <view class="closed-note" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
   <view class="hero">
     <view class="pic">
       <image wx:if="{{!imgErr}}" class="pic-img" src="/assets/foods/{{food.id}}.png" mode="aspectFill" binderror="onImgErr"/>

@@ -1,5 +1,8 @@
 .page { padding-bottom: 40rpx; }
-.empty-ico { font-size: 64rpx; margin-bottom: 12rpx; }
+.empty-ico { font-size: 40rpx; font-weight: 900; margin-bottom: 12rpx; }
+.step { padding: 6rpx 0; }
+.bed-btn { margin-top: 20rpx; }
+.closed-note { margin: 0 24rpx; background: #111; color: #ffd400; border-radius: 12rpx; padding: 16rpx 20rpx; font-weight: 800; font-size: 24rpx; }
 .hint { background: #fff8d6; font-weight: 700; font-size: 24rpx; }
 .item { display: flex; gap: 20rpx; align-items: flex-start; }
 .emoji { width: 88rpx; height: 88rpx; border-radius: 16rpx; background: #111; color: #ffd400; display: flex; align-items: center; justify-content: center; font-size: 40rpx; flex-shrink: 0; }

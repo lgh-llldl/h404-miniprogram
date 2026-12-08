@@ -5,3 +5,4 @@
 .chip.on { background: #ffd400; color: #111; }
 .field { background: #f7f7f7; border-radius: 12rpx; padding: 22rpx; }
 .btn-primary { margin-top: 32rpx; }
+.preview { margin-top: 16rpx; background: #fff8d6; color: #111; border-radius: 12rpx; padding: 16rpx 20rpx; font-weight: 800; }

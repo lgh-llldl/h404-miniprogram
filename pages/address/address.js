@@ -1,16 +1,19 @@
 const taste = require("../../utils/taste");
 const { statusText } = require("../../utils/hours");
 const { dorms } = require("../../data/dorms");
+const { BED_PRESETS, previewPlace, missingField } = require("../../utils/place");
 Page({
   onShow(){ this.setData({ hoursText: statusText() }); },
   data: {
     hoursText: statusText(),
     dorms,
+    beds: BED_PRESETS,
     dormIndex: 0,
     room: "",
     bed: "",
     phone: "",
     next: "",
+    placePreview: "",
     tasteLine: taste.line
   },
   onLoad(query) {
@@ -21,19 +24,26 @@ Page({
         dormIndex: Math.max(0, this.data.dorms.indexOf(saved.dorm)),
         room: saved.room || "",
         bed: saved.bed || "",
-        phone: saved.phone || ""
+        phone: saved.phone || "",
+        placePreview: previewPlace(saved.dorm, saved.room, saved.bed)
       });
     }
   },
-  pickDorm(e){ this.setData({ dormIndex: Number(e.currentTarget.dataset.index) }); },
+  paint(patch) {
+    const next = Object.assign({}, this.data, patch);
+    const placePreview = previewPlace(this.data.dorms[next.dormIndex], next.room, next.bed);
+    this.setData(Object.assign({}, patch, { placePreview }));
+  },
+  pickDorm(e){ this.paint({ dormIndex: Number(e.currentTarget.dataset.index) }); },
+  pickBed(e){ this.paint({ bed: e.currentTarget.dataset.bed }); },
   onDorm(e) {
-    this.setData({ dormIndex: Number(e.detail.value) });
+    this.paint({ dormIndex: Number(e.detail.value) });
   },
   onRoom(e) {
-    this.setData({ room: e.detail.value });
+    this.paint({ room: e.detail.value });
   },
   onBed(e) {
-    this.setData({ bed: e.detail.value });
+    this.paint({ bed: e.detail.value });
   },
   onPhone(e) {
     this.setData({ phone: e.detail.value });
@@ -43,15 +53,17 @@ Page({
     const room = String(this.data.room || "").trim();
     const bed = String(this.data.bed || "").trim();
     const phone = String(this.data.phone || "").trim();
-    if (!room || !bed || !phone) {
-      wx.showToast({ title: "请填完整", icon: "none" });
+    const why = missingField(room, bed, phone);
+    if (why) {
+      wx.showToast({ title: why, icon: "none" });
       return;
     }
-    if (!/^1\d{10}$/.test(phone)) {
-      wx.showToast({ title: "手机号需11位", icon: "none" });
-      return;
-    }
-    const address = { dorm: dorms[dormIndex], room, bed, phone };
+    const address = {
+      dorm: dorms[dormIndex],
+      room: String(room).trim(),
+      bed: String(bed).trim(),
+      phone: String(phone).trim()
+    };
     getApp().saveAddress(address);
     if (next === "checkout") {
       wx.redirectTo({ url: "/pages/checkout/checkout" });

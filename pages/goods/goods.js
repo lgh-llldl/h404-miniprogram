@@ -1,6 +1,6 @@
 const { findFood, packagingOptions } = require("../../data/menu");
 const { upsert } = require("../../utils/cart");
-const { isOpen, statusText } = require("../../utils/hours");
+const { closedNotice } = require("../../utils/hours");
 const { pushRecentFood } = require("../../utils/recent");
 
 Page({
@@ -9,10 +9,16 @@ Page({
     num: 1,
     line: "0.00",
     packOpts: [],
-    imgErr: false
+    imgErr: false,
+    shopOpen: true,
+    closedBanner: ""
   },
   onImgErr() {
     this.setData({ imgErr: true });
+  },
+  onShow() {
+    const notice = closedNotice();
+    this.setData({ shopOpen: notice.open, closedBanner: notice.open ? "" : notice.content });
   },
   onLoad(q) {
     const food = findFood(q.id);
@@ -48,8 +54,9 @@ Page({
     this.setData({ num, line: (num * Number(this.data.food.price)).toFixed(2) });
   },
   add() {
-    if (!isOpen()) {
-      wx.showModal({ title: "当前已打烊", content: statusText(), showCancel: false });
+    const notice = closedNotice();
+    if (!notice.open) {
+      wx.showModal({ title: notice.title, content: notice.content, showCancel: false });
       return;
     }
     const food = this.data.food;

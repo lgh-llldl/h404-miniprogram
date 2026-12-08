@@ -14,6 +14,7 @@
 .n{font-weight:800;min-width:40rpx;text-align:center}
 .foot{position:fixed;left:24rpx;right:24rpx;bottom:calc(24rpx + env(safe-area-inset-bottom))}
 .page{padding-bottom:160rpx}
+.closed-note{margin:16rpx 24rpx 0;background:#111;color:#ffd400;border-radius:12rpx;padding:16rpx 20rpx;font-weight:800;font-size:24rpx}
 
 .pic{position:relative;overflow:hidden}
 .pic-img{position:absolute;inset:0;width:100%;height:100%}

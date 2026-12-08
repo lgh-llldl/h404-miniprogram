@@ -1,13 +1,7 @@
 const taste = require("../../utils/taste");
 const { statusText } = require("../../utils/hours");
 const { fmtTime } = require("../../utils/format");
-const STATUS_LABEL = {
-  paid: "已支付",
-  cooking: "商家制作",
-  picked: "骑手取餐",
-  building: "进入楼栋",
-  delivered: "已送到床位"
-};
+const { statusPhrase, statusTag, emptyListCopy } = require("../../utils/orderStatus");
 
 function bedLine(address) {
   const a = address || {};
@@ -25,7 +19,7 @@ Page({
     tasteLine: taste.line,
     hoursText: statusText(),
     emptyTitle: "还没有订单",
-    emptyHint: "去点一桶崩溃？" + taste.line + " 送到床位",
+    emptySub: "点一单，当面交到床位",
     counts: { all: 0, active: 0, done: 0 }
   },
   onShow() {
@@ -38,8 +32,8 @@ Page({
       coupon: o.coupon || "",
       timeText: fmtTime(o.createdAt),
       bedText: bedLine(o.address),
-      statusText: o.statusText || STATUS_LABEL[o.status] || "已支付",
-      tagClass: o.status === "delivered" ? "done" : "active"
+      phrase: statusPhrase(o.status, o.statusText),
+      tagClass: statusTag(o.status)
     }));
     const counts = {
       all: orders.length,
@@ -59,16 +53,8 @@ Page({
     let list = orders;
     if (f === "active") list = orders.filter((o) => o.status !== "delivered");
     if (f === "done") list = orders.filter((o) => o.status === "delivered");
-    let emptyTitle = "还没有订单";
-    let emptyHint = "去点一桶崩溃？" + taste.line + " 送到床位";
-    if (orders.length && f === "active") {
-      emptyTitle = "没有进行中的订单";
-      emptyHint = "已送到床位的单在「已送达」";
-    } else if (orders.length && f === "done") {
-      emptyTitle = "还没有送到床位的订单";
-      emptyHint = "进行中的单在「进行中」";
-    }
-    this.setData({ list, emptyTitle, emptyHint });
+    const empty = emptyListCopy(f, orders.length);
+    this.setData({ list, emptyTitle: empty.title, emptySub: empty.sub });
   },
   open(e) {
     wx.navigateTo({ url: "/pages/order-detail/order-detail?id=" + e.currentTarget.dataset.id });

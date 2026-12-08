@@ -8,14 +8,14 @@
 
   <view class="card empty" wx:if="{{list.length===0}}">
     <view class="name">{{emptyTitle}}</view>
-    <view class="muted">{{emptyHint}}</view>
+    <view class="muted">{{emptySub}} · {{tasteLine}}</view>
     <view class="btn-primary" bindtap="goMenu">去点餐</view>
   </view>
 
   <view class="card order" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
     <view class="row">
       <text class="id">{{item.cred || item.id}}</text>
-      <text class="tag {{item.tagClass}}">{{item.statusText}}</text>
+      <text class="tag {{item.tagClass}}">{{item.phrase}}</text>
     </view>
     <view class="muted">{{item.summary}}</view>
     <view class="muted" wx:if="{{item.bedText}}">送到 {{item.bedText}} · 当面交</view>
