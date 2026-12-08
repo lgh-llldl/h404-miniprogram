@@ -1,3 +1,4 @@
+const { randomTip } = require("../../data/tips");
 const taste = require("../../utils/taste");
 const { dorms } = require("../../data/dorms");
 const { CAPTAIN_DUTIES, captainMissing } = require("../../utils/handoff");
@@ -11,7 +12,8 @@ Page({
     phone: "",
     why: "",
     duties: CAPTAIN_DUTIES,
-    tasteLine: taste.line
+    tasteLine: taste.line,
+    tip: randomTip()
   },
   pick(e){ this.setData({ dormIndex: Number(e.currentTarget.dataset.index) }); },
   onBed(e){ this.setData({ bed: e.detail.value }); },

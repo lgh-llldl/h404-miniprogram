@@ -60,3 +60,5 @@ SKU 见 `data/menu.js`。
 - `utils/profile.js` 我的页文案拼装
 - `data/tips.js` / `data/faq.js` 宿舍 tip 与 FAQ
 
+## PR 说明
+- PR #2（搜索/券/床位码）曾冲突后关闭；能力拆入后续已合并 PR。
