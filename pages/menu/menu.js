@@ -134,6 +134,10 @@ Page({
     });
   },
   confirmSheet() {
+    if (typeof isOpen === "function" && !isOpen()) {
+      wx.showModal({ title: "当前已打烊", content: statusText(), showCancel: false });
+      return;
+    }
     const food = this.data.sheetFood;
     const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
     const packKey = packs.join("|");
