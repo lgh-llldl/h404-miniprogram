@@ -1,11 +1,12 @@
+const { randomTip } = require("../../data/tips");
 const taste = require("../../utils/taste");
 const { statusText } = require("../../utils/hours");
 const { dorms } = require("../../data/dorms");
 const { BED_PRESETS, previewPlace, missingField } = require("../../utils/place");
 Page({
-  onShow(){ this.setData({ hoursText: statusText() }); },
+  onShow(){ this.setData({ hoursText: statusText(), tip: randomTip() }); },
   data: {
-    hoursText: statusText(),
+    hoursText: statusText(), tip: randomTip(),
     dorms,
     beds: BED_PRESETS,
     dormIndex: 0,

@@ -1,5 +1,5 @@
 <view class="page">
-  <view class="muted" style="padding:16rpx 24rpx 0">{{hoursText}}</view>
+  <view class="muted" style="padding:16rpx 24rpx 0">{{hoursText}} · {{tip}}</view>
   <view class="card">
     <view class="banner">仅宿舍床位 · {{tasteLine}} · 不支持校外</view>
     <view class="muted">手机仅履约核对，不进群公告</view>
