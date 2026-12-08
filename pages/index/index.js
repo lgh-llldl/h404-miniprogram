@@ -1,10 +1,12 @@
 const { categories } = require("../../data/menu");
+const { getRecentFoods } = require("../../utils/recent");
 
 Page({
   data: {
     highlights: [],
     dormText: "未绑定宿舍床位 · 点此设置",
     lastOrder: null,
+    recentFoods: [],
     imgErr: {}
   },
   onImgErr(e) {
@@ -27,7 +29,8 @@ Page({
     const orders = wx.getStorageSync("h404_orders") || [];
     this.setData({
       highlights: (hot && hot.foods) || [],
-      lastOrder: orders[0] || null
+      lastOrder: orders[0] || null,
+      recentFoods: getRecentFoods()
     });
   },
   goMenu() { wx.navigateTo({ url: "/pages/menu/menu" }); },

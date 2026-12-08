@@ -1,5 +1,6 @@
 const { categories, packagingOptions, findFood } = require("../../data/menu");
 const { calcTotal, calcCount, upsert, changeQty, qtyOf } = require("../../utils/cart");
+const { pushRecentFood } = require("../../utils/recent");
 
 Page({
   data: {
@@ -131,6 +132,7 @@ Page({
       num: this.data.sheetNum
     });
     app.saveCart(cart);
+    pushRecentFood(food);
     this.setData({ sheet: false });
     this.refreshCart();
     try { wx.vibrateShort({ type: "light" }); } catch (e) {}

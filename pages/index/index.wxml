@@ -83,6 +83,17 @@
     <view class="cell" bindtap="goOrders"><view class="cell-t">我的订单</view><view class="muted">查看订单 ›</view></view>
   </view>
 
+  <view class="section" wx:if="{{recentFoods.length}}">最近加购</view>
+  <view class="card food-card" wx:for="{{recentFoods}}" wx:key="id" bindtap="goMenu">
+    <view class="emoji"><text>{{item.emoji || '·'}}</text></view>
+    <view class="row grow">
+      <view>
+        <view class="name">{{item.name}}</view>
+        <view class="muted">点此回菜单续点</view>
+      </view>
+      <view class="price">¥{{item.price}}</view>
+    </view>
+  </view>
   <view class="section">人气桶装</view>
   <view class="card food-card" wx:for="{{highlights}}" wx:key="id" data-id="{{item.id}}" bindtap="goMenu">
     <view class="emoji">
