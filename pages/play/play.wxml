@@ -1,47 +1,71 @@
 <view class="page">
-  <view class="hero card">
-    <view class="tag">轻玩法</view>
-    <view class="h">楼栋任务 · 轻互动</view>
-    <view class="muted">楼栋群、盒盖扫码、开箱真图</view>
+  <view class="hero">
+    <view class="kicker">轻玩法</view>
+    <view class="hero-title">楼栋任务</view>
+    <view class="hero-sub">轻互动 · 楼栋群、盒盖扫码、开箱真图</view>
   </view>
 
-  <view class="card lottery">
-    <view class="tag">每天 1 次</view>
-    <view class="h">{{hook}}抽签</view>
-    <view class="muted">{{hoursText}} · 抽签不扣钱</view>
-    <view class="muted">中了是券，班长核销，不会自动扣款。</view>
-    <view class="lot-res" style="background:#111;color:#ffd400" wx:if="{{wedHint}}">{{wedHint}}</view>
-    <view class="lot-res" wx:if="{{lotResult}}">{{lotResult}}</view>
-    <view class="btn-ghost" style="margin-top:12rpx" bindtap="goWed">去点{{hook}}四人桶 39.9</view>
-    <view class="btn-primary" bindtap="drawLot">{{drawnToday ? '今天已经抽过' : '抽一次'}}</view>
-  </view>
-
-  <view class="card" wx:for="{{tasks}}" wx:key="id">
-    <view class="row">
-      <view>
-        <view class="h">{{item.title}}</view>
-        <view class="muted">{{item.desc}}</view>
+  <view class="stack">
+    <view class="panel ticket">
+      <view class="ticket-top">
+        <view class="ticket-copy">
+          <view class="eyebrow">每天 1 次 · 不扣钱</view>
+          <view class="ticket-title">{{hook}}抽签</view>
+          <view class="quiet">{{hoursText}} · 抽签不扣钱</view>
+        </view>
+        <view class="stamp">1</view>
       </view>
-      <view class="tag" wx:if="{{item.done}}">已完成</view>
+      <view class="dash"></view>
+      <view class="quiet">中了是券，班长核销，不会自动扣款。</view>
+      <view class="banner wed" wx:if="{{wedHint}}">{{wedHint}}</view>
+      <view class="banner" wx:if="{{lotResult}}">{{lotResult}}</view>
+      <view class="go {{drawnToday ? 'used' : ''}}" bindtap="drawLot">{{drawnToday ? '今天已经抽过' : '抽一次'}}</view>
+      <view class="ghost" bindtap="goWed">去点{{hook}}四人桶 39.9</view>
     </view>
-    <view class="btn" data-id="{{item.id}}" bindtap="doTask">{{item.cta}}</view>
-  </view>
 
-  <view class="section">楼栋福利群</view>
-  <view class="card row" wx:for="{{dorms}}" wx:key="*this">
-    <view>
-      <view class="h">{{item}}群</view>
-      <view class="muted">每天最多 2 条 · 点了就能下单</view>
+    <view class="sec">
+      <view class="sec-title"><view class="accent"></view>楼栋任务</view>
+      <view class="sec-note">班长核销</view>
     </view>
-    <view class="btn" bindtap="toastJoin">加群</view>
-  </view>
-
-  <view class="card">
-    <view class="h">骑手到了怎么接</view>
-    <view class="sop-list">
-      <view class="muted" wx:for="{{steps}}" wx:key="*this">{{index + 1}}. {{item}}</view>
+    <view class="panel list">
+      <view class="task" wx:for="{{tasks}}" wx:key="id">
+        <view class="num">{{index + 1}}</view>
+        <view class="task-body">
+          <view class="task-title">
+            <text>{{item.title}}</text>
+            <text class="flag" wx:if="{{item.done}}">已完成</text>
+          </view>
+          <view class="quiet">{{item.desc}}</view>
+        </view>
+        <view class="mini" data-id="{{item.id}}" bindtap="doTask">{{item.cta}}</view>
+      </view>
     </view>
-  </view>
 
-  <view class="note">群二维码由班长贴在楼道。期末周晚上可以多一条夜宵。</view>
+    <view class="sec">
+      <view class="sec-title"><view class="accent"></view>楼栋福利群</view>
+      <view class="sec-note">每天最多 2 条</view>
+    </view>
+    <view class="panel list">
+      <view class="cell" wx:for="{{dorms}}" wx:key="*this">
+        <view class="cell-ico">群</view>
+        <view class="cell-main">
+          <view class="cell-title">{{item}}群</view>
+          <view class="quiet">每天最多 2 条 · 点了就能下单</view>
+        </view>
+        <view class="mini" bindtap="toastJoin">加群</view>
+      </view>
+    </view>
+
+    <view class="sec">
+      <view class="sec-title"><view class="accent"></view>骑手到了怎么接</view>
+    </view>
+    <view class="panel list">
+      <view class="step" wx:for="{{steps}}" wx:key="*this">
+        <view class="step-n">{{index + 1}}</view>
+        <view class="step-t">{{item}}</view>
+      </view>
+    </view>
+
+    <view class="foot">群二维码由班长贴在楼道。期末周晚上可以多一条夜宵。</view>
+  </view>
 </view>

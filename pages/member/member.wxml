@@ -1,29 +1,56 @@
 <view class="page">
-  <view class="unbound" wx:if="{{!bound}}">{{sub}}</view>
-  <view class="card center">
-    <view class="muted">{{title}}</view>
-    <view class="code">
-      <view class="code-brand">H404</view>
-      <view class="code-sub">床位码</view>
-      <view class="code-id">{{codeId}}</view>
-    </view>
-    <view class="qr-slot">
-      <image class="qr-img" src="{{qrImage || '/assets/qr/bed-fallback.png'}}" mode="aspectFit"/>
-    </view>
-    <canvas canvas-id="bedQr" id="bedQr" class="qr-off"></canvas>
-    <view class="name" wx:if="{{bound}}">{{place}}</view>
-    <view class="muted" wx:else>{{sub}}</view>
-    <view class="phone" wx:if="{{phoneText}}">{{phoneText}}</view>
-    <view class="btn-primary" wx:if="{{!bound}}" bindtap="goAddress">先绑定床位</view>
-    <view class="btn-ghost" wx:else bindtap="goAddress">修改床位</view>
-    <view class="btn-ghost" bindtap="copyCode">复制床位码</view>
-    <button class="as-ghost" open-type="share">发给室友核对</button>
-    <view class="btn-ghost" bindtap="brighten">调亮屏幕</view>
+  <view class="hero">
+    <view class="kicker">当面核对</view>
+    <view class="hero-title">{{title}}</view>
+    <view class="hero-sub">{{sub}}</view>
   </view>
-  <view class="card steps">
-    <view class="h">门口怎么交</view>
-    <view class="step" wx:for="{{steps}}" wx:key="*this">{{index + 1}}. {{item}}</view>
+
+  <view class="stack">
+    <view class="pass">
+      <view class="pass-top">
+        <view class="pass-brand">
+          <view class="brand">H404</view>
+          <view class="brand-sub">床位码</view>
+        </view>
+        <view class="code-id">{{codeId}}</view>
+        <view class="pass-place" wx:if="{{bound}}">{{place}}</view>
+        <view class="pass-place" wx:else>未绑定床位</view>
+      </view>
+      <view class="pass-body">
+        <view class="qr-slot">
+          <image class="qr-img" src="{{qrImage || '/assets/qr/bed-fallback.png'}}" mode="aspectFit"/>
+        </view>
+        <canvas canvas-id="bedQr" id="bedQr" class="qr-off"></canvas>
+        <view class="phone" wx:if="{{phoneText}}">{{phoneText}}</view>
+        <view class="acts">
+          <view class="act" bindtap="copyCode">
+            <view class="act-ico">复</view>
+            <view class="act-t">复制床位码</view>
+          </view>
+          <button class="act" open-type="share" hover-class="none">
+            <view class="act-ico">发</view>
+            <view class="act-t">发给室友核对</view>
+          </button>
+          <view class="act" bindtap="brighten">
+            <view class="act-ico">亮</view>
+            <view class="act-t">调亮屏幕</view>
+          </view>
+        </view>
+        <view class="go" wx:if="{{!bound}}" bindtap="goAddress">先绑定床位</view>
+        <view class="ghost" wx:else bindtap="goAddress">修改床位</view>
+      </view>
+    </view>
+
+    <view class="sec">
+      <view class="sec-title"><view class="accent"></view>门口怎么交</view>
+    </view>
+    <view class="panel list">
+      <view class="step" wx:for="{{steps}}" wx:key="*this">
+        <view class="step-n">{{index + 1}}</view>
+        <view class="step-t">{{item}}</view>
+      </view>
+    </view>
+    <view class="foot" wx:if="{{lastCred}}">最近送达凭证 {{lastCred}}</view>
+    <view class="foot">示意码 · {{tasteLine}}</view>
   </view>
-  <view class="muted tip" wx:if="{{lastCred}}">最近送达凭证 {{lastCred}}</view>
-  <view class="muted tip">示意码 · {{tasteLine}}</view>
 </view>

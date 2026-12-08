@@ -254,4 +254,50 @@ assert.ok(/@keyframes\s+approach/.test(homeWxss));
 assert.ok(homeJs.indexOf("selected: 0") > 0);
 assert.ok(homeJs.indexOf('toMenu("wed")') > 0);
 assert.ok(homeJs.indexOf('toMenu("combo")') > 0);
+
+const path = require("path");
+const root = path.join(__dirname, "..");
+const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
+const appJson = JSON.parse(read("app.json"));
+assert.strictEqual(appJson.style, "v2");
+assert.strictEqual(appJson.tabBar.custom, true);
+assert.deepStrictEqual(appJson.tabBar.list.map((item) => item.pagePath), [
+  "pages/index/index",
+  "pages/play/play",
+  "pages/member/member",
+  "pages/orders/orders",
+  "pages/profile/profile"
+]);
+[
+  ["pages/index/index.js", "selected: 0"],
+  ["pages/play/play.js", "selected: 1"],
+  ["pages/member/member.js", "selected: 2"],
+  ["pages/orders/orders.js", "selected: 3"],
+  ["pages/profile/profile.js", "selected: 4"]
+].forEach(([rel, needle]) => {
+  const src = read(rel);
+  assert.ok(src.includes("this.getTabBar().setData"), rel);
+  assert.ok(src.includes(needle), rel);
+});
+const tabWxml = read("custom-tab-bar/index.wxml");
+["/pages/index/index", "/pages/play/play", "/pages/member/member", "/pages/orders/orders", "/pages/profile/profile"].forEach((p) => {
+  assert.ok(tabWxml.includes(p), p);
+});
+assert.ok(tabWxml.includes("switchTab"));
+const surfaces = [
+  "pages/play/play.wxml",
+  "pages/member/member.wxml",
+  "pages/orders/orders.wxml",
+  "pages/profile/profile.wxml",
+  "custom-tab-bar/index.wxml",
+  "styles/food-tab.wxss"
+];
+surfaces.forEach((rel) => {
+  assert.ok(!/肯德基|KFC|kfc/.test(read(rel)), rel);
+});
+assert.strictEqual((read("pages/member/member.wxml").match(/<button/g) || []).length, 1);
+assert.ok(read("pages/member/member.wxml").includes('open-type="share"'));
+["pages/play/play.wxml", "pages/orders/orders.wxml", "pages/profile/profile.wxml", "custom-tab-bar/index.wxml"].forEach((rel) => {
+  assert.strictEqual((read(rel).match(/<button/g) || []).length, 0, rel);
+});
 console.log("smoke ok");
