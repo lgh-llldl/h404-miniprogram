@@ -26,10 +26,10 @@
     </view>
     <view class="footer card">
       <view>
-        <view class="muted">宿舍专送合计</view>
+        <view class="muted">合计 · 楼栋内配送 ¥0</view>
         <view class="total">¥{{total}}</view>
       </view>
-      <view class="btn-primary" bindtap="checkout">去结算</view>
+      <view class="btn-primary" bindtap="checkout">{{shopOpen ? '去结算' : '厨房打烊'}}</view>
     </view>
   </block>
 </view>
