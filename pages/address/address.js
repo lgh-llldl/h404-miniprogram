@@ -36,7 +36,10 @@ Page({
     this.setData({ phone: e.detail.value });
   },
   save() {
-    const { dorms, dormIndex, room, bed, phone, next } = this.data;
+    const { dorms, dormIndex, next } = this.data;
+    const room = String(this.data.room || "").trim();
+    const bed = String(this.data.bed || "").trim();
+    const phone = String(this.data.phone || "").trim();
     if (!room || !bed || !phone) {
       wx.showToast({ title: "请填完整", icon: "none" });
       return;
