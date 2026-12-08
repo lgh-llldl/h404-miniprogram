@@ -2,7 +2,7 @@
   <view class="card" wx:if="{{cart.length===0}}">
     <view class="empty-ico">🛒</view>
     <view class="name">购物车是空的</view>
-    <view class="muted">从首页开始点餐 · 当面交床位 · 不进柜</view>
+    <view class="muted">从首页开始点餐 · {{tasteLine}}</view>
     <view class="btn-primary" style="margin-top:24rpx" bindtap="goMenu">去点餐</view>
   </view>
   <block wx:else>

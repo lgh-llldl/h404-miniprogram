@@ -1,5 +1,5 @@
 <view class="page">
-  <view class="mode-lock">宿舍专送（唯一）· 当面交 · 不进柜</view>
+  <view class="mode-lock">宿舍专送（唯一）· {{tasteLine}}</view>
   <view class="card">
     <view class="label">送达床位</view>
     <view class="addr">{{addressText}}</view>

@@ -2,6 +2,7 @@ const { calcTotal } = require("../../utils/cart");
 const { maskPhone } = require("../../utils/format");
 const { packagingOptions } = require("../../data/menu");
 const { getSelected, couponLabel } = require("../../data/coupons");
+const taste = require("../../utils/taste");
 
 Page({
   data: {
@@ -9,11 +10,12 @@ Page({
     total: "0.00",
     payTotal: "0.00",
     addressText: "",
-    note: "当面交 · 不进柜",
+    note: taste.delivery,
     packOpts: [],
     couponText: "暂未选券",
     couponOff: 0,
     paying: false,
+    tasteLine: taste.line,
     etaText: "出餐后约 15–25 分钟（楼栋内）"
   },
   onShow() {
@@ -50,10 +52,11 @@ Page({
       payTotal: pay.toFixed(2),
       addressText: a.dorm + " " + a.room + "室 " + a.bed + (a.phone ? " · " + maskPhone(a.phone) : ""),
       packOpts,
-      note: this.data.note || "当面交 · 不进柜",
+      note: this.data.note || taste.delivery,
       couponText: couponLabel(selected),
       couponOff: off,
       paying: false,
+    tasteLine: taste.line,
       etaText: "出餐后约 15–25 分钟 · " + a.dorm + " 当面交"
     });
   },
@@ -81,7 +84,7 @@ Page({
   onNote(e) { this.setData({ note: e.detail.value }); },
   goRemark() {
     wx.navigateTo({
-      url: "/pages/remark/remark?note=" + encodeURIComponent(this.data.note || "当面交 · 不进柜")
+      url: "/pages/remark/remark?note=" + encodeURIComponent(this.data.note || taste.delivery)
     });
   },
   pay() {
@@ -105,7 +108,7 @@ Page({
       id: "H" + Date.now(),
       items: app.globalData.cart.slice(),
       address: app.globalData.address,
-      note: this.data.note || "当面交 · 不进柜",
+      note: this.data.note || taste.delivery,
       packs,
       coupon: selected ? selected.title : "",
       couponOff: this.data.couponOff,

@@ -1,7 +1,8 @@
+const taste = require("../../utils/taste");
 const { calcTotal, changeQty } = require("../../utils/cart");
 
 Page({
-  data: { cart: [], total: "0.00" },
+  data: { cart: [], total: "0.00", tasteLine: taste.line },
   onShow() { this.sync(); },
   sync() {
     const cart = (getApp().globalData.cart || []).map((i) => ({
