@@ -1,6 +1,9 @@
 {
   "description": "H404 宿舍专送小程序（对标公开点餐 IA，无第三方商标）",
-  "packOptions": { "ignore": [], "include": [] },
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  },
   "setting": {
     "bundle": false,
     "es6": true,

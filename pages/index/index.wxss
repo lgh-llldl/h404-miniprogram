@@ -1,3 +1,4 @@
+.cta{margin:16rpx 24rpx 0;background:#111;color:#ffd400;text-align:center;padding:28rpx;border-radius:16rpx;font-weight:900;font-size:34rpx;letter-spacing:2rpx}
 .page { padding-bottom: calc(130rpx + env(safe-area-inset-bottom)); }
 .dorm-bar { margin: 16rpx 24rpx 0; padding: 20rpx 24rpx; background: #fff; border-radius: 16rpx; }
 .dorm-main { font-weight: 800; font-size: 28rpx; }
@@ -26,3 +27,8 @@
 .foot { padding: 8rpx 32rpx 48rpx; font-size: 22rpx; }
 .tag { display: inline-block; background: #ffd400; color: #111; font-size: 20rpx; padding: 4rpx 10rpx; border-radius: 8rpx; font-weight: 700; }
 .name { font-weight: 800; }
+
+.cell-list{padding:0}
+.cell{display:flex;justify-content:space-between;align-items:center;padding:28rpx 8rpx;border-bottom:1rpx solid #f0f0f0}
+.cell:last-child{border-bottom:0}
+.cell-t{font-weight:800}

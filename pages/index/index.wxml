@@ -4,11 +4,12 @@
     <view class="dorm-main">{{dormText}}</view>
   </view>
 
+  <view class="cta" bindtap="goMenu">开始点餐</view>
   <view class="hero-pair">
     <view class="hp" bindtap="goMenu">
       <view class="tag">主路径</view>
-      <view class="t">开始点餐</view>
-      <view class="muted">分类菜单 · 选好了结算</view>
+      <view class="t">分类点餐</view>
+      <view class="muted">选好了 · 去结算</view>
     </view>
     <view class="hp alt" bindtap="goWed">
       <view class="tag">本周主推</view>
@@ -52,6 +53,10 @@
     <view class="g2" bindtap="goMember"><view class="h">床位码</view><view class="muted">当面核对</view></view>
     <view class="g2" bindtap="goWed"><view class="h">崩溃星期三</view><view class="muted">39.9 四人桶</view></view>
     <view class="g2" bindtap="goOrders"><view class="h">再来一单</view><view class="muted">复用床位</view></view>
+  </view>
+  <view class="cell-list card">
+    <view class="cell" bindtap="goCoupons"><view class="cell-t">我的卡包</view><view class="muted">更多优惠券 ›</view></view>
+    <view class="cell" bindtap="goOrders"><view class="cell-t">我的订单</view><view class="muted">查看订单 ›</view></view>
   </view>
 
   <view class="section">人气桶装</view>

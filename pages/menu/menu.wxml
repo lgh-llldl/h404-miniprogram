@@ -51,6 +51,7 @@
           </view>
         </view>
       </view>
+      <view class="empty-search" wx:if="{{viewCats.length===0}}">没搜到「{{keyword}}」· 试试四人桶/薯条</view>
       <view class="list-pad"></view>
     </scroll-view>
   </view>
@@ -58,7 +59,7 @@
   <!-- 底部购物车条：点左侧展开抽屉（参考开源 KFC-miniprogram） -->
   <view class="cart-bar" wx:if="{{count>0}}">
     <view class="cart-left" bindtap="toggleDrawer">
-      <view class="badge">{{count}}</view>
+      <view class="cart-ico">袋<view class="badge">{{count}}</view></view>
       <view>
         <view class="sum">¥{{total}}</view>
         <view class="muted tiny">点此查看已选</view>
