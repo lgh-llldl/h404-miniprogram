@@ -1,13 +1,15 @@
 <view class="page">
   <view class="card center">
     <view class="muted">床位当面核对码 · 骑手扫/对照</view>
-    <view class="code-wrap">
-      <canvas canvas-id="bedQr" class="qr-canvas" style="width:210px;height:210px;"></canvas>
-      <view class="code-meta">
-        <view class="code-brand">H404</view>
-        <view class="code-id">{{codeId}}</view>
-      </view>
+    <view class="code">
+      <view class="code-brand">H404</view>
+      <view class="code-sub">床位码</view>
+      <view class="code-id">{{codeId}}</view>
     </view>
+    <view class="qr-slot">
+      <image class="qr-img" src="{{qrImage || '/assets/qr/bed-fallback.png'}}" mode="aspectFit"/>
+    </view>
+    <canvas canvas-id="bedQr" id="bedQr" class="qr-off"></canvas>
     <view class="name" wx:if="{{address}}">{{address.dorm}} {{address.room}}室 {{address.bed}}</view>
     <view class="muted" wx:else>尚未绑定床位</view>
     <view class="phone" wx:if="{{maskPhone}}">尾号 {{maskPhone}}</view>

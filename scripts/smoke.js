@@ -2,6 +2,7 @@ const assert = require("assert");
 const { categories, findFood, packagingOptions, foodImage } = require("../data/menu");
 const { calcTotal, calcCount, upsert, changeQty, qtyOf } = require("../utils/cart");
 const { money, maskPhone } = require("../utils/format");
+const { hash } = require("../utils/qrdraw");
 
 assert.ok(categories.length >= 4);
 assert.strictEqual(findFood("bucket-4").price, 39.9);
@@ -17,6 +18,8 @@ cart = changeQty(cart, "bucket-4", -1);
 assert.strictEqual(qtyOf(cart, "bucket-4"), 1);
 assert.strictEqual(money(39.9), "39.90");
 assert.strictEqual(maskPhone("13812345678"), "138****5678");
+assert.strictEqual(hash("H404|B1"), hash("H404|B1"));
+assert.notStrictEqual(hash("H404|B1"), hash("H404|B2"));
 const { dorms } = require("../data/dorms");
 assert.strictEqual(dorms.length, 4);
 const coupons = require("../data/coupons");

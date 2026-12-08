@@ -1,7 +1,7 @@
 const { drawBedQr } = require("../../utils/qrdraw");
 
 Page({
-  data: { address: null, codeId: "----", maskPhone: "", lastCred: "" },
+  data: { address: null, codeId: "----", maskPhone: "", lastCred: "", qrImage: "" },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 2 });
@@ -14,14 +14,26 @@ Page({
     }
     const phone = (address && address.phone) || "";
     const orders = wx.getStorageSync("h404_orders") || [];
-    const payload = "H404|" + codeId + "|" + (address ? (address.dorm + "-" + address.room + "-" + address.bed) : "UNBOUND");
+    this._payload = "H404|" + codeId + "|" + (address ? (address.dorm + "-" + address.room + "-" + address.bed) : "UNBOUND");
     this.setData({
       address,
       codeId,
       maskPhone: phone ? phone.slice(-4) : "",
       lastCred: orders[0] ? (orders[0].cred || orders[0].id) : ""
     });
-    setTimeout(() => drawBedQr("bedQr", payload), 50);
+    this.paintQr();
+  },
+  onReady() {
+    this.paintQr();
+  },
+  paintQr() {
+    const payload = this._payload || ("H404|" + (this.data.codeId || "BED"));
+    const that = this;
+    setTimeout(() => {
+      drawBedQr("bedQr", payload, that, (src) => {
+        if (src) that.setData({ qrImage: src });
+      });
+    }, 80);
   },
   goAddress() {
     wx.navigateTo({ url: "/pages/address/address" });
