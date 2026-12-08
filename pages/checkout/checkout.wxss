@@ -16,3 +16,5 @@
 .price.big { font-size: 40rpx; }
 .btn-primary.warn { background: #ffd400; color: #111; }
 .btn-primary { margin-top: 8rpx; }
+
+.btn-primary.off{opacity:.5}

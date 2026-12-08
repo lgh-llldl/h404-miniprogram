@@ -50,6 +50,6 @@
       <text>应付</text>
       <text class="price big">¥{{payTotal}}</text>
     </view>
-    <view class="btn-primary warn" bindtap="pay">提交订单（模拟支付）</view>
+    <view class="btn-primary warn {{paying?'off':''}}" bindtap="pay">{{paying?'提交中…':'提交订单（模拟支付）'}}</view>
   </view>
 </view>
