@@ -5,6 +5,14 @@ const { getRecentFoods } = require("../../utils/recent");
 const { shareCard } = require("../../utils/share");
 const { toMenu, toGoods } = require("../../utils/nav");
 
+function greetFor(hour) {
+  if (hour < 5) return "夜深了，室友";
+  if (hour < 11) return "早上好，室友";
+  if (hour < 14) return "中午好，室友";
+  if (hour < 18) return "下午好，室友";
+  return "晚上好，室友";
+}
+
 function readChrome() {
   let statusBar = 20;
   let navBar = 44;
@@ -30,6 +38,8 @@ Page({
     navBar: 44,
     capsulePad: 96,
     windowWidth: 375,
+    greet: "晚上好，室友",
+    greetSub: "绑定床位，热食交到手",
     dormText: "未绑定宿舍床位 · 点此设置",
     lastOrder: null,
     recentFood: null,
@@ -77,7 +87,9 @@ Page({
       memberSub: bound ? a.dorm + " · 当面交" : "先写楼栋、寝室和床",
       bedShort: bound ? a.bed : "—",
       couponText: coupons ? coupons + " 张" : "—",
-      orderShort: last ? "再来" : "—"
+      orderShort: last ? "再来" : "—",
+      greet: greetFor(hour),
+      greetSub: bound ? "床位已绑定 · 当面交不进柜" : "绑定床位，热食交到手"
     });
   },
   goMenu() { toMenu(); },
@@ -94,6 +106,12 @@ Page({
   goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
   goPackaging() { wx.navigateTo({ url: "/pages/packaging/packaging" }); },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
+  goCaptain() { wx.navigateTo({ url: "/pages/captain/captain" }); },
+  goHelp() { wx.navigateTo({ url: "/pages/help/help" }); },
+  goBind() {
+    if (this.data.bound) this.goMember();
+    else this.goAddress();
+  },
   goProfile() { wx.switchTab({ url: "/pages/profile/profile" }); },
   onShareAppMessage() {
     return shareCard("home");

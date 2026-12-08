@@ -367,4 +367,12 @@ theme.decors.forEach((decor) => {
   const tag = wxml.slice(tagStart, wxml.indexOf(">", wed) + 1);
   assert.ok(tag.indexOf('data-id="bucket-4"') > 0, "middle product-ad slide (星期三桶 39.9) opens bucket-4");
 }
+["ico-lottery.png", "ico-coupon.png", "ico-bed.png", "ico-pack.png", "ico-help.png"].forEach((name) => {
+  assert.ok(fs.existsSync(require("path").join(__dirname, "../assets/home", name)), name);
+  assert.ok(homeWxml.indexOf("/assets/home/" + name) > 0, name);
+});
+assert.ok(!/麦当劳|麦乐送|麦金卡|麦麦|McDonald|i'm lovin|lovin' it/i.test(homeBlob));
+assert.ok(homeWxml.indexOf("切换") > 0);
+assert.ok(homeWxml.indexOf("领券") > 0);
+assert.ok(homeJs.indexOf("goCaptain") > 0);
 console.log("smoke ok");

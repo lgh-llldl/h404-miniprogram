@@ -1,9 +1,9 @@
 {
   "navigationBarTitleText": "H404",
   "navigationStyle": "custom",
-  "navigationBarTextStyle": "black",
-  "backgroundColor": "#f3f3f3",
-  "backgroundColorTop": "#fffdf8",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#f6f3ee",
+  "backgroundColorTop": "#1a2f72",
   "backgroundTextStyle": "dark",
   "enableShareAppMessage": true
 }
