@@ -48,3 +48,10 @@
 .sheet-ops { justify-content: center; margin: 8rpx 0 24rpx; }
 .sheet-btn { margin-top: 8rpx; }
 .tag { display: inline-block; background: #ffd400; color: #111; font-size: 20rpx; padding: 2rpx 10rpx; border-radius: 8rpx; font-weight: 700; margin-left: 8rpx; }
+
+.nav-item{position:relative}
+.dot{position:absolute;top:8rpx;right:8rpx;min-width:28rpx;height:28rpx;padding:0 6rpx;border-radius:999rpx;background:#ffd400;color:#111;font-size:18rpx;line-height:28rpx;font-weight:900}
+.ads{height:160rpx;margin:16rpx 16rpx 0}
+.ad{height:160rpx;margin:0 8rpx;border-radius:16rpx;background:linear-gradient(135deg,#111,#333);color:#ffd400;padding:28rpx;box-sizing:border-box}
+.ad-t{font-weight:900;font-size:32rpx}
+.ad-s{color:#ccc;font-size:22rpx;margin-top:8rpx}

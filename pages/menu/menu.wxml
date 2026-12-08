@@ -16,10 +16,18 @@
         class="nav-item {{active==index?'on':''}}"
         data-index="{{index}}"
         bindtap="onNav"
-      >{{item.name}}</view>
+      >{{item.name}}<view class="dot" wx:if="{{catCounts[item.id]}}">{{catCounts[item.id]}}</view></view>
     </scroll-view>
 
     <scroll-view scroll-y class="list" scroll-into-view="{{intoView}}" enhanced>
+      <swiper class="ads" autoplay circular interval="3200" indicator-dots>
+        <swiper-item wx:for="{{banners}}" wx:key="title">
+          <view class="ad">
+            <view class="ad-t">{{item.title}}</view>
+            <view class="ad-s">{{item.sub}}</view>
+          </view>
+        </swiper-item>
+      </swiper>
       <view wx:for="{{viewCats}}" wx:key="id" id="foodtype{{index}}" class="block">
         <view class="cat">{{item.name}}</view>
         <view class="food" wx:for="{{item.foods}}" wx:for-item="food" wx:key="id">

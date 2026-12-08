@@ -13,6 +13,12 @@ Page({
     dormText: "未绑定宿舍床位 · 点此设置",
     cart: [],
     foodCounts: {},
+    catCounts: {},
+    banners: [
+      { title: "崩溃星期三", sub: "四人桶 39.9 · 当面交不进柜" },
+      { title: "酱/薯条分装保脆", sub: "热食到床 · 封口贴防丢" },
+      { title: "表白加购 1.99", sub: "可送到任意宿舍床位" }
+    ],
     drawer: false,
     sheet: false,
     sheetFood: null,
@@ -50,9 +56,14 @@ Page({
     cart.forEach((i) => {
       foodCounts[i.id] = (foodCounts[i.id] || 0) + i.num;
     });
+    const catCounts = {};
+    (this.data.viewCats || categories).forEach((c) => {
+      catCounts[c.id] = c.foods.reduce((n, f) => n + (foodCounts[f.id] || 0), 0);
+    });
     this.setData({
       cart,
       foodCounts,
+      catCounts,
       count: calcCount(cart),
       total: calcTotal(cart).toFixed(2),
       drawer: calcCount(cart) === 0 ? false : this.data.drawer

@@ -13,3 +13,5 @@
   border: 6rpx solid #fff; box-shadow: 0 8rpx 20rpx rgba(0,0,0,.2);
 }
 .item.on .ico { color: #111; }
+
+.ico-img{width:48rpx;height:48rpx;margin:0 auto;display:block}

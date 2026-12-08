@@ -17,6 +17,7 @@
       <text class="tag">{{item.statusText}}</text>
     </view>
     <view class="muted">{{item.summary}}</view>
+    <view class="muted">{{item.timeText}}</view>
     <view class="row bottom">
       <text class="price">¥{{item.total}}</text>
       <view class="btn-ghost" catchtap="reorder" data-id="{{item.id}}">再来一单</view>

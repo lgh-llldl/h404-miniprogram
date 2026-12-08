@@ -11,6 +11,9 @@ App({
     const address = wx.getStorageSync("h404_address") || null;
     this.globalData.cart = cart;
     this.globalData.address = address;
+    if (!wx.getStorageSync("h404_pack_opts")) {
+      wx.setStorageSync("h404_pack_opts", { face: true, sauce: true, fries: true, seal: true });
+    }
   },
   saveCart(cart) {
     this.globalData.cart = cart;
