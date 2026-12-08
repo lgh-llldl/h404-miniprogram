@@ -1,6 +1,6 @@
 <view class="page">
   <view class="dorm-bar" bindtap="goAddress">
-    <view class="muted">宿舍专送 · 当面交 · 不进柜</view>
+    <view class="muted">宿舍专送 · 当面交 · 不进柜 · 酱薯条分装保脆</view>
     <view class="dorm-main">{{dormText}}</view>
   </view>
 
