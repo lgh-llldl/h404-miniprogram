@@ -5,33 +5,38 @@
 const taste = require("./taste");
 
 const cssVars = {
-  red: "#C23A3A",
-  "red-deep": "#8E2A2A",
-  "red-hot": "#D24B4B",
-  "red-soft": "#F6DDD8",
-  cream: "#FBF3E6",
-  "cream-deep": "#F3E4C8",
-  "cream-top": "#FFF9F1",
-  "cream-wash": "#FFF7D6",
-  promo: "#1A1412",
-  "promo-soft": "#2C2420",
-  "promo-mid": "#3A2422",
-  gold: "#C8963E",
-  "gold-bright": "#E3B34C",
-  "gold-sheen": "#E8C56A",
-  "gold-line": "#E4C98A",
-  "gold-deep": "#8E6A2A",
+  red: "#e10613",
+  "red-deep": "#9d0812",
+  "red-hot": "#e10600",
+  "red-soft": "#fff1ec",
+  cream: "#fff6f2",
+  blush: "#ffe4dc",
+  "cream-deep": "#ffe4dc",
+  "cream-top": "#fffdfb",
+  "cream-wash": "#fff1ec",
+  promo: "#2a1214",
+  "promo-2": "#6e1520",
+  "promo-ink": "#fff6f1",
+  "promo-soft": "#3a1014",
+  "promo-mid": "#6e1520",
+  warm: "#c4512a",
+  "muted-warm": "#8d6f68",
+  gold: "#f0b429",
+  "gold-bright": "#ffd56a",
+  "gold-sheen": "#ffe08a",
+  "gold-line": "#ffe1c4",
+  "gold-deep": "#8a5a12",
   ink: "#111111",
-  yellow: "#FFD400",
-  bg: "#F5F5F5",
+  yellow: "#ffd400",
+  bg: "#f5f5f5",
   muted: "#888888",
-  card: "#FFFFFF",
-  line: "#F0F0F0",
-  sheet: "#FAFAFA",
-  "on-red": "#FBF3E6",
-  "on-promo": "#FBF3E6",
-  "on-gold": "#1A1412",
-  "on-ink": "#FFFFFF",
+  card: "#ffffff",
+  line: "#f0e2dc",
+  sheet: "#fff6f2",
+  "on-red": "#ffffff",
+  "on-promo": "#fff6f1",
+  "on-gold": "#2a1214",
+  "on-ink": "#ffffff",
   "on-yellow": "#111111",
   "radius-xs": "8rpx",
   "radius-sm": "12rpx",
@@ -58,11 +63,11 @@ const cssVars = {
   "size-display": "44rpx",
   "leading-tight": "1.25",
   "leading-body": "1.5",
-  "grad-promo": "linear-gradient(145deg, #1A1412 0%, #3A2422 58%, #8E2A2A 100%)",
-  "grad-cream": "linear-gradient(180deg, #FFF9F1 0%, #F3E4C8 100%)",
-  "grad-gold": "linear-gradient(120deg, #E8C56A 0%, #C8963E 48%, #8E6A2A 100%)",
-  "grad-red": "linear-gradient(135deg, #D24B4B 0%, #8E2A2A 100%)",
-  "grad-night": "linear-gradient(160deg, #1A1412 0%, #2C2420 100%)"
+  "grad-promo": "linear-gradient(145deg, #2a1214 0%, #6e1520 58%, #9d0812 100%)",
+  "grad-cream": "linear-gradient(180deg, #fffdfb 0%, #fff6f2 100%)",
+  "grad-gold": "linear-gradient(120deg, #ffe08a 0%, #f0b429 48%, #8a5a12 100%)",
+  "grad-red": "linear-gradient(135deg, #e10613 0%, #9d0812 100%)",
+  "grad-night": "linear-gradient(160deg, #2a1214 0%, #3a1014 100%)"
 };
 
 const colors = {
@@ -71,12 +76,16 @@ const colors = {
   redHot: cssVars["red-hot"],
   redSoft: cssVars["red-soft"],
   cream: cssVars.cream,
+  blush: cssVars.blush,
   creamDeep: cssVars["cream-deep"],
   creamTop: cssVars["cream-top"],
   creamWash: cssVars["cream-wash"],
   promo: cssVars.promo,
+  promo2: cssVars["promo-2"],
+  promoInk: cssVars["promo-ink"],
   promoSoft: cssVars["promo-soft"],
   promoMid: cssVars["promo-mid"],
+  warm: cssVars.warm,
   gold: cssVars.gold,
   goldBright: cssVars["gold-bright"],
   goldSheen: cssVars["gold-sheen"],
@@ -166,116 +175,16 @@ function decorAt(index) {
   return decors[((i % n) + n) % n];
 }
 
-function homeModel(input) {
-  const ctx = input || {};
-  const open = ctx.shopOpen !== false;
-  const bound = !!ctx.bound;
-  const night = !!ctx.nightHint;
-  const couponCount = Number(ctx.couponCount) || 0;
-  const dormText = ctx.dormText || "";
-  const hoursText = ctx.hoursText || "";
-  const heroSlides = [
-    {
-      id: "wed",
-      theme: "promo",
-      decor: "lantern",
-      tag: taste.hook,
-      title: "V我39.9 四人桶",
-      sub: "当面交 · 酱薯条分装保脆"
-    },
-    {
-      id: "menu",
-      theme: "red",
-      decor: "window",
-      tag: "到床",
-      title: "不出门 · 热食到床",
-      sub: "不进柜 · 封口贴防丢"
-    },
-    {
-      id: "play",
-      theme: "night",
-      decor: "seal",
-      tag: "轻玩法",
-      title: "周三抽签 + 楼栋群",
-      sub: "抽签攒券 · 真图发群"
-    }
-  ];
-  const chips = [
-    { id: "wed", mark: "周", label: "崩溃星期三" },
-    { id: "confess", mark: "+", label: "表白加购" },
-    { id: "coupons", mark: "券", label: "今日优惠" },
-    { id: "pack", mark: "脆", label: "分装保脆" },
-    { id: "play", mark: "玩", label: "轻玩法" }
-  ];
-  const modes = [
-    { id: "face", mark: "交", title: "当面交到床位", sub: "核对床位码，递到手上", on: true },
-    { id: "door", mark: "柜", title: "不进柜", sub: "不放快递柜，不挂门把手", on: false },
-    { id: "crisp", mark: "脆", title: "酱和薯条分装", sub: "热食到床仍然脆", on: false }
-  ];
-  const features = [
-    { id: "coupons", mark: "券", label: "领券", hint: couponCount > 0 ? "已领 " + couponCount : "" },
-    { id: "member", mark: "床", label: "床位码", hint: bound ? "可出示" : "" },
-    { id: "wed", mark: "周", label: "星期三", hint: "" },
-    { id: "orders", mark: "再", label: "再来一单", hint: "" },
-    { id: "play", mark: "玩", label: "轻玩法", hint: "" }
-  ];
-  const member = bound
-    ? { title: "床位码可出示", sub: dormText || "已绑定床位", action: "出示" }
-    : { title: "先绑定床位码", sub: "当面核对才交餐", action: "去绑定" };
-  const promos = [
-    {
-      id: "wed",
-      tone: "promo",
-      decor: "stripe",
-      tag: taste.priceHook,
-      title: "盒盖超大码 · 扫码再崩溃",
-      sub: "盖面/封口贴 · 真图真送到床位"
-    },
-    {
-      id: "winter",
-      tone: "soft",
-      decor: "window",
-      tag: "冬",
-      title: "不出门 · 热食到床",
-      sub: "当面交少被偷 · 不进快递柜"
-    },
-    {
-      id: "play",
-      tone: "promo",
-      decor: "arc",
-      tag: "社群",
-      title: "加入楼栋群",
-      sub: "按楼建群 · 每天最多 2 条"
-    }
-  ];
-  if (night) {
-    promos.splice(1, 0, {
-      id: "night",
-      tone: "red",
-      decor: "lantern",
-      tag: "夜宵",
-      title: "夜修补给可点",
-      sub: "热食到床 · 21:00 后"
-    });
-  }
-  if (!open) {
-    promos.unshift({
-      id: "closed",
-      tone: "soft",
-      decor: "seal",
-      tag: "打烊",
-      title: "厨房打烊了",
-      sub: hoursText || "10:00 起才能下单"
-    });
-  }
+function homeSlots() {
   return {
-    heroSlides,
-    chips,
-    modes,
-    features,
-    member,
-    promos,
-    cta: open ? "开始点餐" : "先看看菜单"
+    swipe: false,
+    nav: ["H404", taste.hook, "夜修补给"],
+    fulfill: ["点餐到床", "当面交", "床位码"],
+    features: ["抽奖", "寝室拼单", "星期三", "分装保脆"],
+    member: "绑定床位，热食交到手",
+    promoKicker: "产品广告",
+    promoTitle: "崩溃四人桶回归",
+    motion: ["drift", "approach"]
   };
 }
 
@@ -314,7 +223,7 @@ function themeBlob() {
     decors,
     patterns,
     gradients,
-    home: homeModel({ shopOpen: false, bound: true, nightHint: true, couponCount: 2, dormText: "1号楼", hoursText: "已打烊" }),
+    home: homeSlots(),
     banners: menuBanners()
   });
 }
@@ -334,7 +243,7 @@ module.exports = {
   gradientCss,
   decorById,
   decorAt,
-  homeModel,
+  homeSlots,
   menuBanners,
   themeBlob
 };

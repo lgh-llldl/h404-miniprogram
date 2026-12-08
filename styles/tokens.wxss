@@ -1,33 +1,39 @@
-/* H404 tokens. Original dorm red / cream / promo / gold. Not a restaurant brand kit. */
+/* H404 tokens. Seasonal red / cream / promo, plus radii, type, and gradients.
+   Home layout stays in pages/index. These variables are the shared source. */
 page,
 .h404-theme {
-  --h404-red: #C23A3A;
-  --h404-red-deep: #8E2A2A;
-  --h404-red-hot: #D24B4B;
-  --h404-red-soft: #F6DDD8;
-  --h404-cream: #FBF3E6;
-  --h404-cream-deep: #F3E4C8;
-  --h404-cream-top: #FFF9F1;
-  --h404-cream-wash: #FFF7D6;
-  --h404-promo: #1A1412;
-  --h404-promo-soft: #2C2420;
-  --h404-promo-mid: #3A2422;
-  --h404-gold: #C8963E;
-  --h404-gold-bright: #E3B34C;
-  --h404-gold-sheen: #E8C56A;
-  --h404-gold-line: #E4C98A;
-  --h404-gold-deep: #8E6A2A;
+  --h404-red: #e10613;
+  --h404-red-deep: #9d0812;
+  --h404-red-hot: #e10600;
+  --h404-red-soft: #fff1ec;
+  --h404-cream: #fff6f2;
+  --h404-blush: #ffe4dc;
+  --h404-cream-deep: #ffe4dc;
+  --h404-cream-top: #fffdfb;
+  --h404-cream-wash: #fff1ec;
+  --h404-promo: #2a1214;
+  --h404-promo-2: #6e1520;
+  --h404-promo-ink: #fff6f1;
+  --h404-promo-soft: #3a1014;
+  --h404-promo-mid: #6e1520;
+  --h404-warm: #c4512a;
+  --h404-muted-warm: #8d6f68;
+  --h404-gold: #f0b429;
+  --h404-gold-bright: #ffd56a;
+  --h404-gold-sheen: #ffe08a;
+  --h404-gold-line: #ffe1c4;
+  --h404-gold-deep: #8a5a12;
   --h404-ink: #111111;
-  --h404-yellow: #FFD400;
-  --h404-bg: #F5F5F5;
+  --h404-yellow: #ffd400;
+  --h404-bg: #f5f5f5;
   --h404-muted: #888888;
-  --h404-card: #FFFFFF;
-  --h404-line: #F0F0F0;
-  --h404-sheet: #FAFAFA;
-  --h404-on-red: #FBF3E6;
-  --h404-on-promo: #FBF3E6;
-  --h404-on-gold: #1A1412;
-  --h404-on-ink: #FFFFFF;
+  --h404-card: #ffffff;
+  --h404-line: #f0e2dc;
+  --h404-sheet: #fff6f2;
+  --h404-on-red: #ffffff;
+  --h404-on-promo: #fff6f1;
+  --h404-on-gold: #2a1214;
+  --h404-on-ink: #ffffff;
   --h404-on-yellow: #111111;
   --h404-radius-xs: 8rpx;
   --h404-radius-sm: 12rpx;
@@ -54,9 +60,9 @@ page,
   --h404-size-display: 44rpx;
   --h404-leading-tight: 1.25;
   --h404-leading-body: 1.5;
-  --h404-grad-promo: linear-gradient(145deg, #1A1412 0%, #3A2422 58%, #8E2A2A 100%);
-  --h404-grad-cream: linear-gradient(180deg, #FFF9F1 0%, #F3E4C8 100%);
-  --h404-grad-gold: linear-gradient(120deg, #E8C56A 0%, #C8963E 48%, #8E6A2A 100%);
-  --h404-grad-red: linear-gradient(135deg, #D24B4B 0%, #8E2A2A 100%);
-  --h404-grad-night: linear-gradient(160deg, #1A1412 0%, #2C2420 100%);
+  --h404-grad-promo: linear-gradient(145deg, #2a1214 0%, #6e1520 58%, #9d0812 100%);
+  --h404-grad-cream: linear-gradient(180deg, #fffdfb 0%, #fff6f2 100%);
+  --h404-grad-gold: linear-gradient(120deg, #ffe08a 0%, #f0b429 48%, #8a5a12 100%);
+  --h404-grad-red: linear-gradient(135deg, #e10613 0%, #9d0812 100%);
+  --h404-grad-night: linear-gradient(160deg, #2a1214 0%, #3a1014 100%);
 }

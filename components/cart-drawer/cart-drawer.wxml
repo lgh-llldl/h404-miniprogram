@@ -1,5 +1,5 @@
 <view class="mask" wx:if="{{open}}" bindtap="onClose" catchtouchmove="noop"></view>
-<view class="drawer h404-theme {{open?'show':''}}">
+<view class="drawer {{open?'show':''}}">
   <view class="hd">
     <text>已选 {{count}} 件</text>
     <text class="bag" bindtap="onBag">完整袋子</text>

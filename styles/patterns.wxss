@@ -1,9 +1,11 @@
 @import "./tokens.wxss";
 
 /*
-  Compose a page with these classes, or with the matching components:
-  ui-hero, ui-chips, ui-modes, ui-features, ui-member, ui-promo, ui-product.
-  hero-deco supplies the corner geometry (lantern, seal, window, stripe, arc).
+  Sibling-page patterns. The home page keeps its own layout in pages/index
+  (custom nav, hero motion, 点餐到床 / 当面交 / 床位码, 抽奖 / 寝室拼单 / 星期三 / 分装保脆,
+  member strip, 产品广告). Use these classes or ui-hero, ui-chips, ui-modes,
+  ui-features, ui-member, ui-promo, ui-product elsewhere.
+  hero-deco is original geometry: lantern, seal, window, stripe, arc.
 */
 
 .h404-section {

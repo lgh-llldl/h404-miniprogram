@@ -20,7 +20,11 @@ Page({
     cart: [],
     foodCounts: {},
     catCounts: {},
-    banners: menuBanners(),
+    banners: [
+      { title: taste.hook, sub: "四人桶 39.9 · " + taste.delivery },
+      { title: taste.pack, sub: "热食到床 · 封口贴防丢" },
+      { title: "表白加购 1.99", sub: "可送到任意宿舍床位 · " + taste.priceHook }
+    ],
     drawer: false,
     sheet: false,
     sheetFood: null,
