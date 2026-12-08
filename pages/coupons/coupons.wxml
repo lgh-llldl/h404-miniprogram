@@ -14,5 +14,5 @@
   <view class="btn-ghost" style="margin:24rpx" bindtap="clearSelect" wx:if="{{selectedId}}">不使用优惠券</view>
   <view class="btn-ghost" style="margin:24rpx" bindtap="claimAll">一键领取</view>
   <view class="btn-primary" style="margin:24rpx" bindtap="goMenu">用券去点餐</view>
-  <view class="note muted">首版人工核销 · 不做积分商城 · 当面交履约优先</view>
+  <view class="note muted">卡券由班长核销 · 当面交履约优先</view>
 </view>

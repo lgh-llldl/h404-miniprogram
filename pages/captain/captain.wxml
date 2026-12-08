@@ -16,5 +16,5 @@
     <textarea class="area" maxlength="80" value="{{why}}" bindinput="onWhy"/>
     <view class="btn-primary" bindtap="submit">提交意向</view>
   </view>
-  <view class="muted tip">提交后班长人工联系；不做虚假 AI 审核。</view>
+  <view class="muted tip">提交后班长会联系你。</view>
 </view>

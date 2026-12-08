@@ -1,14 +1,14 @@
 <view class="page">
   <view class="hero card">
     <view class="tag">轻玩法</view>
-    <view class="h">低成本任务 · 不做复杂游戏</view>
-    <view class="muted">楼栋群 + 盒盖扫码 + 真图 UGC 优先于纯抽奖</view>
+    <view class="h">楼栋任务 · 轻互动</view>
+    <view class="muted">楼栋群、盒盖扫码、开箱真图</view>
   </view>
 
   <view class="card lottery">
     <view class="tag">每周三</view>
     <view class="h">崩溃星期三抽签</view>
-    <view class="muted">灵感：固定曜日轻互动（非抄商标）。中签得 39.9 四人桶券，人工核销。</view>
+    <view class="muted">每周三抽一次 · 中签得崩溃四人桶 39.9 券，班长核销。</view>
     <view class="lot-res" style="background:#111;color:#ffd400" wx:if="{{wedHint}}">{{wedHint}}</view>
     <view class="lot-res" wx:if="{{lotResult}}">{{lotResult}}</view>
     <view class="btn-ghost" style="margin-top:12rpx" bindtap="goWed">去点崩溃四人桶 39.9</view>
@@ -45,5 +45,5 @@
     </view>
   </view>
 
-  <view class="note">假 AI 点餐入口不做。加群二维码由班长线下投放。期末周可 21:00 推夜宵一条。</view>
+  <view class="note">加群二维码由班长线下投放。期末周可 21:00 推一条夜宵。</view>
 </view>

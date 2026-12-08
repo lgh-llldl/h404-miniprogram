@@ -183,15 +183,19 @@ Page({
       this.setData({ keyword: "", viewCats: categories, active: 0, intoView: "foodtype0" });
       return;
     }
+    const seen = {};
     const viewCats = categories
       .map((c) => ({
         ...c,
-        foods: c.foods.filter(
-          (f) =>
+        foods: c.foods.filter((f) => {
+          const hit =
             f.name.includes(keyword) ||
             (f.desc && f.desc.includes(keyword)) ||
-            (f.tag && f.tag.includes(keyword))
-        )
+            (f.tag && f.tag.includes(keyword));
+          if (!hit || seen[f.id]) return false;
+          seen[f.id] = true;
+          return true;
+        })
       }))
       .filter((c) => c.foods.length);
     this.setData({ keyword, viewCats, active: 0, intoView: "foodtype0" });

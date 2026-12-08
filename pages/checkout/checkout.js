@@ -1,4 +1,5 @@
 const { calcTotal } = require("../../utils/cart");
+const { maskPhone } = require("../../utils/format");
 const { packagingOptions } = require("../../data/menu");
 const { getSelected, couponLabel } = require("../../data/coupons");
 
@@ -47,7 +48,7 @@ Page({
       cart,
       total: sub.toFixed(2),
       payTotal: pay.toFixed(2),
-      addressText: a.dorm + " " + a.room + "室 " + a.bed + " · " + a.phone,
+      addressText: a.dorm + " " + a.room + "室 " + a.bed + (a.phone ? " · " + maskPhone(a.phone) : ""),
       packOpts,
       note: this.data.note || "当面交 · 不进柜",
       couponText: couponLabel(selected),

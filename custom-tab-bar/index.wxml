@@ -7,7 +7,7 @@
     <image class="ico-img" src="{{selected===1?'/assets/tab-play-on.png':'/assets/tab-play.png'}}"/>
     <view>轻玩法</view>
   </view>
-  <view class="item center" data-path="/pages/member/member" data-index="2" bindtap="switchTab">
+  <view class="item center {{selected===2?'on':''}}" data-path="/pages/member/member" data-index="2" bindtap="switchTab">
     <view class="fab">码</view>
     <view>床位码</view>
   </view>

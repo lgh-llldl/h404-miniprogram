@@ -1,11 +1,17 @@
 const { dorms } = require("../../data/dorms");
+
+function localDay() {
+  const d = new Date();
+  const pad = (x) => (x < 10 ? "0" + x : "" + x);
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
 const TASKS = [
   { id: "dorm", title: "任务：请一寝室吃", desc: "完成后发崩溃星期三券（人工核销）", cta: "去卡券", done: false },
-  { id: "lid", title: "任务：扫盒盖码复购", desc: "对齐包装媒介", cta: "去点餐", done: false },
-  { id: "ugc", title: "任务：开箱真图发群", desc: "饭照相内容燃料", cta: "领感谢券", done: false },
+  { id: "lid", title: "任务：扫盒盖码复购", desc: "扫盒盖上的码，再来一单", cta: "去点餐", done: false },
+  { id: "ugc", title: "任务：开箱真图发群", desc: "拍开箱真图发到寝室群", cta: "领感谢券", done: false },
   { id: "sticker", title: "任务：楼道贴纸扫码", desc: "黄贴纸拉群", cta: "看投放点", done: false },
-  { id: "meme", title: "任务：崩溃星期三段子", desc: "用户造梗 > 硬广 · 精选发群≤2条/天", cta: "我要投稿", done: false },
-  { id: "asset", title: "任务：发盒盖/贴纸素材", desc: "UGC 曝光可远超抽奖", cta: "领素材包", done: false },
+  { id: "meme", title: "任务：崩溃星期三段子", desc: "写一句崩溃星期三梗 · 精选发群，每天最多 2 条", cta: "我要投稿", done: false },
+  { id: "asset", title: "任务：发盒盖/贴纸素材", desc: "分享盒盖或贴纸图，领取素材包", cta: "领素材包", done: false },
   { id: "captain", title: "招募：本栋楼长", desc: "每栋 1 人 · 真住本栋", cta: "我感兴趣", done: false }
 ];
 
@@ -24,7 +30,7 @@ Page({
     }
     const doneMap = wx.getStorageSync("h404_tasks") || {};
     const tasks = TASKS.map((t) => ({ ...t, done: !!doneMap[t.id] }));
-    const day = new Date().toISOString().slice(0, 10);
+    const day = localDay();
     const lot = wx.getStorageSync("h404_lot") || {};
     const isWed = new Date().getDay() === 3;
     this.setData({
@@ -36,7 +42,7 @@ Page({
     });
   },
   drawLot() {
-    const day = new Date().toISOString().slice(0, 10);
+    const day = localDay();
     const lot = wx.getStorageSync("h404_lot") || {};
     if (lot.day === day) {
       this.setData({ lotResult: lot.result, drawnToday: true });

@@ -23,7 +23,7 @@
       <view class="slide s3" bindtap="goPlay">
         <view class="tag">轻玩法</view>
         <view class="t">周三抽签 + 楼栋群</view>
-        <view class="muted">UGC 优先于纯抽奖</view>
+        <view class="muted">抽签攒券 · 真图发群</view>
       </view>
     </swiper-item>
   </swiper>
@@ -121,5 +121,5 @@
     </view>
   </view>
 
-  <view class="foot muted">仅宿舍床位配送 · 当面交不进柜 · 无第三方餐饮商标</view>
+  <view class="foot muted">仅宿舍床位配送 · 当面交不进柜</view>
 </view>
