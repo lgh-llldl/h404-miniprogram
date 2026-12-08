@@ -354,4 +354,17 @@ theme.decors.forEach((decor) => {
 ["ui-hero", "ui-chips", "ui-modes", "ui-features", "ui-member", "ui-promo", "ui-product", "hero-deco"].forEach((name) => {
   assert.ok(fs.existsSync(require("path").join(__dirname, "../components", name, name + ".wxml")), name);
 });
+// Home fixes (2026-12-08 16:20): bottom clearance above custom tab bar, middle ad slide opens bucket-4.
+{
+  const fsx = require("fs");
+  const px = require("path");
+  const wxss = fsx.readFileSync(px.join(__dirname, "../pages/index/index.wxss"), "utf8");
+  const wxml = fsx.readFileSync(px.join(__dirname, "../pages/index/index.wxml"), "utf8");
+  assert.ok(/\.page\s*\{[^}]*padding-bottom:\s*calc\(140rpx \+ env\(safe-area-inset-bottom\)\)/.test(wxss), "home .page clears the 110rpx tab bar");
+  const wed = wxml.indexOf('tone-wed"');
+  assert.ok(wed > 0);
+  const tagStart = wxml.lastIndexOf("<view", wed);
+  const tag = wxml.slice(tagStart, wxml.indexOf(">", wed) + 1);
+  assert.ok(tag.indexOf('data-id="bucket-4"') > 0, "middle product-ad slide (星期三桶 39.9) opens bucket-4");
+}
 console.log("smoke ok");

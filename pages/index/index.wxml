@@ -215,7 +215,7 @@
         </view>
       </swiper-item>
       <swiper-item>
-        <view class="pslide tone-wed" hover-class="dim" data-id="wed-solo" bindtap="goFood">
+        <view class="pslide tone-wed" hover-class="dim" data-id="bucket-4" bindtap="goFood">
           <view class="orb o1"></view>
           <view class="orb o2"></view>
           <view class="ember em1"></view>
