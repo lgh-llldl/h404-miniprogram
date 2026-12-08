@@ -1,18 +1,9 @@
 /* H404 secondary pages (packaging / help / coupons / 404): warm red-white, shared look.
-   Page-scoped tokens only; does not touch app.wxss. */
+   Uses the shared --h404-* tokens from app.wxss. */
 .warm {
-  --wr-red: #c1272d;
-  --wr-red-deep: #9e1b22;
-  --wr-red-soft: #fbeaeb;
-  --wr-pink: #f4dcdf;
-  --wr-bg: #f7f5f5;
-  --wr-card: #ffffff;
-  --wr-ink: #2a1d1e;
-  --wr-muted: #8a7577;
-  --wr-line: #f1e6e7;
   min-height: 100vh;
-  background: var(--wr-bg);
-  color: var(--wr-ink);
+  background: var(--h404-cream);
+  color: var(--h404-promo);
   padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
   overflow-x: hidden;
 }
@@ -22,7 +13,7 @@
   position: relative;
   margin: 0;
   padding: 36rpx 32rpx 96rpx;
-  background: linear-gradient(160deg, #d8373c 0%, #c1272d 55%, #9e1b22 100%);
+  background: linear-gradient(160deg, var(--h404-red) 0%, var(--h404-red-deep) 100%);
   color: #fff;
   border-radius: 0 0 40rpx 40rpx;
   overflow: hidden;
@@ -42,7 +33,7 @@
   padding: 6rpx 20rpx;
   border-radius: 999rpx;
   background: rgba(255, 255, 255, 0.92);
-  color: var(--wr-red);
+  color: var(--h404-red);
   font-size: 22rpx;
   font-weight: 800;
 }
@@ -75,7 +66,7 @@
 }
 .warm .seg-i.on {
   background: #fff;
-  color: var(--wr-red);
+  color: var(--h404-red);
 }
 
 /* floating card pulled up over hero */
@@ -87,7 +78,7 @@
 
 /* cards */
 .warm .card {
-  background: var(--wr-card);
+  background: #ffffff;
   border-radius: 28rpx;
   margin: 20rpx 24rpx;
   padding: 28rpx;
@@ -100,7 +91,7 @@
   gap: 12rpx;
   font-weight: 900;
   font-size: 32rpx;
-  color: var(--wr-ink);
+  color: var(--h404-promo);
   margin-bottom: 10rpx;
 }
 .warm .h::before {
@@ -108,9 +99,9 @@
   width: 8rpx;
   height: 30rpx;
   border-radius: 4rpx;
-  background: var(--wr-red);
+  background: var(--h404-red);
 }
-.warm .muted { color: var(--wr-muted); font-size: 25rpx; line-height: 1.65; }
+.warm .muted { color: var(--h404-muted-warm); font-size: 25rpx; line-height: 1.65; }
 
 /* three-entry icon row */
 .warm .entries {
@@ -124,14 +115,14 @@
   height: 104rpx;
   margin: 0 auto 12rpx;
   border-radius: 50%;
-  background: var(--wr-red-soft);
-  color: var(--wr-red);
+  background: var(--h404-red-soft);
+  color: var(--h404-red);
   font-size: 40rpx;
   font-weight: 900;
   line-height: 104rpx;
 }
-.warm .entry-t { font-size: 26rpx; font-weight: 800; color: var(--wr-ink); }
-.warm .entry-d { font-size: 21rpx; color: var(--wr-muted); margin-top: 4rpx; }
+.warm .entry-t { font-size: 26rpx; font-weight: 800; color: var(--h404-promo); }
+.warm .entry-d { font-size: 21rpx; color: var(--h404-muted-warm); margin-top: 4rpx; }
 
 /* numbered steps */
 .warm .step {
@@ -145,7 +136,7 @@
   width: 44rpx;
   height: 44rpx;
   border-radius: 50%;
-  background: var(--wr-red);
+  background: var(--h404-red);
   color: #fff;
   font-size: 24rpx;
   font-weight: 900;
@@ -156,15 +147,15 @@
 /* buttons: views, never native button */
 .warm .btn-primary {
   margin: 24rpx;
-  background: var(--wr-red);
+  background: var(--h404-red);
   color: #fff;
   border-radius: 999rpx;
   box-shadow: 0 8rpx 20rpx rgba(193, 39, 45, 0.25);
 }
 .warm .btn-ghost {
   margin: 20rpx 24rpx;
-  border: 2rpx solid var(--wr-red);
-  color: var(--wr-red);
+  border: 2rpx solid var(--h404-red);
+  color: var(--h404-red);
   background: #fff;
   border-radius: 999rpx;
 }

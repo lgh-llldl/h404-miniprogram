@@ -2,5 +2,5 @@
 
 .step-t { flex: 1; margin-top: 2rpx; }
 .duty { display: flex; gap: 16rpx; align-items: flex-start; padding: 10rpx 0; }
-.duty-dot { flex-shrink: 0; width: 12rpx; height: 12rpx; border-radius: 50%; background: #c1272d; margin-top: 16rpx; }
-.closed { margin-top: 12rpx; padding: 14rpx 18rpx; border-radius: 16rpx; background: #fbeaeb; color: #9e1b22; font-weight: 700; }
+.duty-dot { flex-shrink: 0; width: 12rpx; height: 12rpx; border-radius: 50%; background: var(--h404-red); margin-top: 16rpx; }
+.closed { margin-top: 12rpx; padding: 14rpx 18rpx; border-radius: 16rpx; background: var(--h404-red-soft); color: var(--h404-red-deep); font-weight: 700; }
