@@ -9,3 +9,9 @@
 .phone { color: #888; margin-bottom: 16rpx; }
 .tip { text-align: center; padding: 0 40rpx; font-size: 22rpx; }
 .btn-ghost { margin-top: 16rpx; }
+
+.qr-canvas{width:210px;height:210px;margin:0 auto;background:#fff;border-radius:12rpx}
+.code-meta{margin-top:16rpx}
+.code-brand{font-weight:900;font-size:36rpx}
+.code-id{font-weight:800;letter-spacing:2rpx;margin-top:6rpx}
+.code-wrap{display:flex;flex-direction:column;align-items:center;padding:24rpx}

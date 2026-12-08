@@ -1,3 +1,5 @@
+const { drawBedQr } = require("../../utils/qrdraw");
+
 Page({
   data: { address: null, codeId: "----", maskPhone: "", lastCred: "" },
   onShow() {
@@ -12,18 +14,22 @@ Page({
     }
     const phone = (address && address.phone) || "";
     const orders = wx.getStorageSync("h404_orders") || [];
+    const payload = "H404|" + codeId + "|" + (address ? (address.dorm + "-" + address.room + "-" + address.bed) : "UNBOUND");
     this.setData({
       address,
       codeId,
       maskPhone: phone ? phone.slice(-4) : "",
       lastCred: orders[0] ? (orders[0].cred || orders[0].id) : ""
     });
+    setTimeout(() => drawBedQr("bedQr", payload), 50);
   },
   goAddress() {
     wx.navigateTo({ url: "/pages/address/address" });
   },
   copyCode() {
-    wx.setClipboardData({ data: "H404床位码 " + this.data.codeId + (this.data.address ? (" " + this.data.address.dorm + this.data.address.room + this.data.address.bed) : "") });
+    wx.setClipboardData({
+      data: "H404床位码 " + this.data.codeId + (this.data.address ? (" " + this.data.address.dorm + this.data.address.room + this.data.address.bed) : "")
+    });
   },
   brighten() {
     wx.setScreenBrightness({

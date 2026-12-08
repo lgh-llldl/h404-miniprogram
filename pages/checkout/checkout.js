@@ -1,14 +1,17 @@
 const { calcTotal } = require("../../utils/cart");
 const { packagingOptions } = require("../../data/menu");
+const { getSelected } = require("../../data/coupons");
 
 Page({
   data: {
     cart: [],
     total: "0.00",
+    payTotal: "0.00",
     addressText: "",
     note: "当面交 · 不进柜",
     packOpts: [],
     couponText: "暂未选券",
+    couponOff: 0,
     paying: false
   },
   onShow() {
@@ -35,12 +38,20 @@ Page({
       ...p,
       on: savedPacks && typeof savedPacks[p.id] === "boolean" ? savedPacks[p.id] : !!p.default
     }));
+    const sub = calcTotal(raw);
+    const selected = getSelected();
+    const off = selected ? Number(selected.off || 0) : 0;
+    const pay = Math.max(0, sub - off);
     this.setData({
       cart,
-      total: calcTotal(raw).toFixed(2),
-      addressText: `${a.dorm} ${a.room}室 ${a.bed} · ${a.phone}`,
+      total: sub.toFixed(2),
+      payTotal: pay.toFixed(2),
+      addressText: a.dorm + " " + a.room + "室 " + a.bed + " · " + a.phone,
       packOpts,
-      note: this.data.note || "当面交 · 不进柜"
+      note: this.data.note || "当面交 · 不进柜",
+      couponText: selected ? (selected.title + (off ? (" -¥" + off) : "")) : "暂未选券",
+      couponOff: off,
+      paying: false
     });
   },
   togglePack(e) {
@@ -53,7 +64,7 @@ Page({
     wx.setStorageSync("h404_pack_opts", map);
     this.setData({ packOpts });
   },
-  goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
+  goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons?from=checkout" }); },
   onNote(e) { this.setData({ note: e.detail.value }); },
   goRemark() {
     wx.navigateTo({
@@ -64,7 +75,7 @@ Page({
     const that = this;
     wx.showModal({
       title: "确认提交",
-      content: "当面交送到床位 · 合计 ¥" + this.data.total + "（模拟支付）",
+      content: "当面交送到床位 · 应付 ¥" + this.data.payTotal + "（模拟支付）",
       confirmText: "提交",
       success(res) {
         if (res.confirm) that.doPay();
@@ -76,13 +87,16 @@ Page({
     this.setData({ paying: true });
     const app = getApp();
     const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
+    const selected = getSelected();
     const order = {
       id: "H" + Date.now(),
       items: app.globalData.cart.slice(),
       address: app.globalData.address,
       note: this.data.note || "当面交 · 不进柜",
       packs,
-      total: this.data.total,
+      coupon: selected ? selected.title : "",
+      couponOff: this.data.couponOff,
+      total: this.data.payTotal,
       status: "paid",
       statusText: "已支付",
       createdAt: Date.now(),

@@ -1,5 +1,7 @@
+const { claimedCount } = require("../../data/coupons");
+
 Page({
-  data: { orderCount: 0, couponCount: 3, taskCount: 0, bedText: "未绑定床位" },
+  data: { orderCount: 0, couponCount: 0, taskCount: 0, bedText: "未绑定床位" },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 4 });
@@ -9,6 +11,7 @@ Page({
     const a = getApp().globalData.address;
     this.setData({
       orderCount: orders.length,
+      couponCount: claimedCount(),
       taskCount: Object.keys(tasks).filter((k) => tasks[k]).length,
       bedText: a ? (a.dorm + " " + a.room + "室 " + a.bed) : "未绑定床位"
     });
@@ -25,7 +28,7 @@ Page({
       wx.showToast({ title: "暂无退补记录", icon: "none" });
       return;
     }
-    const text = tickets.slice(0, 5).map((t) => t.orderId + ": " + t.text).join("\n");
+    const text = tickets.slice(0, 5).map((t) => t.orderId + ": " + t.text).join("\\n");
     wx.showModal({ title: "少餐退补", content: text, showCancel: false });
   }
 });

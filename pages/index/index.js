@@ -14,7 +14,8 @@ Page({
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0 });
     }
-    const hot = categories.find((c) => c.id === "hot") || categories[0];
+    const isWed = new Date().getDay() === 3;
+    const hot = (isWed && categories.find((c) => c.id === "wed")) || categories.find((c) => c.id === "hot") || categories[0];
     const orders = wx.getStorageSync("h404_orders") || [];
     this.setData({
       highlights: (hot && hot.foods) || [],

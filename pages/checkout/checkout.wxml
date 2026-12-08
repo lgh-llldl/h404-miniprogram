@@ -43,10 +43,12 @@
   </view>
 
   <view class="card pay">
+    <view class="pay-row muted"><text>商品合计</text><text>¥{{total}}</text></view>
     <view class="pay-row muted"><text>配送费（楼栋内）</text><text>¥0.00</text></view>
+    <view class="pay-row muted" wx:if="{{couponOff}}"><text>优惠</text><text>-¥{{couponOff}}</text></view>
     <view class="pay-row">
-      <text>合计</text>
-      <text class="price big">¥{{total}}</text>
+      <text>应付</text>
+      <text class="price big">¥{{payTotal}}</text>
     </view>
     <view class="btn-primary warn" bindtap="pay">提交订单（模拟支付）</view>
   </view>

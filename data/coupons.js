@@ -1,0 +1,35 @@
+const COUPONS = [
+  { id: "c1", title: "崩溃星期三 · 四人桶券", desc: "周三可用 · 人工核销 · 寝室局", tag: "¥39.9", off: 0 },
+  { id: "c2", title: "新客独行盒减 2 元", desc: "首单床位专送可用", tag: "-¥2", off: 2 },
+  { id: "c3", title: "多酱两包", desc: "加购分装 · 不渗油", tag: "赠酱", off: 0 },
+  { id: "c4", title: "室友裂变券", desc: "分享寝室群后人工发", tag: "裂变", off: 0 }
+];
+
+function _store(key, fallback) {
+  try {
+    if (typeof wx !== "undefined" && wx.getStorageSync) return wx.getStorageSync(key) || fallback;
+  } catch (e) {}
+  return fallback;
+}
+
+function listCoupons() {
+  const claimed = _store("h404_claimed", {});
+  const selected = _store("h404_selected_coupon", "");
+  return COUPONS.map((c) => ({
+    ...c,
+    claimed: !!claimed[c.id],
+    selected: selected === c.id
+  }));
+}
+
+function claimedCount() {
+  const claimed = _store("h404_claimed", {});
+  return COUPONS.filter((c) => claimed[c.id]).length;
+}
+
+function getSelected() {
+  const id = _store("h404_selected_coupon", "");
+  return COUPONS.find((c) => c.id === id) || null;
+}
+
+module.exports = { COUPONS, listCoupons, claimedCount, getSelected };

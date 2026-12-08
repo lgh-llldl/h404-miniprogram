@@ -19,4 +19,8 @@ assert.strictEqual(money(39.9), "39.90");
 assert.strictEqual(maskPhone("13812345678"), "138****5678");
 const { dorms } = require("../data/dorms");
 assert.strictEqual(dorms.length, 4);
+const coupons = require("../data/coupons");
+assert.ok(coupons.COUPONS.length >= 4);
+assert.strictEqual(coupons.claimedCount(), 0);
+assert.strictEqual(coupons.getSelected(), null);
 console.log("smoke ok");

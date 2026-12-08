@@ -6,3 +6,8 @@
 .btn.off { background: #ccc; color: #fff; }
 .note { padding: 16rpx 32rpx; font-size: 22rpx; }
 .tag { display: inline-block; background: #ffd400; color: #111; font-size: 22rpx; padding: 4rpx 12rpx; border-radius: 8rpx; font-weight: 800; }
+
+.banner{margin:16rpx 24rpx;padding:16rpx 20rpx;background:#fff8d6;border-radius:12rpx;font-weight:700}
+.coupon.sel{border:2rpx solid #ffd400;background:#fffdf0}
+.btn.use{background:#ffd400;color:#111;margin-top:8rpx}
+.right .btn{display:block}
