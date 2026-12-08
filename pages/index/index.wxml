@@ -1,135 +1,195 @@
-<view class="page">
-  <announce text="{{annText}}" />
-  <view class="dorm-bar" bindtap="goAddress">
-    <view class="muted">宿舍专送 · {{tasteLine}}</view>
-    <view class="dorm-main">{{dormText}}</view>
-    <view class="muted">{{hoursText}}</view>
-    <view class="muted">{{dormTip}}</view>
-  </view>
+<view class="page" style="width: {{windowWidth}}px;">
+  <view class="hero">
+    <view class="bokeh b1"></view>
+    <view class="bokeh b2"></view>
+    <view class="bokeh b3"></view>
+    <view class="bokeh b4"></view>
+    <view class="bokeh b5"></view>
+    <view class="flake n1"></view>
+    <view class="flake n2"></view>
+    <view class="flake n3"></view>
+    <view class="flake n4"></view>
+    <view class="flake n5"></view>
+    <view class="flake n6"></view>
+    <view class="flake n7"></view>
+    <view class="flake n8"></view>
 
-  <swiper class="hero-swiper" autoplay circular interval="3500" indicator-dots>
-    <swiper-item>
-      <view class="slide s1" bindtap="goWed">
-        <view class="tag">崩溃星期三</view>
-        <view class="t">V我39.9 四人桶</view>
-        <view class="muted">当面交 · 酱薯条分装保脆</view>
+    <view style="height: {{statusBar}}px;"></view>
+    <view class="seg-row" style="height: {{navBar}}px; padding-right: {{capsulePad}}px;">
+      <view class="seg on">H404</view>
+      <view class="seg" hover-class="dim" bindtap="goWed">崩溃星期三</view>
+      <view class="seg" hover-class="dim" data-id="night-fix" bindtap="goFood">夜修补给</view>
+    </view>
+
+    <view class="headline">
+      <view class="kicker" wx:if="{{!shopOpen}}">{{hoursText}}</view>
+      <view class="hl">冬天的<text class="mark">第一顿</text>热食</view>
+    </view>
+    <view class="night" wx:if="{{nightHint}}" hover-class="dim" data-id="night-fix" bindtap="goFood">夜修补给可点 ›</view>
+
+    <view class="stage">
+      <view class="ground"></view>
+      <view class="actor" hover-class="dim" bindtap="goMenu">
+        <view class="shadow"></view>
+        <view class="float rider-float">
+          <view class="parcel">404</view>
+          <view class="helm"></view>
+          <view class="torso"></view>
+          <view class="stem"></view>
+          <view class="deck"></view>
+          <view class="wheel front"><view class="hub"></view></view>
+          <view class="wheel back"><view class="hub"></view></view>
+        </view>
       </view>
-    </swiper-item>
-    <swiper-item>
-      <view class="slide s2" bindtap="goMenu">
-        <view class="tag">冬</view>
-        <view class="t">不出门 · 热食到床</view>
-        <view class="muted">不进柜 · 封口贴防丢</view>
+
+      <view class="actor mid" hover-class="dim" data-id="bucket-4" bindtap="goFood">
+        <view class="shadow"></view>
+        <view class="float bucket-float">
+          <view class="steam s1"></view>
+          <view class="steam s2"></view>
+          <view class="steam s3"></view>
+          <view class="bit bit1"><view class="bone"></view></view>
+          <view class="bit bit2"><view class="bone"></view></view>
+          <view class="bit bit3"><view class="bone"></view></view>
+          <view class="lip"></view>
+          <view class="tub">
+            <view class="brand">404</view>
+            <view class="studs"><view></view><view></view><view></view></view>
+          </view>
+        </view>
       </view>
-    </swiper-item>
-    <swiper-item>
-      <view class="slide s3" bindtap="goPlay">
-        <view class="tag">轻玩法</view>
-        <view class="t">周三抽签 + 楼栋群</view>
-        <view class="muted">抽签攒券 · 真图发群</view>
+
+      <view class="actor" hover-class="dim" bindtap="goAddress">
+        <view class="shadow"></view>
+        <view class="float door-float">
+          <view class="hut">
+            <view class="roof"></view>
+            <view class="sign">当面交</view>
+            <view class="leaf"><view class="knob"></view></view>
+          </view>
+          <view class="courier">
+            <view class="c-head"></view>
+            <view class="c-body"></view>
+            <view class="c-box">床</view>
+          </view>
+        </view>
       </view>
-    </swiper-item>
-  </swiper>
-  <view class="cta" bindtap="goMenu">开始点餐</view>
-  <view class="hero-pair">
-    <view class="hp" bindtap="goMenu">
-      <view class="tag">主路径</view>
-      <view class="t">分类点餐</view>
-      <view class="muted">选好了 · 去结算</view>
-    </view>
-    <view class="hp alt" bindtap="goWed">
-      <view class="tag">本周主推</view>
-      <view class="t">崩溃四人桶</view>
-      <view class="muted">¥39.9 · 酱薯条分装</view>
     </view>
   </view>
 
-  <scroll-view scroll-x class="chips" enable-flex>
-    <view class="chip" bindtap="goWed"><text class="d">周</text>崩溃星期三</view>
-    <view class="chip" data-id="confess" bindtap="goFood"><text class="d">+</text>表白加购</view>
-    <view class="chip" bindtap="goCoupons"><text class="d">券</text>今日优惠</view>
-    <view class="chip" bindtap="goPackaging"><text class="d">脆</text>分装保脆</view>
-    <view class="chip" bindtap="goPlay"><text class="d">玩</text>轻玩法</view>
-  </scroll-view>
-
-  <view class="card banner" bindtap="goWed">
-    <view>
-      <view class="name">盒盖超大码 · 扫码再崩溃</view>
-      <view class="muted">盖面/封口贴 · 真图真送到床位</view>
-    </view>
-    <view class="tag">V我39.9</view>
-  </view>
-
-  <view class="card banner soft" wx:if="{{nightHint}}" data-id="night-fix" bindtap="goFood">
-    <view>
-      <view class="tag">夜宵</view>
-      <view class="name">夜修补给可点</view>
-      <view class="muted">{{tasteLine}} · 热食到床</view>
-    </view>
-  </view>
-  <view class="card dark">
-    <view class="tag">冬</view>
-    <view class="name">不出门 · 热食到床</view>
-    <view class="muted">当面交少被偷 · 不进快递柜</view>
-  </view>
-
-  <view class="card banner soft" bindtap="goPlay">
-    <view>
-      <view class="tag">社群</view>
-      <view class="name">加入楼栋群</view>
-      <view class="muted">按楼建群 · 每天最多 2 条</view>
-    </view>
-  </view>
-
-  <view class="section">快捷</view>
-  <view class="grid2">
-    <view class="g2" bindtap="goCoupons"><view class="h">领券</view><view class="muted">已领 {{couponCount}} 张</view></view>
-    <view class="g2" bindtap="goMember"><view class="h">床位码</view><view class="muted">当面核对</view></view>
-    <view class="g2" bindtap="goWed"><view class="h">崩溃星期三</view><view class="muted">39.9 四人桶</view></view>
-    <view class="g2" bindtap="goOrders"><view class="h">再来一单</view><view class="muted">复用床位</view></view>
-  </view>
-  <view class="cell-list card">
-    <view class="cell" bindtap="goCoupons"><view class="cell-t">我的卡包</view><view class="muted">更多优惠券 ›</view></view>
-    <view class="cell" bindtap="goOrders"><view class="cell-t">我的订单</view><view class="muted">查看订单 ›</view></view>
-  </view>
-
-  <view class="section" wx:if="{{recentFoods.length}}">最近加购</view>
-  <view class="card food-card" wx:for="{{recentFoods}}" wx:key="id" data-id="{{item.id}}" bindtap="goFood">
-    <view class="emoji"><text>{{item.emoji || '·'}}</text></view>
-    <view class="row grow">
-      <view>
-        <view class="name">{{item.name}}</view>
-        <view class="muted">点此看这道餐</view>
+  <view class="panel">
+    <view class="fulfill">
+      <view class="ful ful-main" hover-class="dim" bindtap="goMenu">
+        <text>点餐到床</text><text class="chev">›</text>
       </view>
-      <view class="price">¥{{item.price}}</view>
-    </view>
-  </view>
-  <view class="section">人气桶装</view>
-  <view class="card food-card" wx:for="{{highlights}}" wx:key="id" data-id="{{item.id}}" bindtap="goFood">
-    <view class="emoji">
-      <image wx:if="{{!imgErr[item.id]}}" class="emoji-img" src="/assets/foods/{{item.id}}.png" mode="aspectFill" data-id="{{item.id}}" binderror="onImgErr"/>
-      <text wx:else>{{item.emoji || '🍗'}}</text>
-    </view>
-    <view class="row grow">
-      <view>
-        <view class="name">{{item.name}}</view>
-        <view class="muted">{{item.desc}}</view>
-        <view class="tag" wx:if="{{item.tag}}">{{item.tag}}</view>
+      <view class="ful" hover-class="dim" bindtap="goAddress">
+        <text>当面交</text><text class="chev">›</text>
       </view>
-      <view class="price">¥{{item.price}}</view>
+      <view class="ful" hover-class="dim" bindtap="goMember">
+        <text>床位码</text><text class="chev">›</text>
+      </view>
+    </view>
+
+    <view class="features">
+      <view class="feat" hover-class="dim" bindtap="goPlay">
+        <view class="bubble fill-gold">
+          <view class="ico-word">奖</view>
+        </view>
+        <view class="feat-t">抽奖</view>
+      </view>
+      <view class="feat" hover-class="dim" bindtap="goCombo">
+        <view class="bubble">
+          <view class="ppl">
+            <view class="ph h1"></view>
+            <view class="ph h2"></view>
+            <view class="ph h3"></view>
+          </view>
+        </view>
+        <view class="feat-t">寝室拼单</view>
+      </view>
+      <view class="feat" hover-class="dim" bindtap="goWed">
+        <view class="bubble">
+          <view class="cal">
+            <view class="cal-bar"></view>
+            <view class="cal-n">三</view>
+          </view>
+        </view>
+        <view class="feat-t">星期三</view>
+      </view>
+      <view class="feat" hover-class="dim" bindtap="goPackaging">
+        <view class="bubble">
+          <view class="bags">
+            <view class="bag"></view>
+            <view class="bag b2"></view>
+          </view>
+        </view>
+        <view class="feat-t">分装保脆</view>
+      </view>
     </view>
   </view>
 
-  <view class="section" wx:if="{{lastOrder}}">上次订单</view>
-  <view class="card" wx:if="{{lastOrder}}" bindtap="reorderLast">
-    <view class="row">
-      <view>
-        <view class="name">{{lastOrder.statusText}}</view>
-        <view class="muted">¥{{lastOrder.total}} · 点此再来一单</view>
+  <view class="member" hover-class="dim" bindtap="goProfile">
+    <view class="wm">39.9</view>
+    <view class="mem-main">
+      <view class="avatar">{{boundMark}}</view>
+      <view class="mem-copy">
+        <view class="mem-title">{{memberTitle}}</view>
       </view>
-      <view class="tag">复购</view>
+    </view>
+    <view class="mem-stats">
+      <view class="st" hover-class="dim" catchtap="goAddress">
+        <view class="coin">床</view>
+        <text class="st-k">床位</text>
+        <text class="st-v">{{bedShort}}</text>
+      </view>
+      <view class="st" hover-class="dim" catchtap="goCoupons">
+        <text class="st-k">卡券</text>
+        <text class="st-v">{{couponText}}</text>
+      </view>
+      <view class="st" hover-class="dim" catchtap="reorderOrOrders">
+        <text class="st-k">订单</text>
+        <text class="st-v">{{orderShort}}</text>
+      </view>
+    </view>
+    <view class="recent" wx:if="{{recentFood}}" hover-class="dim" data-id="{{recentFood.id}}" catchtap="goFood">
+      <text class="recent-k">最近</text>
+      <text class="recent-n">{{recentFood.name}}</text>
+      <text class="recent-p">¥{{recentFood.price}}</text>
     </view>
   </view>
 
-  <view class="foot muted">仅宿舍床位配送 · 当面交不进柜</view>
+  <view class="promo" hover-class="dim" data-id="bucket-4" bindtap="goFood">
+    <view class="ember em1"></view>
+    <view class="ember em2"></view>
+    <view class="ember em3"></view>
+    <view class="ember em4"></view>
+    <view class="ember em5"></view>
+    <view class="promo-copy">
+      <view class="promo-kicker">产品广告</view>
+      <view class="spice">热辣</view>
+      <view class="promo-title">崩溃四人桶回归</view>
+      <view class="promo-sub">V我39.9 · 酱薯条分装保脆 · 当面交到床</view>
+    </view>
+    <view class="promo-stage">
+      <view class="food-glow"></view>
+      <view class="flame fl1"></view>
+      <view class="flame fl2"></view>
+      <view class="flame fl3"></view>
+      <view class="chili ch1"></view>
+      <view class="chili ch2"></view>
+      <view class="pbit p1"><view class="bone"></view></view>
+      <view class="pbit p2"><view class="bone"></view></view>
+      <view class="pbit p3"><view class="bone"></view></view>
+      <view class="plip"></view>
+      <view class="ptub">
+        <view class="pbrand">404</view>
+        <view class="studs"><view></view><view></view><view></view></view>
+      </view>
+    </view>
+    <view class="vlabel" hover-class="dim" catchtap="goPackaging">
+      <text>履</text><text>约</text><text>说</text><text>明</text>
+    </view>
+  </view>
+
+  <view class="foot">仅宿舍床位配送 · 当面交不进柜</view>
 </view>
