@@ -12,6 +12,7 @@
     <view class="muted" wx:else>尚未绑定床位</view>
     <view class="phone" wx:if="{{maskPhone}}">尾号 {{maskPhone}}</view>
     <view class="btn-ghost" bindtap="goAddress">绑定 / 修改床位</view>
+    <view class="btn-ghost" style="margin-top:16rpx" bindtap="copyCode">复制床位码</view>
     <view class="btn-primary" style="margin-top:20rpx" bindtap="brighten">提高屏幕亮度（便于核对）</view>
   </view>
   <view class="muted tip">手机仅履约核对，不进群公告 · 当面交不进柜</view>

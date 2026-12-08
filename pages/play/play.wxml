@@ -35,7 +35,12 @@
 
   <view class="card">
     <view class="h">门禁交接 SOP</view>
-    <view class="muted">进不了楼→楼长/同学交接；禁挂车把手；当面交前不停「已送达」</view>
+    <view class="sop-list">
+      <view class="muted">1. 进不了楼 → 楼长/同学交接</view>
+      <view class="muted">2. 禁挂车把手 / 禁丢柜</view>
+      <view class="muted">3. 当面交前不停「已送达」</view>
+      <view class="muted">4. 盒盖封口贴 + 真图回传</view>
+    </view>
   </view>
 
   <view class="note">假 AI 点餐入口不做。加群二维码由班长线下投放。期末周可 21:00 推夜宵一条。</view>

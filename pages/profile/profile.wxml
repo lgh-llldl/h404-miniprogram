@@ -4,6 +4,7 @@
     <view>
       <view class="title">H404</view>
       <view class="muted">V我39.9 · 宿舍床位专送 · 当面交不进柜</view>
+      <view class="muted">{{bedText}}</view>
     </view>
   </view>
 

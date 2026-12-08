@@ -62,7 +62,7 @@
       <view class="cart-ico">袋<view class="badge">{{count}}</view></view>
       <view>
         <view class="sum">¥{{total}}</view>
-        <view class="muted tiny">点此查看已选</view>
+        <view class="muted tiny">点此查看已选 · 宿舍免配送</view>
       </view>
     </view>
     <view class="go" catchtap="goCheckout">选好了 · 去结算</view>

@@ -20,6 +20,9 @@ Page({
   goAddress() {
     wx.navigateTo({ url: "/pages/address/address" });
   },
+  copyCode() {
+    wx.setClipboardData({ data: "H404床位码 " + this.data.codeId + (this.data.address ? (" " + this.data.address.dorm + this.data.address.room + this.data.address.bed) : "") });
+  },
   brighten() {
     wx.setScreenBrightness({
       value: 1,

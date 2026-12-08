@@ -12,6 +12,7 @@
     <input class="field" placeholder="例如 上铺 A / 1号床" value="{{bed}}" bindinput="onBed" />
     <view class="label">手机（11 位）</view>
     <input class="field" type="number" maxlength="11" placeholder="收件人手机" value="{{phone}}" bindinput="onPhone" />
+    <view class="hint-chips muted">保存后用于当面交核对 · 不进柜 · 酱薯条分装保脆</view>
     <view class="btn-primary" bindtap="save">保存并继续</view>
   </view>
 </view>

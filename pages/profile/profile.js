@@ -1,14 +1,16 @@
 Page({
-  data: { orderCount: 0, couponCount: 3, taskCount: 0 },
+  data: { orderCount: 0, couponCount: 3, taskCount: 0, bedText: "未绑定床位" },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 4 });
     }
     const orders = wx.getStorageSync("h404_orders") || [];
     const tasks = wx.getStorageSync("h404_tasks") || {};
+    const a = getApp().globalData.address;
     this.setData({
       orderCount: orders.length,
-      taskCount: Object.keys(tasks).filter((k) => tasks[k]).length
+      taskCount: Object.keys(tasks).filter((k) => tasks[k]).length,
+      bedText: a ? (a.dorm + " " + a.room + "室 " + a.bed) : "未绑定床位"
     });
   },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
