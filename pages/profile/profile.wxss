@@ -5,7 +5,7 @@
   align-items: center;
   gap: 24rpx;
   padding: 16rpx 32rpx 88rpx;
-  background: linear-gradient(180deg, #c23b32 0%, #a8332c 100%);
+  background: linear-gradient(180deg, #e10613 0%, #9d0812 100%);
   color: #fff;
 }
 .avatar {

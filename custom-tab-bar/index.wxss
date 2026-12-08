@@ -19,7 +19,7 @@
   font-weight: 600;
   position: relative;
 }
-.item.on { color: #c23b32; font-weight: 800; }
+.item.on { color: #e10613; font-weight: 800; }
 .label { line-height: 1.2; }
 .ico-wrap {
   position: relative;
@@ -31,7 +31,7 @@
   align-items: center;
   justify-content: center;
 }
-.item.on .ico-wrap { background: #fdecea; }
+.item.on .ico-wrap { background: #fff1ec; }
 .ico-img { width: 44rpx; height: 44rpx; display: block; }
 .badge {
   position: absolute;
@@ -41,7 +41,7 @@
   height: 28rpx;
   padding: 0 6rpx;
   border-radius: 999rpx;
-  background: #c23b32;
+  background: #e10613;
   color: #fff;
   font-size: 18rpx;
   line-height: 28rpx;
@@ -54,7 +54,7 @@
   height: 96rpx;
   margin: -40rpx auto 0;
   border-radius: 50%;
-  background: linear-gradient(180deg, #d65048 0%, #c23b32 100%);
+  background: linear-gradient(180deg, #e10613 0%, #9d0812 100%);
   color: #fff;
   font-weight: 900;
   font-size: 30rpx;

@@ -1,7 +1,7 @@
 @import "../../styles/food-tab.wxss";
 
 .hero {
-  background: linear-gradient(180deg, #c23b32 0%, #a8332c 100%);
+  background: linear-gradient(180deg, #e10613 0%, #9d0812 100%);
   color: #fff;
   padding: 12rpx 36rpx 88rpx;
 }

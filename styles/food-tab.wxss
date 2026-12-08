@@ -1,8 +1,8 @@
 /* H404 tab chrome: warm red, white cards, cream canvas. Imported only by the non-home tabs. */
 page {
-  --red: #c23b32;
-  --red-deep: #9a2e28;
-  --red-soft: #fdecea;
+  --red: var(--h404-red, #e10613);
+  --red-deep: var(--h404-red-deep, #9d0812);
+  --red-soft: var(--h404-red-soft, #fff1ec);
   --cream: #f7f2ee;
   --ink: #241614;
   --muted: #8c736c;

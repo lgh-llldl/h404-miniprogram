@@ -1,8 +1,8 @@
 {
   "navigationBarTitleText": "我的",
-  "navigationBarBackgroundColor": "#C23B32",
+  "navigationBarBackgroundColor": "#e10613",
   "navigationBarTextStyle": "white",
-  "backgroundColor": "#C23B32",
+  "backgroundColor": "#e10613",
   "backgroundTextStyle": "light",
   "usingComponents": {}
 }
