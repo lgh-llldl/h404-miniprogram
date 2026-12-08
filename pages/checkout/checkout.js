@@ -1,9 +1,10 @@
-const { calcTotal } = require("../../utils/cart");
+const { calcTotal, calcCount } = require("../../utils/cart");
 const { maskPhone } = require("../../utils/format");
 const { packagingOptions } = require("../../data/menu");
 const { getSelected, couponLabel } = require("../../data/coupons");
 const taste = require("../../utils/taste");
 const { isOpen, closedNotice } = require("../../utils/hours");
+const { checkoutReady, confirmLines } = require("../../utils/checkoutReady");
 
 Page({
   data: {
@@ -18,15 +19,28 @@ Page({
     paying: false,
     shopOpen: true,
     closedBanner: "",
+    readyKind: "ready",
+    readyTitle: "",
+    readySub: "",
+    readyCta: "",
+    count: 0,
     tasteLine: taste.line,
     etaText: "出餐后约 15–25 分钟（楼栋内）"
   },
   onShow() {
     const app = getApp();
     const raw = app.globalData.cart || [];
-    if (!raw.length) {
-      wx.showToast({ title: "购物车为空", icon: "none" });
-      setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/index/index" }) }), 400);
+    const open = isOpen();
+    const gate = checkoutReady({ count: calcCount(raw), hasAddress: !!app.globalData.address, open: open });
+    if (gate.kind !== "ready") {
+      this.setData({
+        readyKind: gate.kind,
+        readyTitle: gate.title,
+        readySub: gate.sub,
+        readyCta: gate.cta,
+        shopOpen: open,
+        cart: []
+      });
       return;
     }
     const cart = raw.map((i) => ({
@@ -59,9 +73,11 @@ Page({
       couponText: couponLabel(selected),
       couponOff: off,
       paying: false,
-      shopOpen: isOpen(),
-      closedBanner: closedNotice().open ? "" : closedNotice().content,
-    tasteLine: taste.line,
+      shopOpen: open,
+      closedBanner: open ? "" : closedNotice().content,
+      readyKind: "ready",
+      count: calcCount(raw),
+      tasteLine: taste.line,
       etaText: "出餐后约 15–25 分钟 · " + a.dorm + " 当面交"
     });
   },
@@ -91,6 +107,13 @@ Page({
     this.setData({ packOpts });
   },
   goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); },
+  goReady() {
+    if (this.data.readyKind === "needBed") {
+      wx.navigateTo({ url: "/pages/address/address?next=checkout" });
+      return;
+    }
+    wx.navigateTo({ url: "/pages/menu/menu" });
+  },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons?from=checkout" }); },
   onNote(e) { this.setData({ note: e.detail.value }); },
   goRemark() {
@@ -105,10 +128,12 @@ Page({
       wx.showModal({ title: notice.title, content: notice.content, showCancel: false });
       return;
     }
+    const a = getApp().globalData.address || {};
+    const place = [a.dorm, (a.room || "") + "室", a.bed].filter(Boolean).join(" ");
     const that = this;
     wx.showModal({
-      title: "确认提交",
-      content: "当面交送到床位 · 应付 ¥" + this.data.payTotal + "（模拟支付）",
+      title: "确认交到这张床",
+      content: confirmLines({ place: place, count: this.data.count, payText: this.data.payTotal }).join("\n"),
       confirmText: "提交",
       success(res) {
         if (res.confirm) that.doPay();
@@ -117,6 +142,7 @@ Page({
   },
   doPay() {
     if (this.data.paying) return;
+    if (!isOpen()) return;
     this.setData({ paying: true });
     const app = getApp();
     const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);

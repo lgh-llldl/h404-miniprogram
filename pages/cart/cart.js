@@ -50,8 +50,17 @@ Page({
     this.sync();
   },
   clearCart() {
-    getApp().saveCart([]);
-    this.sync();
+    const that = this;
+    wx.showModal({
+      title: "清空袋子",
+      content: "已选的餐会全部拿掉",
+      confirmText: "清空",
+      success(res) {
+        if (!res.confirm) return;
+        getApp().saveCart([]);
+        that.sync();
+      }
+    });
   },
   goMenu() {
     wx.navigateTo({ url: "/pages/menu/menu" });
