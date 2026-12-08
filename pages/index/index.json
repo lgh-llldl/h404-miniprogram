@@ -1,7 +1,9 @@
 {
   "navigationBarTitleText": "H404",
-  "usingComponents": {
-    "announce": "/components/announce/announce"
-  },
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#f6f1ee",
+  "backgroundColorTop": "#fff6f1",
+  "backgroundTextStyle": "dark",
   "enableShareAppMessage": true
 }
