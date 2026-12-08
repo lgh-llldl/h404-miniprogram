@@ -1,6 +1,6 @@
 <view class="card center">
   <view class="big">404</view>
   <view class="name">页面崩溃了</view>
-  <view class="muted">星期三也别慌 · 回首页点桶 · 当面交送到床</view>
+  <view class="muted">{{tip}}</view>
   <view class="btn-primary" bindtap="goHome">回首页</view>
 </view>
