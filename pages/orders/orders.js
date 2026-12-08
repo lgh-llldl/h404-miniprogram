@@ -1,7 +1,8 @@
 const taste = require("../../utils/taste");
+const { statusText } = require("../../utils/hours");
 const { fmtTime } = require("../../utils/format");
 Page({
-  data: { orders: [], list: [], filter: "all", tasteLine: taste.line },
+  data: { orders: [], list: [], filter: "all", tasteLine: taste.line, hoursText: statusText() },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 3 });
@@ -13,7 +14,7 @@ Page({
       timeText: fmtTime(o.createdAt),
       tagClass: o.status === "delivered" ? "done" : "active"
     }));
-    this.setData({ orders });
+    this.setData({ orders, hoursText: statusText() });
     this.applyFilter(this.data.filter);
   },
   setFilter(e) {
