@@ -1,5 +1,6 @@
 const { findFood, packagingOptions } = require("../../data/menu");
 const { upsert } = require("../../utils/cart");
+const { pushRecentFood } = require("../../utils/recent");
 
 Page({
   data: {
@@ -56,6 +57,7 @@ Page({
       num: this.data.num
     });
     app.saveCart(cart);
+    pushRecentFood(food);
     try { wx.vibrateShort({ type: "light" }); } catch (e) {}
     wx.showToast({ title: "已加入", icon: "success" });
     setTimeout(() => wx.navigateBack({ fail: () => wx.navigateTo({ url: "/pages/menu/menu" }) }), 400);
