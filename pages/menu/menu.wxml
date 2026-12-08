@@ -58,7 +58,10 @@
           </view>
         </view>
       </view>
-      <view class="empty-search" wx:if="{{viewCats.length===0}}">没搜到「{{keyword}}」· 试试四人桶/薯条</view>
+      <view class="empty-search" wx:if="{{viewCats.length===0}}">
+        <view>没搜到「{{keyword}}」· 试试四人桶/薯条</view>
+        <view class="btn-ghost" style="margin-top:24rpx" bindtap="clearSearch">清除搜索</view>
+      </view>
       <view class="list-pad"></view>
     </scroll-view>
   </view>

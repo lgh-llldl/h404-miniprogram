@@ -1,7 +1,8 @@
 const { claimedCount } = require("../../data/coupons");
+const taste = require("../../utils/taste");
 
 Page({
-  data: { orderCount: 0, couponCount: 0, taskCount: 0, bedText: "未绑定床位" },
+  data: { orderCount: 0, couponCount: 0, taskCount: 0, bedText: "未绑定床位", tasteLine: taste.line },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 4 });

@@ -9,7 +9,7 @@
 .nav-item { padding: 28rpx 10rpx; text-align: center; font-size: 24rpx; color: #666; border-left: 6rpx solid transparent; }
 .nav-item.on { background: #fff; color: #111; font-weight: 800; border-left-color: #ffd400; }
 .list { flex: 1; height: 100%; background: #fff; }
-.cat { padding: 20rpx 24rpx; font-weight: 800; background: #fafafa; position: sticky; top: 0; z-index: 2; }
+.cat { padding: 20rpx 24rpx; font-weight: 800; background: #fafafa; position: sticky; top: 0; z-index: 2; box-shadow: 0 6rpx 12rpx rgba(0,0,0,.04); }
 .food { display: flex; gap: 20rpx; padding: 24rpx; border-bottom: 1rpx solid #f0f0f0; }
 .pic { width: 144rpx; height: 144rpx; border-radius: 20rpx; background: #fff6d6; color: #111; font-size: 64rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .pic.lg { width: 120rpx; height: 120rpx; font-size: 48rpx; }

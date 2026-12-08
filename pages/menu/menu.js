@@ -187,6 +187,9 @@ Page({
     }
     wx.navigateTo({ url: "/pages/checkout/checkout" });
   },
+  clearSearch() {
+    this.setData({ keyword: "", viewCats: categories, active: 0, intoView: "foodtype0" });
+  },
   onSearch(e) {
     const keyword = (e.detail.value || "").trim();
     if (!keyword) {
