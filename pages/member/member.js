@@ -1,5 +1,5 @@
 Page({
-  data: { address: null, codeId: "----", maskPhone: "" },
+  data: { address: null, codeId: "----", maskPhone: "", lastCred: "" },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 2 });
@@ -11,10 +11,12 @@ Page({
       wx.setStorageSync("h404_bed_code", codeId);
     }
     const phone = (address && address.phone) || "";
+    const orders = wx.getStorageSync("h404_orders") || [];
     this.setData({
       address,
       codeId,
-      maskPhone: phone ? phone.slice(-4) : ""
+      maskPhone: phone ? phone.slice(-4) : "",
+      lastCred: orders[0] ? (orders[0].cred || orders[0].id) : ""
     });
   },
   goAddress() {

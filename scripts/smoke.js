@@ -17,4 +17,6 @@ cart = changeQty(cart, "bucket-4", -1);
 assert.strictEqual(qtyOf(cart, "bucket-4"), 1);
 assert.strictEqual(money(39.9), "39.90");
 assert.strictEqual(maskPhone("13812345678"), "138****5678");
+const { dorms } = require("../data/dorms");
+assert.strictEqual(dorms.length, 4);
 console.log("smoke ok");

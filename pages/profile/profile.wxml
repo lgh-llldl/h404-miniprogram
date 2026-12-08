@@ -20,5 +20,6 @@
   <view class="card link" bindtap="goOrders">我的订单</view>
   <view class="card link" bindtap="goPlay">轻玩法</view>
   <view class="card link" bindtap="goTickets">少餐退补记录</view>
+  <view class="card link" bindtap="goCaptain">本栋楼长招募</view>
   <view class="card muted">客服：先走班长内测群（上线后替换）</view>
 </view>

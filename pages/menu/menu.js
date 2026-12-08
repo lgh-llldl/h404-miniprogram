@@ -186,6 +186,14 @@ Page({
       .filter((c) => c.foods.length);
     this.setData({ keyword, viewCats, active: 0, intoView: "foodtype0" });
   },
+  onListScroll(e) {
+    // lightweight sticky active: based on scrollTop thresholds per block approx 280px
+    const top = e.detail.scrollTop || 0;
+    const approx = Math.min(this.data.viewCats.length - 1, Math.floor(top / 280));
+    if (approx !== this.data.active && approx >= 0) {
+      this.setData({ active: approx });
+    }
+  },
   goGoods(e) {
     const id = e.currentTarget.dataset.id;
     if (!id) return;

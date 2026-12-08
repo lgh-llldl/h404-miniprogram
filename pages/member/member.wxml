@@ -15,5 +15,6 @@
     <view class="btn-ghost" style="margin-top:16rpx" bindtap="copyCode">复制床位码</view>
     <view class="btn-primary" style="margin-top:20rpx" bindtap="brighten">提高屏幕亮度（便于核对）</view>
   </view>
+  <view class="muted tip" wx:if="{{lastCred}}">最近送达凭证 {{lastCred}}</view>
   <view class="muted tip">手机仅履约核对，不进群公告 · 当面交不进柜</view>
 </view>
