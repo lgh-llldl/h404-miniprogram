@@ -36,7 +36,7 @@ function paintQr(ctx, text) {
       }
     }
   }
-  ctx.setStrokeStyle("#ffd400");
+  ctx.setStrokeStyle("#e10613");
   ctx.setLineWidth(6);
   ctx.strokeRect(3, 3, size - 6, size - 6);
 }

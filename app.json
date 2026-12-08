@@ -28,7 +28,7 @@
   "tabBar": {
     "custom": true,
     "color": "#A89892",
-    "selectedColor": "#C23B32",
+    "selectedColor": "#e10613",
     "backgroundColor": "#ffffff",
     "list": [
       {
