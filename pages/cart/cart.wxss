@@ -11,3 +11,6 @@
 .footer .btn-primary { min-width: 240rpx; }
 .total { font-size: 36rpx; font-weight: 900; }
 .name { font-weight: 800; }
+
+.hint.row{display:flex;justify-content:space-between;align-items:center}
+.clear{color:#888;font-size:24rpx}

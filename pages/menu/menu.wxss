@@ -62,3 +62,7 @@
 .cart-bar .badge{position:absolute;top:-8rpx;right:-8rpx}
 .drawer{box-shadow:0 -12rpx 40rpx rgba(0,0,0,.18)}
 .drawer-hd{background:#fafafa}
+
+.nav-item{padding:20rpx 8rpx 24rpx}
+.nav-emoji{font-size:36rpx;line-height:1.2;margin-bottom:6rpx}
+.nav-name{font-size:22rpx;line-height:1.3}

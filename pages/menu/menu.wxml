@@ -16,7 +16,11 @@
         class="nav-item {{active==index?'on':''}}"
         data-index="{{index}}"
         bindtap="onNav"
-      >{{item.name}}<view class="dot" wx:if="{{catCounts[item.id]}}">{{catCounts[item.id]}}</view></view>
+      >
+        <view class="nav-emoji">{{item.navEmoji || '·'}}</view>
+        <view class="nav-name">{{item.name}}</view>
+        <view class="dot" wx:if="{{catCounts[item.id]}}">{{catCounts[item.id]}}</view>
+      </view>
     </scroll-view>
 
     <scroll-view scroll-y class="list" scroll-into-view="{{intoView}}" enhanced>

@@ -18,6 +18,10 @@ Page({
     app.saveCart(cart);
     this.sync();
   },
+  clearCart() {
+    getApp().saveCart([]);
+    this.sync();
+  },
   goMenu() {
     wx.navigateTo({ url: "/pages/menu/menu" });
   },

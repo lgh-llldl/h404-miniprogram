@@ -75,5 +75,12 @@ Page({
       data: "H404 崩溃星期三 · 宿舍床位专送当面交不进柜 · 打开小程序再来一单 · V我39.9"
     });
   },
+  reorder() {
+    const order = this.data.order;
+    if (!order) return;
+    getApp().saveCart((order.items || []).slice());
+    if (order.address) getApp().saveAddress(order.address);
+    wx.navigateTo({ url: "/pages/checkout/checkout" });
+  },
   goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); }
 });

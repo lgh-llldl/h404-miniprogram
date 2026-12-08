@@ -3,6 +3,7 @@ const categories = [
   {
     id: "wed",
     name: "崩溃星期三",
+    navEmoji: "💥",
     foods: [
       {
         id: "bucket-4",
@@ -39,6 +40,7 @@ const categories = [
   {
     id: "hot",
     name: "人气热卖",
+    navEmoji: "🔥",
     foods: [
       {
         id: "bucket-4",
@@ -85,6 +87,7 @@ const categories = [
   {
     id: "combo",
     name: "寝室拼单",
+    navEmoji: "🛏️",
     foods: [
       {
         id: "floor-party",
@@ -111,6 +114,7 @@ const categories = [
   {
     id: "addon",
     name: "加购",
+    navEmoji: "➕",
     foods: [
       {
         id: "confess",

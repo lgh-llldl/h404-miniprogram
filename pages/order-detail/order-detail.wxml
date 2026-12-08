@@ -39,6 +39,7 @@
     <view class="btn-primary warn" bindtap="reportMissing">提交少餐退补</view>
   </view>
 
+  <view class="btn-primary" style="margin:24rpx" bindtap="reorder">再来一单</view>
   <view class="btn-ghost block" bindtap="goOrders">返回订单列表</view>
 </view>
 <view class="card" wx:else>
