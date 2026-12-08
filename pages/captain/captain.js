@@ -1,3 +1,4 @@
+const taste = require("../../utils/taste");
 const { dorms } = require("../../data/dorms");
 Page({
   data: {
@@ -5,7 +6,8 @@ Page({
     dormIndex: 0,
     bed: "",
     phone: "",
-    why: ""
+    why: "",
+    tasteLine: taste.line
   },
   pick(e){ this.setData({ dormIndex: Number(e.currentTarget.dataset.index) }); },
   onBed(e){ this.setData({ bed: e.detail.value }); },

@@ -17,8 +17,8 @@ Page({
     foodCounts: {},
     catCounts: {},
     banners: [
-      { title: "崩溃星期三", sub: "四人桶 39.9 · 当面交不进柜" },
-      { title: "酱/薯条分装保脆", sub: "热食到床 · 封口贴防丢" },
+      { title: taste.hook, sub: "四人桶 39.9 · " + taste.delivery },
+      { title: taste.pack, sub: "热食到床 · 封口贴防丢" },
       { title: "表白加购 1.99", sub: "可送到任意宿舍床位" }
     ],
     drawer: false,

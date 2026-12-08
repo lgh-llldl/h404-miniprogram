@@ -1,7 +1,7 @@
 <view class="page">
   <view class="card">
     <view class="h">本栋楼长招募</view>
-    <view class="muted">每栋 1 人 · 真住本栋 · 负责当面交交接/群公告≤2条/天 · 不进柜</view>
+    <view class="muted">每栋 1 人 · 真住本栋 · 负责{{tasteLine}} · 群公告≤2条/天</view>
   </view>
   <view class="card">
     <view class="label">楼栋</view>
