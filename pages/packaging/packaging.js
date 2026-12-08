@@ -18,6 +18,7 @@ Page({
     closed: closedNotice(), tip: randomTip() }); },
   goMenu(){ wx.navigateTo({ url: "/pages/menu/menu" }); },
   goHelp(){ wx.navigateTo({ url: "/pages/help/help" }); },
+  goCaptain(){ wx.navigateTo({ url: "/pages/captain/captain" }); },
   onShareAppMessage(){
     return shareCard("packaging");
   }
