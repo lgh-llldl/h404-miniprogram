@@ -1,12 +1,14 @@
 const taste = require("../../utils/taste");
 const { statusText, closedNotice } = require("../../utils/hours");
 const { randomTip } = require("../../data/tips");
+const { STUDENT_STEPS } = require("../../utils/handoff");
 Page({
   data: {
     line: taste.line,
     hoursText: statusText(),
     closed: closedNotice(),
     tip: randomTip(),
+    steps: STUDENT_STEPS,
     items: [
       { t: "当面交 · 不进柜", d: "床位核对后交接；进不了楼找楼长；禁挂车把手。" },
       { t: "酱料分装", d: "独立袋装，减少渗油串味。" },
