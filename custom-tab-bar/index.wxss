@@ -60,8 +60,8 @@
   font-size: 30rpx;
   line-height: 96rpx;
   border: 6rpx solid #fff;
-  box-shadow: 0 10rpx 22rpx rgba(194, 59, 50, 0.35);
+  box-shadow: 0 10rpx 22rpx rgba(225, 6, 19, 0.35);
 }
 .item.on .fab {
-  box-shadow: 0 0 0 4rpx #f6d7a8, 0 10rpx 22rpx rgba(194, 59, 50, 0.35);
+  box-shadow: 0 0 0 4rpx #f6d7a8, 0 10rpx 22rpx rgba(225, 6, 19, 0.35);
 }
