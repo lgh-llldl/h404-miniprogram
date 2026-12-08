@@ -53,7 +53,7 @@ Page({
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
   onShareAppMessage() {
     return {
-      title: "H404 崩溃星期三 · 宿舍床位当面交",
+      title: "H404 " + taste.hook + " · " + taste.line,
       path: "/pages/index/index"
     };
   },

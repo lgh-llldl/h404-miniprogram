@@ -50,7 +50,7 @@ Page({
     if (next === "checkout") {
       wx.redirectTo({ url: "/pages/checkout/checkout" });
     } else {
-      wx.showToast({ title: "已保存" });
+      wx.showToast({ title: "已保存 · " + taste.delivery, icon: "none" });
       setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/profile/profile" }) }), 400);
     }
   }
