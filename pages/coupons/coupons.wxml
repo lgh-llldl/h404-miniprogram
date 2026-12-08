@@ -9,5 +9,6 @@
       <view class="btn {{item.claimed?'off':''}}" data-id="{{item.id}}" bindtap="claim">{{item.claimed?'已领':'领取'}}</view>
     </view>
   </view>
+  <view class="btn-primary" style="margin:24rpx" bindtap="goMenu">用券去点餐</view>
   <view class="note muted">首版人工核销 · 不做积分商城 · 当面交履约优先</view>
 </view>

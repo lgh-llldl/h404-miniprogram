@@ -1,3 +1,4 @@
+const { fmtTime } = require("../../utils/format");
 const FLOW = [
   { key: "paid", label: "已支付" },
   { key: "cooking", label: "商家制作" },
@@ -13,6 +14,7 @@ Page({
     addressText: "",
     canAdvance: false,
     packsText: "",
+    timeText: "",
     issueText: ""
   },
   onLoad(query) {
@@ -34,7 +36,8 @@ Page({
       timeline,
       addressText: `${a.dorm || ""} ${a.room || ""}室 ${a.bed || ""}`,
       canAdvance: idx >= 0 && idx < FLOW.length - 1,
-      packsText: (order.packs || []).join(" · ")
+      packsText: (order.packs || []).join(" · "),
+      timeText: fmtTime(order.createdAt)
     });
   },
   advance() {

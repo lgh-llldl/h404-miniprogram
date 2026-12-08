@@ -32,3 +32,12 @@
 .cell{display:flex;justify-content:space-between;align-items:center;padding:28rpx 8rpx;border-bottom:1rpx solid #f0f0f0}
 .cell:last-child{border-bottom:0}
 .cell-t{font-weight:800}
+
+.hero-swiper{height:240rpx;margin:16rpx 24rpx 0}
+.slide{height:240rpx;border-radius:20rpx;padding:28rpx;box-sizing:border-box;color:#fff}
+.slide .t{font-size:36rpx;font-weight:900;margin-top:12rpx}
+.slide .muted{color:rgba(255,255,255,.75);margin-top:8rpx}
+.slide.s1{background:linear-gradient(135deg,#111,#333)}
+.slide.s2{background:linear-gradient(135deg,#1a1a1a,#444)}
+.slide.s3{background:linear-gradient(135deg,#222,#111);border:2rpx solid #ffd400}
+.slide .tag{background:#ffd400;color:#111}

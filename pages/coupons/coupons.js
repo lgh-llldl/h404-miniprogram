@@ -26,5 +26,6 @@ Page({
     wx.setStorageSync("h404_claimed", claimed);
     this.onShow();
     wx.showToast({ title: "已领取 · 班长核销", icon: "none" });
-  }
+  },
+  goMenu() { wx.navigateTo({ url: "/pages/menu/menu" }); }
 });

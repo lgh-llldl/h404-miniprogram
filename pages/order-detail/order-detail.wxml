@@ -4,6 +4,7 @@
     <view class="cred">{{order.cred || order.id}}</view>
     <view class="title">{{order.statusText}}</view>
     <view class="muted">{{addressText}}</view>
+    <view class="muted" wx:if="{{timeText}}">下单 {{timeText}}</view>
   </view>
 
   <view class="card">

@@ -4,6 +4,29 @@
     <view class="dorm-main">{{dormText}}</view>
   </view>
 
+  <swiper class="hero-swiper" autoplay circular interval="3500" indicator-dots>
+    <swiper-item>
+      <view class="slide s1" bindtap="goWed">
+        <view class="tag">崩溃星期三</view>
+        <view class="t">V我39.9 四人桶</view>
+        <view class="muted">当面交 · 酱薯条分装保脆</view>
+      </view>
+    </swiper-item>
+    <swiper-item>
+      <view class="slide s2" bindtap="goMenu">
+        <view class="tag">冬</view>
+        <view class="t">不出门 · 热食到床</view>
+        <view class="muted">不进柜 · 封口贴防丢</view>
+      </view>
+    </swiper-item>
+    <swiper-item>
+      <view class="slide s3" bindtap="goPlay">
+        <view class="tag">轻玩法</view>
+        <view class="t">周三抽签 + 楼栋群</view>
+        <view class="muted">UGC 优先于纯抽奖</view>
+      </view>
+    </swiper-item>
+  </swiper>
   <view class="cta" bindtap="goMenu">开始点餐</view>
   <view class="hero-pair">
     <view class="hp" bindtap="goMenu">
