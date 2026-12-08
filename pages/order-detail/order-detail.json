@@ -1,4 +1,7 @@
 {
+  "navigationBarBackgroundColor": "#E10613",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#FFF6F2",
   "navigationBarTitleText": "订单详情",
   "usingComponents": {}
 }

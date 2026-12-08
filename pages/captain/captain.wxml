@@ -1,11 +1,20 @@
-<view class="page">
-  <view class="muted" style="padding:16rpx 24rpx 0">{{tip}}</view>
-  <view class="card">
-    <view class="h">本栋楼长招募</view>
-    <view class="muted">真住本栋 · {{tasteLine}}</view>
-    <view class="duty" wx:for="{{duties}}" wx:key="*this">{{index + 1}}. {{item}}</view>
+<view class="page warm">
+  <view class="hero">
+    <view class="hero-kicker">H404 楼栋群</view>
+    <view class="hero-title">本栋楼长招募</view>
+    <view class="hero-sub">{{tip}}</view>
   </view>
-  <view class="card">
+
+  <view class="card lift">
+    <view class="h">楼长做什么</view>
+    <view class="muted">真住本栋 · {{tasteLine}}</view>
+    <view class="step" wx:for="{{duties}}" wx:key="*this">
+      <view class="step-n">{{index + 1}}</view>
+      <view class="duty">{{item}}</view>
+    </view>
+  </view>
+  <view class="card form">
+    <view class="h">报名信息</view>
     <view class="label">楼栋</view>
     <view class="chips">
       <view class="chip {{dormIndex===index?'on':''}}" wx:for="{{dorms}}" wx:key="*this" data-index="{{index}}" bindtap="pick">{{item}}</view>
@@ -16,7 +25,7 @@
     <input class="field" type="number" maxlength="11" value="{{phone}}" bindinput="onPhone"/>
     <view class="label">一句话为什么适合</view>
     <textarea class="area" maxlength="80" value="{{why}}" bindinput="onWhy"/>
-    <view class="btn-primary" bindtap="submit">提交意向</view>
+    <view class="btn-primary form-btn" bindtap="submit">提交意向</view>
   </view>
   <view class="muted tip">提交后班长会联系你。</view>
 </view>

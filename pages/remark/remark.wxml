@@ -1,12 +1,18 @@
-<view class="page">
-  <view class="muted" style="padding:16rpx 24rpx 0">{{hoursText}} · {{tip}} · 备注会印在小票</view>
-  <view class="card">
-    <view class="label">快捷备注</view>
+<view class="page warm">
+  <view class="hero">
+    <view class="hero-kicker">H404 宿舍专送</view>
+    <view class="hero-title">给厨房留句话</view>
+    <view class="hero-sub">{{hoursText}} · {{tip}} · 备注会印在小票</view>
+  </view>
+
+  <view class="card lift">
+    <view class="h">快捷备注</view>
     <view class="chips">
       <view class="chip {{item.on ? 'on' : ''}}" wx:for="{{presets}}" wx:key="text" data-t="{{item.text}}" bindtap="pick">{{item.text}}</view>
     </view>
   </view>
   <view class="card">
+    <view class="h">其他备注</view>
     <textarea class="area" maxlength="50" placeholder="其他备注" value="{{note}}" bindinput="onInput"/>
     <view class="muted">{{note.length}}/50 · 再点一次可去掉</view>
     <view class="full" wx:if="{{fullHint}}">{{fullHint}}</view>

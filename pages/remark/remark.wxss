@@ -1,7 +1,7 @@
-.label{font-weight:800;margin-bottom:12rpx}
-.chips{display:flex;flex-wrap:wrap;gap:12rpx}
-.chip{background:#f3f3f3;padding:14rpx 22rpx;border-radius:999rpx;font-size:24rpx}
-.chip.on{background:#ffd400;color:#111;font-weight:800}
-.full{margin-top:12rpx;color:#8a6a00;font-size:24rpx;font-weight:700}
-.area{width:100%;min-height:180rpx;background:#f7f7f7;border-radius:12rpx;padding:16rpx;box-sizing:border-box}
-.btn-primary{margin:24rpx}
+@import "../../styles/warm-sub.wxss";
+
+.chips { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 8rpx; }
+.chip { background: #f6f1f1; color: var(--h404-promo); padding: 14rpx 24rpx; border-radius: 999rpx; font-size: 25rpx; font-weight: 700; }
+.chip.on { background: var(--h404-red); color: #fff; font-weight: 800; box-shadow: 0 6rpx 16rpx rgba(225, 6, 19, 0.22); }
+.full { margin-top: 12rpx; color: var(--h404-red-deep); font-size: 24rpx; font-weight: 700; }
+.area { width: 100%; min-height: 180rpx; background: #f8f4f4; border-radius: 16rpx; padding: 18rpx; box-sizing: border-box; margin-top: 8rpx; }
