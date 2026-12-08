@@ -3,7 +3,23 @@ const { listCoupons, COUPONS } = require("../../data/coupons");
 Page({
   data: { coupons: [], from: "", selectedId: "" },
   onLoad(q) {
-    this.setData({ from: (q && q.from) || "" });
+    this._from = (q && q.from) || "";
+    this.setData({ from: this._from });
+  },
+  _fromCheckout() {
+    const opt = (this.options && this.options.from) || "";
+    return this._from === "checkout" || opt === "checkout" || this.data.from === "checkout";
+  },
+  _applyAndBack() {
+    const pages = typeof getCurrentPages === "function" ? getCurrentPages() : [];
+    const prev = pages[pages.length - 2];
+    if (prev && typeof prev.syncCoupon === "function") prev.syncCoupon();
+    wx.navigateBack({
+      delta: 1,
+      fail() {
+        wx.redirectTo({ url: "/pages/checkout/checkout" });
+      }
+    });
   },
   onShow() {
     const coupons = listCoupons();
@@ -28,27 +44,29 @@ Page({
     wx.showToast({ title: "已全部领取", icon: "none" });
   },
   select(e) {
-    const id = e.currentTarget.dataset.id;
+    const ds = (e.currentTarget && e.currentTarget.dataset) || {};
+    const id = ds.cid || ds.id;
+    if (!id) return;
     const claimed = wx.getStorageSync("h404_claimed") || {};
     if (!claimed[id]) {
       claimed[id] = true;
       wx.setStorageSync("h404_claimed", claimed);
     }
     wx.setStorageSync("h404_selected_coupon", id);
-    this.onShow();
-    if (this.data.from === "checkout") {
-      wx.showToast({ title: "已选券", icon: "success" });
-      setTimeout(() => wx.navigateBack(), 350);
+    if (this._fromCheckout()) {
+      this._applyAndBack();
       return;
     }
+    this.onShow();
     wx.showToast({ title: "已选为结算券", icon: "none" });
   },
   clearSelect() {
     wx.removeStorageSync("h404_selected_coupon");
-    this.onShow();
-    if (this.data.from === "checkout") {
-      setTimeout(() => wx.navigateBack(), 200);
+    if (this._fromCheckout()) {
+      this._applyAndBack();
+      return;
     }
+    this.onShow();
   },
   goMenu() { wx.navigateTo({ url: "/pages/menu/menu" }); }
 });

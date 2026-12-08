@@ -11,7 +11,7 @@
 .list { flex: 1; height: 100%; background: #fff; }
 .cat { padding: 20rpx 24rpx; font-weight: 800; background: #fafafa; position: sticky; top: 0; z-index: 2; }
 .food { display: flex; gap: 20rpx; padding: 24rpx; border-bottom: 1rpx solid #f0f0f0; }
-.pic { width: 144rpx; height: 144rpx; border-radius: 20rpx; background: linear-gradient(145deg,#222,#111); color: #ffd400; font-size: 56rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.pic { width: 144rpx; height: 144rpx; border-radius: 20rpx; background: #fff6d6; color: #111; font-size: 64rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .pic.lg { width: 120rpx; height: 120rpx; font-size: 48rpx; }
 .meta { flex: 1; min-width: 0; }
 .name { font-weight: 800; font-size: 28rpx; }

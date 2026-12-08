@@ -8,10 +8,12 @@ Page({
     }
     const orders = wx.getStorageSync("h404_orders") || [];
     const tasks = wx.getStorageSync("h404_tasks") || {};
+    let claimed = {};
+    try { claimed = wx.getStorageSync("h404_claimed") || {}; } catch (e) { claimed = {}; }
     const a = getApp().globalData.address;
     this.setData({
       orderCount: orders.length,
-      couponCount: claimedCount(),
+      couponCount: claimedCount(claimed),
       taskCount: Object.keys(tasks).filter((k) => tasks[k]).length,
       bedText: a ? (a.dorm + " " + a.room + "室 " + a.bed) : "未绑定床位"
     });

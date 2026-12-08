@@ -1,6 +1,6 @@
 <view class="page">
   <view class="banner muted" wx:if="{{from==='checkout'}}">点选一张券返回结算</view>
-  <view class="card coupon {{item.selected?'sel':''}}" wx:for="{{coupons}}" wx:key="id">
+  <view class="card coupon {{item.selected?'sel':''}}" wx:for="{{coupons}}" wx:key="id" data-cid="{{item.id}}" bindtap="select">
     <view class="left">
       <view class="name">{{item.title}}</view>
       <view class="muted">{{item.desc}}</view>
@@ -8,7 +8,7 @@
     </view>
     <view class="right">
       <view class="btn {{item.claimed?'off':''}}" data-id="{{item.id}}" catchtap="claim">{{item.claimed?'已领':'领取'}}</view>
-      <view class="btn use" data-id="{{item.id}}" bindtap="select">{{item.selected?'使用中':'选用'}}</view>
+      <view class="btn use" data-cid="{{item.id}}" catchtap="select">{{item.selected?'使用中':'选用'}}</view>
     </view>
   </view>
   <view class="btn-ghost" style="margin:24rpx" bindtap="clearSelect" wx:if="{{selectedId}}">不使用优惠券</view>

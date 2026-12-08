@@ -1,17 +1,47 @@
 .page { padding-bottom: calc(140rpx + env(safe-area-inset-bottom)); }
-.center { text-align: center; padding: 48rpx 32rpx; }
-.code-wrap { margin: 32rpx auto; padding: 16rpx; background: #fff; border-radius: 28rpx; display: inline-block; box-shadow: 0 12rpx 40rpx rgba(0,0,0,.12); }
-.code { width: 420rpx; height: 420rpx; background: #111; color: #ffd400; border-radius: 20rpx; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.code-brand { font-weight: 900; font-size: 56rpx; letter-spacing: 4rpx; }
-.code-sub { font-size: 28rpx; margin-top: 8rpx; opacity: .85; }
-.code-id { margin-top: 28rpx; font-size: 36rpx; font-weight: 800; letter-spacing: 4rpx; color: #fff; }
+.center { text-align: center; padding: 40rpx 28rpx 48rpx; }
+.code {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 28rpx auto 8rpx;
+  padding: 36rpx 16rpx 32rpx;
+  background: #111;
+  color: #ffd400;
+  border-radius: 24rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.code-brand { font-weight: 900; font-size: 40rpx; letter-spacing: 6rpx; color: #ffd400; }
+.code-sub { font-size: 24rpx; margin-top: 6rpx; color: #ffe56a; }
+.code-id {
+  margin-top: 12rpx;
+  font-size: 64rpx;
+  font-weight: 900;
+  letter-spacing: 4rpx;
+  color: #ffd400;
+  line-height: 1.15;
+}
+.qr-slot {
+  width: 420rpx;
+  height: 420rpx;
+  margin: 28rpx auto 12rpx;
+  background: #fff;
+  border-radius: 20rpx;
+  border: 8rpx solid #ffd400;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.qr-img { width: 100%; height: 100%; }
+.qr-off {
+  position: fixed;
+  left: -800px;
+  top: -800px;
+  width: 210px;
+  height: 210px;
+}
 .name { font-weight: 800; font-size: 32rpx; margin-bottom: 8rpx; }
 .phone { color: #888; margin-bottom: 16rpx; }
 .tip { text-align: center; padding: 0 40rpx; font-size: 22rpx; }
 .btn-ghost { margin-top: 16rpx; }
-
-.qr-canvas{width:210px;height:210px;margin:0 auto;background:#fff;border-radius:12rpx}
-.code-meta{margin-top:16rpx}
-.code-brand{font-weight:900;font-size:36rpx}
-.code-id{font-weight:800;letter-spacing:2rpx;margin-top:6rpx}
-.code-wrap{display:flex;flex-direction:column;align-items:center;padding:24rpx}

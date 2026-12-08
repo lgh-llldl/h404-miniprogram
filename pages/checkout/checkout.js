@@ -1,6 +1,6 @@
 const { calcTotal } = require("../../utils/cart");
 const { packagingOptions } = require("../../data/menu");
-const { getSelected } = require("../../data/coupons");
+const { getSelected, couponLabel } = require("../../data/coupons");
 
 Page({
   data: {
@@ -49,9 +49,19 @@ Page({
       addressText: a.dorm + " " + a.room + "室 " + a.bed + " · " + a.phone,
       packOpts,
       note: this.data.note || "当面交 · 不进柜",
-      couponText: selected ? (selected.title + (off ? (" -¥" + off) : "")) : "暂未选券",
+      couponText: couponLabel(selected),
       couponOff: off,
       paying: false
+    });
+  },
+  syncCoupon() {
+    const selected = getSelected();
+    const off = selected ? Number(selected.off || 0) : 0;
+    const sub = Number(this.data.total || 0);
+    this.setData({
+      couponText: couponLabel(selected),
+      couponOff: off,
+      payTotal: Math.max(0, sub - off).toFixed(2)
     });
   },
   togglePack(e) {

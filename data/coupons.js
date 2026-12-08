@@ -22,14 +22,22 @@ function listCoupons() {
   }));
 }
 
-function claimedCount() {
-  const claimed = _store("h404_claimed", {});
-  return COUPONS.filter((c) => claimed[c.id]).length;
+function claimedCount(claimed) {
+  const map = claimed && typeof claimed === "object" ? claimed : _store("h404_claimed", {});
+  if (!map || typeof map !== "object") return 0;
+  return COUPONS.filter((c) => !!map[c.id]).length;
 }
 
-function getSelected() {
-  const id = _store("h404_selected_coupon", "");
+function getSelected(explicitId) {
+  const id = arguments.length ? explicitId : _store("h404_selected_coupon", "");
+  if (!id) return null;
   return COUPONS.find((c) => c.id === id) || null;
 }
 
-module.exports = { COUPONS, listCoupons, claimedCount, getSelected };
+function couponLabel(selected) {
+  if (!selected || !selected.title) return "暂未选券";
+  const off = Number(selected.off || 0);
+  return off ? (selected.title + " -¥" + off) : selected.title;
+}
+
+module.exports = { COUPONS, listCoupons, claimedCount, getSelected, couponLabel };

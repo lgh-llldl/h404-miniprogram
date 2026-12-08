@@ -6,7 +6,11 @@ Page({
     food: null,
     num: 1,
     line: "0.00",
-    packOpts: []
+    packOpts: [],
+    imgErr: false
+  },
+  onImgErr() {
+    this.setData({ imgErr: true });
   },
   onLoad(q) {
     const food = findFood(q.id);

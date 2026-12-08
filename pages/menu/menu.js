@@ -24,7 +24,15 @@ Page({
     sheetFood: null,
     sheetNum: 1,
     sheetLine: "0.00",
-    packOpts: []
+    packOpts: [],
+    imgErr: {}
+  },
+  onImgErr(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id || this.data.imgErr[id]) return;
+    const imgErr = Object.assign({}, this.data.imgErr);
+    imgErr[id] = true;
+    this.setData({ imgErr });
   },
   onLoad(query) {
     if (query && query.cat) {

@@ -36,8 +36,8 @@
         <view class="cat">{{item.name}}</view>
         <view class="food" wx:for="{{item.foods}}" wx:for-item="food" wx:key="id">
           <view class="pic" data-id="{{food.id}}" bindtap="goGoods">
-            <image class="pic-img" src="/assets/foods/{{food.id}}.png" mode="aspectFill"/>
-            <text class="pic-fallback">{{food.emoji || 'H'}}</text>
+            <image wx:if="{{!imgErr[food.id]}}" class="pic-img" src="/assets/foods/{{food.id}}.png" mode="aspectFill" data-id="{{food.id}}" binderror="onImgErr"/>
+            <text wx:else class="pic-fallback">{{food.emoji || '🍗'}}</text>
           </view>
           <view class="meta" data-id="{{food.id}}" bindtap="goGoods">
             <view class="name">{{food.name}}
