@@ -1,3 +1,4 @@
+const { randomTip } = require("../../data/tips");
 const taste = require("../../utils/taste");
 const { fmtTime } = require("../../utils/format");
 const { statusPhrase, progressSteps, nextStatus, progressHint, missingOrderCopy } = require("../../utils/orderStatus");
@@ -5,6 +6,7 @@ const { fitToast } = require("../../utils/toast");
 
 Page({
   data: {
+    tip: randomTip(),
     order: null,
     timeline: [],
     addressText: "",
