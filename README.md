@@ -62,3 +62,6 @@ SKU 见 `data/menu.js`。
 
 ## PR 说明
 - PR #2（搜索/券/床位码）曾冲突后关闭；能力拆入后续已合并 PR。
+
+## 本地同步
+Windows 若 GitHub 不通，可用 box 打的 `h404-sync.tgz` + robocopy 更新 Desktop，再开 DevTools。
