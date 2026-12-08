@@ -5,6 +5,7 @@ const { pushRecentFood } = require("../../utils/recent");
 const { describeGoods } = require("../../utils/goodsState");
 const { shareCard } = require("../../utils/share");
 const { fitToast } = require("../../utils/toast");
+const { toMenu } = require("../../utils/nav");
 
 Page({
   data: {
@@ -66,7 +67,7 @@ Page({
     return shareCard("goods", food);
   },
   goMenu() {
-    wx.navigateBack({ fail: () => wx.navigateTo({ url: "/pages/menu/menu" }) });
+    toMenu();
   },
   add() {
     if (!this.data.food) return;
@@ -92,6 +93,6 @@ Page({
     pushRecentFood(food);
     try { wx.vibrateShort({ type: "light" }); } catch (e) {}
     wx.showToast({ title: fitToast("已加入", "success"), icon: "success" });
-    setTimeout(() => wx.navigateBack({ fail: () => wx.navigateTo({ url: "/pages/menu/menu" }) }), 400);
+    setTimeout(() => wx.navigateBack({ fail: () => toMenu() }), 400);
   }
 });

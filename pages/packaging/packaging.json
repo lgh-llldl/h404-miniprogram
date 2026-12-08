@@ -1,1 +1,7 @@
-{"navigationBarTitleText":"履约与分装","enableShareAppMessage":true}
+{
+  "navigationBarTitleText": "履约与分装",
+  "enableShareAppMessage": true,
+  "navigationBarBackgroundColor": "#E10613",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#FFF6F2"
+}

@@ -1,6 +1,11 @@
-<view class="page">
-  <view class="muted" style="padding:16rpx 24rpx 0">{{hoursText}} · {{tip}}</view>
-  <view class="card">
+<view class="page warm">
+  <view class="hero">
+    <view class="hero-kicker">H404 宿舍专送</view>
+    <view class="hero-title">送到哪张床</view>
+    <view class="hero-sub">{{hoursText}} · {{tip}}</view>
+  </view>
+
+  <view class="card lift form">
     <view class="banner">仅宿舍床位 · {{tasteLine}} · 不支持校外</view>
     <view class="muted">手机仅履约核对，不进群公告</view>
     <view class="label">宿舍楼（4 栋）</view>
@@ -19,6 +24,6 @@
     <view class="label">手机（11 位）</view>
     <input class="field" type="number" maxlength="11" placeholder="收件人手机" value="{{phone}}" bindinput="onPhone" />
     <view class="hint-chips muted">保存后用于当面交核对 · 不进柜 · 酱薯条分装保脆</view>
-    <view class="btn-primary" bindtap="save">保存并继续</view>
+    <view class="btn-primary form-btn" bindtap="save">保存并继续</view>
   </view>
 </view>

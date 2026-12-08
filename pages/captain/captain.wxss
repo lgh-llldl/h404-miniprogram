@@ -1,10 +1,11 @@
-.h{font-weight:900;font-size:34rpx}
-.label{margin:20rpx 0 8rpx;font-weight:700;color:#666;font-size:24rpx}
-.chips{display:flex;flex-wrap:wrap;gap:12rpx}
-.chip{padding:14rpx 24rpx;background:#f3f3f3;border-radius:999rpx;font-weight:700}
-.chip.on{background:#ffd400}
-.field,.area{background:#f7f7f7;border-radius:12rpx;padding:20rpx;width:100%;box-sizing:border-box}
-.area{min-height:140rpx}
-.btn-primary{margin-top:28rpx}
-.tip{padding:16rpx 32rpx}
-.duty{padding:8rpx 0;font-size:26rpx}
+@import "../../styles/warm-sub.wxss";
+
+.duty { flex: 1; font-size: 26rpx; color: var(--h404-promo); line-height: 44rpx; }
+.label { margin: 22rpx 0 10rpx; font-weight: 800; color: var(--h404-promo); font-size: 25rpx; }
+.chips { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.chip { padding: 14rpx 26rpx; background: #f6f1f1; color: var(--h404-promo); border-radius: 999rpx; font-weight: 700; }
+.chip.on { background: var(--h404-red); color: #fff; box-shadow: 0 6rpx 16rpx rgba(225, 6, 19, 0.22); }
+.field, .area { background: #f8f4f4; border-radius: 16rpx; padding: 20rpx; width: 100%; box-sizing: border-box; }
+.area { min-height: 140rpx; }
+.form .btn-primary.form-btn { margin: 30rpx 0 0; }
+.tip { padding: 4rpx 32rpx 24rpx; text-align: center; }

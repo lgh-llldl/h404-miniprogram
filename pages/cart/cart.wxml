@@ -1,20 +1,25 @@
-<view class="page">
-  <view class="card" wx:if="{{cart.length===0}}">
-    <view class="empty-ico">袋</view>
+<view class="page {{cart.length ? 'has-bar' : ''}}">
+  <view class="empty" wx:if="{{cart.length===0}}">
+    <view class="empty-mark">袋</view>
     <view class="name">{{guideTitle}}</view>
     <view class="step" wx:for="{{guideLines}}" wx:key="*this">{{index + 1}}. {{item}}</view>
-    <view class="muted">{{tasteLine}}</view>
+    <view class="muted taste">{{tasteLine}}</view>
     <view class="btn-ghost bed-btn" wx:if="{{needBed}}" bindtap="goBed">先填床位</view>
-    <view class="btn-primary" style="margin-top:24rpx" bindtap="goMenu">{{guideCta}}</view>
+    <view class="btn-order bed-btn" bindtap="goMenu">{{guideCta}}</view>
   </view>
   <block wx:else>
-    <view class="closed-note" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
-    <view class="hint card row">
-      <text>当面交 · 封口贴 · 分装保脆</text>
-      <text class="clear" bindtap="clearCart">清空</text>
+    <view class="promo">
+      <view class="promo-k">H404 · 购物袋</view>
+      <view class="promo-t">已选 {{count}} 件</view>
+      <view class="promo-s">当面交 · 封口贴 · 分装保脆 · 楼栋内配送 ¥0</view>
+      <view class="promo-row">
+        <text bindtap="goMenu">再去加点</text>
+        <text class="promo-clear" bindtap="clearCart">清空</text>
+      </view>
     </view>
-    <view class="card item" wx:for="{{cart}}" wx:key="cartKey">
-      <view class="emoji">{{item.emoji || '·'}}</view>
+    <view class="closed" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
+    <view class="item" wx:for="{{cart}}" wx:key="cartKey">
+      <view class="thumb">{{item.emoji || '·'}}</view>
       <view class="meta">
         <view class="name">{{item.name}}</view>
         <view class="muted" wx:if="{{item.packsText}}">{{item.packsText}}</view>
@@ -24,12 +29,12 @@
         </view>
       </view>
     </view>
-    <view class="footer card">
-      <view>
-        <view class="muted">合计 · 楼栋内配送 ¥0</view>
+    <view class="bagbar">
+      <view class="bag-sum">
+        <view class="bag-label">合计</view>
         <view class="total">¥{{total}}</view>
       </view>
-      <view class="btn-primary" bindtap="checkout">{{shopOpen ? '去结算' : '厨房打烊'}}</view>
+      <view class="btn-order bag-go {{shopOpen ? '' : 'off'}}" bindtap="checkout">{{shopOpen ? '去结算' : '厨房打烊'}}</view>
     </view>
   </block>
 </view>

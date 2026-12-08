@@ -5,7 +5,7 @@ const taste = require("../../utils/taste");
 const { statusText, closedNotice } = require("../../utils/hours");
 const { getSelected, couponLabel } = require("../../data/coupons");
 const { fitToast } = require("../../utils/toast");
-const { toCart } = require("../../utils/nav");
+const { toCart, toGoods } = require("../../utils/nav");
 
 Page({
   data: {
@@ -287,7 +287,7 @@ Page({
   goGoods(e) {
     const id = e.currentTarget.dataset.id;
     if (!id) return;
-    wx.navigateTo({ url: "/pages/goods/goods?id=" + id });
+    toGoods(id);
   },
   goAddress() {
     wx.navigateTo({ url: "/pages/address/address" });

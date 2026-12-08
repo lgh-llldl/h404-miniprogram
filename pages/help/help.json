@@ -1,1 +1,7 @@
-{"navigationBarTitleText":"常见问题","enableShareAppMessage":true}
+{
+  "navigationBarTitleText": "常见问题",
+  "enableShareAppMessage": true,
+  "navigationBarBackgroundColor": "#E10613",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#FFF6F2"
+}
