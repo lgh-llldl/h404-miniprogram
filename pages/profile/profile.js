@@ -28,7 +28,8 @@ Page({
       wx.showToast({ title: "暂无退补记录", icon: "none" });
       return;
     }
-    const text = tickets.slice(0, 5).map((t) => t.orderId + ": " + t.text).join("\\n");
+    const text = tickets.slice(0, 5).map((t) => t.orderId + ": " + t.text).join("
+");
     wx.showModal({ title: "少餐退补", content: text, showCancel: false });
   }
 });
