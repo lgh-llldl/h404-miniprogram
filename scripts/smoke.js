@@ -142,6 +142,8 @@ assert.strictEqual(coupons.walletState([]).kind, "none");
 assert.strictEqual(coupons.walletState([{ claimed: false, selected: false }]).kind, "unclaimed");
 assert.strictEqual(coupons.walletState([{ claimed: true, selected: false }]).title, "已领 1 张");
 assert.strictEqual(coupons.walletState([{ claimed: true, selected: true, title: "新客券" }]).kind, "selected");
+assert.strictEqual(coupons.walletState([{ claimed: true, selected: false }]).left, 0);
+assert.strictEqual(coupons.walletState([{ claimed: false, selected: false }, { claimed: true, selected: false }]).left, 1);
 [lottery.drawPrize(0).text, handoff.STUDENT_STEPS.join(""), coupons.walletState([]).title].forEach((s) => {
   assert.ok(!/肯德基|KFC|kfc/.test(s));
 });
@@ -149,6 +151,9 @@ const { profileCopy } = require("../utils/profile");
 const { describeGoods } = require("../utils/goodsState");
 const { faqByQuestion } = require("../data/faq");
 const unbound = profileCopy({ orderCount: 0, couponCount: 0, ticketCount: 0, address: null });
+assert.strictEqual(unbound.empty.show, true);
+assert.ok(unbound.empty.sub.indexOf("卡包") >= 0);
+assert.strictEqual(profileCopy({ orderCount: 1, couponCount: 0, ticketCount: 0, address: null }).empty.show, false);
 assert.strictEqual(unbound.bedText, "还没绑定床位");
 assert.ok(unbound.couponHint.includes("还没领券"));
 assert.ok(unbound.ticketHint.includes("还没有"));

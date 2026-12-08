@@ -2,7 +2,7 @@ const taste = require("../../utils/taste");
 const { listCoupons, COUPONS, walletState } = require("../../data/coupons");
 
 Page({
-  data: { coupons: [], from: "", selectedId: "", walletTitle: "", walletSub: "", walletKind: "", tasteLine: taste.line },
+  data: { coupons: [], from: "", selectedId: "", walletTitle: "", walletSub: "", walletKind: "", walletLeft: 0, tasteLine: taste.line },
   onLoad(q) {
     this._from = (q && q.from) || "";
     this.setData({ from: this._from });
@@ -30,6 +30,7 @@ Page({
       walletTitle: wallet.title,
       walletSub: wallet.sub,
       walletKind: wallet.kind,
+      walletLeft: wallet.left || 0,
       selectedId: wx.getStorageSync("h404_selected_coupon") || ""
     });
   },

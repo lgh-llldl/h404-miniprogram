@@ -44,17 +44,28 @@ function walletState(list) {
   const rows = list || [];
   const total = rows.length;
   const claimed = rows.filter((c) => c.claimed).length;
+  const left = rows.filter((c) => !c.claimed).length;
   const selected = rows.find((c) => c.selected);
   if (!total) {
-    return { kind: "none", title: "现在没有可领的券", sub: "有新券时会出现在这里" };
+    return { kind: "none", title: "现在没有可领的券", sub: "有新券时会出现在这里", left: 0 };
   }
   if (!claimed) {
-    return { kind: "unclaimed", title: "还没领券", sub: "先领取，结算时再选用一张" };
+    return { kind: "unclaimed", title: "还没领券", sub: "先领取，结算时再选用一张", left: left };
   }
   if (!selected) {
-    return { kind: "unselected", title: "已领 " + claimed + " 张", sub: "还没选结算要用的那张" };
+    return {
+      kind: "unselected",
+      title: "已领 " + claimed + " 张",
+      sub: left ? "还有 " + left + " 张没领，领完再选一张去结算" : "还没选结算要用的那张",
+      left: left
+    };
   }
-  return { kind: "selected", title: "结算将使用", sub: selected.title };
+  return {
+    kind: "selected",
+    title: "结算将使用",
+    sub: left ? selected.title + " · 还有 " + left + " 张没领" : selected.title,
+    left: left
+  };
 }
 
 module.exports = { COUPONS, listCoupons, claimedCount, getSelected, couponLabel, walletState };
