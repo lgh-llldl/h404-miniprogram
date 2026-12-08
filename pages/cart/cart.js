@@ -15,7 +15,7 @@ Page({
     const key = e.currentTarget.dataset.key;
     const delta = e.detail.delta;
     const app = getApp();
-    const cart = require("../../utils/cart").changeQty(app.globalData.cart.slice(), key, delta);
+    const cart = changeQty(app.globalData.cart.slice(), key, delta);
     app.saveCart(cart);
     this.sync();
   },

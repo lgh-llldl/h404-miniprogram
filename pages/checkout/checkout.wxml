@@ -43,6 +43,7 @@
   </view>
 
   <view class="card pay">
+    <view class="pay-row muted"><text>配送费（楼栋内）</text><text>¥0.00</text></view>
     <view class="pay-row">
       <text>合计</text>
       <text class="price big">¥{{total}}</text>
