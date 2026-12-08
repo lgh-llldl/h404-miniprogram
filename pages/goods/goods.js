@@ -3,6 +3,7 @@ const { upsert } = require("../../utils/cart");
 const { closedNotice } = require("../../utils/hours");
 const { pushRecentFood } = require("../../utils/recent");
 const { describeGoods } = require("../../utils/goodsState");
+const { shareCard } = require("../../utils/share");
 
 Page({
   data: {
@@ -57,6 +58,11 @@ Page({
   plus() {
     const num = this.data.num + 1;
     this.setData({ num, line: (num * Number(this.data.food.price)).toFixed(2) });
+  },
+  onShareAppMessage() {
+    const food = this.data.food;
+    if (!food) return shareCard("goods");
+    return shareCard("goods", food);
   },
   goMenu() {
     wx.navigateBack({ fail: () => wx.navigateTo({ url: "/pages/menu/menu" }) });

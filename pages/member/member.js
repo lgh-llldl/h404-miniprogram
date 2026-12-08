@@ -1,5 +1,6 @@
 const taste = require("../../utils/taste");
 const { drawBedQr } = require("../../utils/qrdraw");
+const { shareCard } = require("../../utils/share");
 
 Page({
   data: { address: null, codeId: "----", maskPhone: "", lastCred: "", tasteLine: taste.line, qrImage: "" },
@@ -45,7 +46,9 @@ Page({
     });
   },
   onShareAppMessage() {
-    return { title: "H404 床位码 · 当面交核对", path: "/pages/member/member" };
+    const a = this.data.address;
+    const place = a && a.dorm ? a.dorm + " " + a.room + "室 " + a.bed : "";
+    return shareCard("bed", { place: place });
   },
   brighten() {
     wx.setScreenBrightness({

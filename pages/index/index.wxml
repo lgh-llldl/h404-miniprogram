@@ -4,6 +4,7 @@
     <view class="muted">宿舍专送 · {{tasteLine}}</view>
     <view class="dorm-main">{{dormText}}</view>
     <view class="muted">{{hoursText}}</view>
+    <view class="muted">{{dormTip}}</view>
   </view>
 
   <swiper class="hero-swiper" autoplay circular interval="3500" indicator-dots>

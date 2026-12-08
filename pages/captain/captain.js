@@ -1,6 +1,7 @@
 const taste = require("../../utils/taste");
 const { dorms } = require("../../data/dorms");
 const { CAPTAIN_DUTIES, captainMissing } = require("../../utils/handoff");
+const { shareCard } = require("../../utils/share");
 Page({
   data: {
     dorms,
@@ -32,6 +33,6 @@ Page({
     setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/play/play" }) }), 500);
   },
   onShareAppMessage(){
-    return { title: "招募宿舍楼长 · H404 当面交", path: "/pages/captain/captain" };
+    return shareCard("captain");
   }
 });
