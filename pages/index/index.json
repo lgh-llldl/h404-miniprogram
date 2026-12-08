@@ -1,5 +1,7 @@
 {
   "navigationBarTitleText": "H404",
-  "usingComponents": {},
+  "usingComponents": {
+    "announce": "/components/announce/announce"
+  },
   "enableShareAppMessage": true
 }

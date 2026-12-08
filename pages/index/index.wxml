@@ -1,4 +1,5 @@
 <view class="page">
+  <announce text="{{annText}}" />
   <view class="dorm-bar" bindtap="goAddress">
     <view class="muted">宿舍专送 · {{tasteLine}}</view>
     <view class="dorm-main">{{dormText}}</view>
