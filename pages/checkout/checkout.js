@@ -60,6 +60,17 @@ Page({
     });
   },
   pay() {
+    const that = this;
+    wx.showModal({
+      title: "确认提交",
+      content: "当面交送到床位 · 合计 ¥" + this.data.total + "（模拟支付）",
+      confirmText: "提交",
+      success(res) {
+        if (res.confirm) that.doPay();
+      }
+    });
+  },
+  doPay() {
     const app = getApp();
     const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
     const order = {
