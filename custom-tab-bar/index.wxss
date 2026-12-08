@@ -15,3 +15,6 @@
 .item.on .ico { color: #111; }
 
 .ico-img{width:48rpx;height:48rpx;margin:0 auto;display:block}
+
+.item{position:relative}
+.badge{position:absolute;top:2rpx;right:18rpx;min-width:28rpx;height:28rpx;padding:0 6rpx;border-radius:999rpx;background:#ffd400;color:#111;font-size:18rpx;line-height:28rpx;font-weight:900}
