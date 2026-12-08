@@ -35,6 +35,7 @@ Page({
     wx.showToast({ title: "已写入演示床位/券", icon: "none" });
     this.onShow();
   },
+  goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); },
   goHelp(){ wx.navigateTo({ url: "/pages/help/help" }); },
   goCaptain() { wx.navigateTo({ url: "/pages/captain/captain" }); },
   goTickets() {
