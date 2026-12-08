@@ -1,5 +1,6 @@
 const { claimedCount } = require("../../data/coupons");
 const taste = require("../../utils/taste");
+const { seedDemoAddressIfEmpty, seedDemoCoupon } = require("../../utils/demo");
 
 Page({
   data: { orderCount: 0, couponCount: 0, taskCount: 0, bedText: "未绑定床位", tasteLine: taste.line },
@@ -24,6 +25,12 @@ Page({
   goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
   goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
+  seedDemo() {
+    seedDemoAddressIfEmpty();
+    seedDemoCoupon();
+    wx.showToast({ title: "已写入演示床位/券", icon: "none" });
+    this.onShow();
+  },
   goHelp(){ wx.navigateTo({ url: "/pages/help/help" }); },
   goCaptain() { wx.navigateTo({ url: "/pages/captain/captain" }); },
   goTickets() {

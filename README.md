@@ -36,3 +36,9 @@ SKU 见 `data/menu.js`。
 ## 近期
 
 - PR #1 已合并：结算选券回跳、浅色餐图、床位码示意 QR。
+
+## 组件
+
+- `components/cart-drawer` 点餐购物车抽屉
+- `components/pack-bar` 履约分装开关
+- `components/qty` 数量步进
