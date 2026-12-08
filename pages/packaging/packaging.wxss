@@ -1,9 +1,6 @@
+@import "../../styles/warm-sub.wxss";
 
-.page{padding-bottom:48rpx}
-.h{font-weight:900;margin-bottom:8rpx;font-size:30rpx}
-.btn-primary{margin:24rpx}
-.btn-ghost{margin:0 24rpx 24rpx}
-
-.card{margin:16rpx 24rpx;padding:20rpx;background:#fff;border-radius:20rpx}
-.h{font-weight:900;margin-bottom:8rpx;font-size:30rpx}
-.muted{color:#888;font-size:24rpx;line-height:1.6;margin-top:6rpx}
+.step-t { flex: 1; margin-top: 2rpx; }
+.duty { display: flex; gap: 16rpx; align-items: flex-start; padding: 10rpx 0; }
+.duty-dot { flex-shrink: 0; width: 12rpx; height: 12rpx; border-radius: 50%; background: var(--h404-red); margin-top: 16rpx; }
+.closed { margin-top: 12rpx; padding: 14rpx 18rpx; border-radius: 16rpx; background: var(--h404-red-soft); color: var(--h404-red-deep); font-weight: 700; }

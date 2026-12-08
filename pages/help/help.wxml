@@ -1,11 +1,30 @@
-<view class="page">
-  <view class="muted" style="padding:16rpx 24rpx 0">小贴士：{{tip}}</view>
-  <view class="card" wx:for="{{faqs}}" wx:key="q">
-    <view class="h">{{item.q}}</view>
-    <view class="muted">{{item.a}}</view>
+<view class="page warm">
+  <view class="hero">
+    <view class="hero-kicker">H404 宿舍专送</view>
+    <view class="hero-title">常见问题</view>
+    <view class="hero-sub">送到哪里、怎么当面交、券怎么用</view>
   </view>
+
+  <view class="tip-strip lift">
+    <view class="tip-ico">贴</view>
+    <view class="tip-t">小贴士：{{tip}}</view>
+  </view>
+
+  <view class="card faq" wx:for="{{faqs}}" wx:key="q">
+    <view class="faq-q">
+      <view class="faq-mark">问</view>
+      <view class="faq-qt">{{item.q}}</view>
+    </view>
+    <view class="faq-a">
+      <view class="faq-mark ans">答</view>
+      <view class="muted faq-at">{{item.a}}</view>
+    </view>
+  </view>
+
   <view class="btn-primary" bindtap="goMenu">去点餐</view>
-  <view class="btn-ghost" style="margin:24rpx" bindtap="goCoupons">去卡包领券</view>
-  <view class="btn-ghost" style="margin:24rpx" bindtap="goMember">出示床位码</view>
-  <view class="btn-ghost" style="margin:24rpx" bindtap="goPackaging">履约与分装说明</view>
+  <view class="card links">
+    <view class="link" bindtap="goCoupons"><view class="link-ico">券</view><view class="link-t">去卡包领券</view><view class="link-ar">›</view></view>
+    <view class="link" bindtap="goMember"><view class="link-ico">码</view><view class="link-t">出示床位码</view><view class="link-ar">›</view></view>
+    <view class="link" bindtap="goPackaging"><view class="link-ico">装</view><view class="link-t">履约与分装说明</view><view class="link-ar">›</view></view>
+  </view>
 </view>

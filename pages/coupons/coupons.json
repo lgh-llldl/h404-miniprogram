@@ -1,1 +1,6 @@
-{"navigationBarTitleText":"卡券"}
+{
+  "navigationBarTitleText": "卡券",
+  "navigationBarBackgroundColor": "#E10613",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#FFF6F2"
+}
