@@ -8,6 +8,9 @@ Page({
     orderCount: 0,
     couponCount: 0,
     taskCount: 0,
+    emptyShow: true,
+    emptyTitle: "还没开始用",
+    emptySub: "先绑床位，再去卡包领券，然后点一单",
     bedText: "还没绑定床位",
     bedHint: "先填楼栋、寝室和床位",
     couponHint: "还没领券，去卡包看看",
@@ -39,7 +42,10 @@ Page({
       bedHint: copy.bedHint,
       couponHint: copy.couponHint,
       ticketHint: copy.ticketHint,
-      orderHint: copy.orderHint
+      orderHint: copy.orderHint,
+      emptyShow: copy.empty.show,
+      emptyTitle: copy.empty.title,
+      emptySub: copy.empty.sub
     });
   },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
@@ -63,7 +69,7 @@ Page({
   goTickets() {
     const tickets = wx.getStorageSync("h404_tickets") || [];
     if (!tickets.length) {
-      wx.showToast({ title: "暂无退补记录", icon: "none" });
+      wx.showModal({ title: "少餐退补", content: this.data.ticketHint, showCancel: false });
       return;
     }
     const text = tickets.slice(0, 5).map((t) => t.orderId + ": " + t.text).join("\n");

@@ -8,6 +8,11 @@
     </view>
   </view>
 
+  <view class="card empty" wx:if="{{emptyShow}}">
+    <view class="name">{{emptyTitle}}</view>
+    <view class="muted">{{emptySub}}</view>
+  </view>
+
   <view class="stats card">
     <view class="st" bindtap="goOrders"><view class="n">{{orderCount}}</view><view class="muted">订单</view></view>
     <view class="st" bindtap="goCoupons"><view class="n">{{couponCount}}</view><view class="muted">已领券</view></view>
