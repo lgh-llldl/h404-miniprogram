@@ -1,3 +1,4 @@
+const taste = require("../../utils/taste");
 const { fmtTime } = require("../../utils/format");
 const FLOW = [
   { key: "paid", label: "已支付" },
@@ -72,7 +73,7 @@ Page({
   },
   copyInvite() {
     wx.setClipboardData({
-      data: "H404 崩溃星期三 · V我39.9 · 宿舍床位当面交不进柜 · 酱薯条分装保脆 · 打开小程序再来一单"
+      data: "H404 " + taste.hook + " · " + taste.priceHook + " · " + taste.line + " · 打开小程序再来一单"
     });
   },
   reorder() {
