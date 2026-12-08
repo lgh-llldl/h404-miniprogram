@@ -1,10 +1,11 @@
 const taste = require("../../utils/taste");
-const { statusText } = require("../../utils/hours");
+const { statusText, closedNotice } = require("../../utils/hours");
 const { randomTip } = require("../../data/tips");
 Page({
   data: {
     line: taste.line,
     hoursText: statusText(),
+    closed: closedNotice(),
     tip: randomTip(),
     items: [
       { t: "当面交 · 不进柜", d: "床位核对后交接；进不了楼找楼长；禁挂车把手。" },
@@ -14,7 +15,8 @@ Page({
       { t: "冷热分袋", d: "饮料与炸物分袋，少结露。" }
     ]
   },
-  onShow(){ this.setData({ hoursText: statusText(), tip: randomTip() }); },
+  onShow(){ this.setData({ hoursText: statusText(),
+    closed: closedNotice(), tip: randomTip() }); },
   goMenu(){ wx.navigateTo({ url: "/pages/menu/menu" }); },
   goHelp(){ wx.navigateTo({ url: "/pages/help/help" }); },
   onShareAppMessage(){
