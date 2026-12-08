@@ -1,6 +1,7 @@
 const taste = require("../../utils/taste");
 const { calcTotal, changeQty } = require("../../utils/cart");
 const { isOpen, closedNotice, emptyCartGuide } = require("../../utils/hours");
+const { toMenu } = require("../../utils/nav");
 
 Page({
   data: {
@@ -63,7 +64,7 @@ Page({
     });
   },
   goMenu() {
-    wx.navigateTo({ url: "/pages/menu/menu" });
+    toMenu();
   },
   goBed() {
     wx.navigateTo({ url: "/pages/address/address" });

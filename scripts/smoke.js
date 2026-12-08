@@ -94,6 +94,15 @@ const { fitToast } = require("../utils/toast");
 assert.strictEqual(fitToast("已加入袋子里了呀", "success").length <= 7, true);
 assert.strictEqual(fitToast("已加入", "success"), "已加入");
 assert.ok(fitToast("请先说明少了什么东西才行", "none").length <= 24);
+const nav = require("../utils/nav");
+assert.strictEqual(nav.menuUrl(), "/pages/menu/menu");
+assert.strictEqual(nav.menuUrl("wed"), "/pages/menu/menu?cat=wed");
+assert.strictEqual(nav.goodsUrl("night-fix"), "/pages/goods/goods?id=night-fix");
+assert.strictEqual(nav.goodsUrl(""), "/pages/menu/menu");
+assert.strictEqual(nav.cartUrl(), "/pages/cart/cart");
+assert.strictEqual(nav.menuBackDelta(["pages/index/index", "pages/menu/menu", "pages/cart/cart"]), 1);
+assert.strictEqual(nav.menuBackDelta(["pages/index/index", "pages/cart/cart"]), 0);
+assert.strictEqual(nav.menuBackDelta(["pages/menu/menu"]), 0);
 ["厨房打烊了", guide.title, status.statusPhrase("building")].forEach((s) => {
   assert.ok(!/肯德基|KFC|kfc/.test(s));
 });

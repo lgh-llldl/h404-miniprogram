@@ -2,6 +2,7 @@
 <view class="drawer {{open?'show':''}}">
   <view class="hd">
     <text>已选 {{count}} 件</text>
+    <text class="bag" bindtap="onBag">完整袋子</text>
     <text class="clear" bindtap="onClear">清空</text>
   </view>
   <scroll-view scroll-y class="bd">

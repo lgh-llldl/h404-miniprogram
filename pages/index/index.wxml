@@ -46,7 +46,7 @@
 
   <scroll-view scroll-x class="chips" enable-flex>
     <view class="chip" bindtap="goWed"><text class="d">周</text>崩溃星期三</view>
-    <view class="chip" bindtap="goMenu"><text class="d">+</text>表白加购</view>
+    <view class="chip" data-id="confess" bindtap="goFood"><text class="d">+</text>表白加购</view>
     <view class="chip" bindtap="goCoupons"><text class="d">券</text>今日优惠</view>
     <view class="chip" bindtap="goPackaging"><text class="d">脆</text>分装保脆</view>
     <view class="chip" bindtap="goPlay"><text class="d">玩</text>轻玩法</view>
@@ -60,7 +60,7 @@
     <view class="tag">V我39.9</view>
   </view>
 
-  <view class="card banner soft" wx:if="{{nightHint}}" bindtap="goMenu">
+  <view class="card banner soft" wx:if="{{nightHint}}" data-id="night-fix" bindtap="goFood">
     <view>
       <view class="tag">夜宵</view>
       <view class="name">夜修补给可点</view>
@@ -94,18 +94,18 @@
   </view>
 
   <view class="section" wx:if="{{recentFoods.length}}">最近加购</view>
-  <view class="card food-card" wx:for="{{recentFoods}}" wx:key="id" bindtap="goMenu">
+  <view class="card food-card" wx:for="{{recentFoods}}" wx:key="id" data-id="{{item.id}}" bindtap="goFood">
     <view class="emoji"><text>{{item.emoji || '·'}}</text></view>
     <view class="row grow">
       <view>
         <view class="name">{{item.name}}</view>
-        <view class="muted">点此回菜单续点</view>
+        <view class="muted">点此看这道餐</view>
       </view>
       <view class="price">¥{{item.price}}</view>
     </view>
   </view>
   <view class="section">人气桶装</view>
-  <view class="card food-card" wx:for="{{highlights}}" wx:key="id" data-id="{{item.id}}" bindtap="goMenu">
+  <view class="card food-card" wx:for="{{highlights}}" wx:key="id" data-id="{{item.id}}" bindtap="goFood">
     <view class="emoji">
       <image wx:if="{{!imgErr[item.id]}}" class="emoji-img" src="/assets/foods/{{item.id}}.png" mode="aspectFill" data-id="{{item.id}}" binderror="onImgErr"/>
       <text wx:else>{{item.emoji || '🍗'}}</text>
