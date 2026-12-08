@@ -1,9 +1,20 @@
 const { claimedCount } = require("../../data/coupons");
 const taste = require("../../utils/taste");
+const { profileCopy } = require("../../utils/profile");
 const { seedDemoAddressIfEmpty, seedDemoCoupon } = require("../../utils/demo");
 
 Page({
-  data: { orderCount: 0, couponCount: 0, taskCount: 0, bedText: "未绑定床位", tasteLine: taste.line },
+  data: {
+    orderCount: 0,
+    couponCount: 0,
+    taskCount: 0,
+    bedText: "还没绑定床位",
+    bedHint: "先填楼栋、寝室和床位",
+    couponHint: "还没领券，去卡包看看",
+    ticketHint: "还没有少餐退补",
+    orderHint: "还没有订单",
+    tasteLine: taste.line
+  },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 4 });
@@ -13,11 +24,22 @@ Page({
     let claimed = {};
     try { claimed = wx.getStorageSync("h404_claimed") || {}; } catch (e) { claimed = {}; }
     const a = getApp().globalData.address;
+    const tickets = wx.getStorageSync("h404_tickets") || [];
+    const copy = profileCopy({
+      orderCount: orders.length,
+      couponCount: claimedCount(claimed),
+      ticketCount: tickets.length,
+      address: a
+    });
     this.setData({
       orderCount: orders.length,
       couponCount: claimedCount(claimed),
       taskCount: Object.keys(tasks).filter((k) => tasks[k]).length,
-      bedText: a ? (a.dorm + " " + a.room + "室 " + a.bed) : "未绑定床位"
+      bedText: copy.bedText,
+      bedHint: copy.bedHint,
+      couponHint: copy.couponHint,
+      ticketHint: copy.ticketHint,
+      orderHint: copy.orderHint
     });
   },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },

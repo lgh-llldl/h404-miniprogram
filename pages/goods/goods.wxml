@@ -9,6 +9,7 @@
     <view class="tag" wx:if="{{food.tag}}">{{food.tag}}</view>
     <view class="price">¥{{food.price}}</view>
     <view class="muted">{{food.desc}}</view>
+    <view class="muted" wx:if="{{imgErr}}">图片没出来，不影响下单</view>
   </view>
   <view class="card">
     <view class="label">建议人数</view>
@@ -27,5 +28,12 @@
   </view>
   <view class="foot">
     <view class="btn-primary" bindtap="add">加入购物车 · ¥{{line}}</view>
+  </view>
+</view>
+<view class="page missing" wx:else>
+  <view class="card">
+    <view class="name">{{missingTitle}}</view>
+    <view class="muted">{{missingSub}}</view>
+    <view class="btn-primary" bindtap="goMenu">回菜单</view>
   </view>
 </view>

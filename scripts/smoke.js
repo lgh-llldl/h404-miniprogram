@@ -107,4 +107,32 @@ assert.strictEqual(coupons.walletState([{ claimed: true, selected: true, title: 
 [lottery.drawPrize(0).text, handoff.STUDENT_STEPS.join(""), coupons.walletState([]).title].forEach((s) => {
   assert.ok(!/肯德基|KFC|kfc/.test(s));
 });
+const { profileCopy } = require("../utils/profile");
+const { describeGoods } = require("../utils/goodsState");
+const { faqByQuestion } = require("../data/faq");
+const unbound = profileCopy({ orderCount: 0, couponCount: 0, ticketCount: 0, address: null });
+assert.strictEqual(unbound.bedText, "还没绑定床位");
+assert.ok(unbound.couponHint.includes("还没领券"));
+assert.ok(unbound.ticketHint.includes("还没有"));
+const bound = profileCopy({
+  orderCount: 2,
+  couponCount: 1,
+  ticketCount: 0,
+  address: { dorm: "2号楼", room: " 405 ", bed: "下铺B" }
+});
+assert.strictEqual(bound.bedText, "2号楼 405室 下铺B");
+assert.ok(bound.bedHint.includes("出示"));
+assert.ok(bound.couponHint.includes("已领 1 张"));
+assert.strictEqual(describeGoods(null).ok, false);
+assert.ok(describeGoods(null).title.includes("不在菜单"));
+assert.strictEqual(describeGoods({ id: "solo", name: "独行盒", price: 10.99 }).ok, true);
+assert.strictEqual(describeGoods({ id: "solo", name: "独行盒", price: 10.99 }).priceText, "10.99");
+const couponFaq = faqByQuestion("券怎么用？");
+const bedFaq = faqByQuestion("床位码给谁看？");
+assert.ok(couponFaq && couponFaq.a.includes("不会自动扣款"));
+assert.ok(bedFaq && bedFaq.a.includes("当面交"));
+assert.strictEqual(faqByQuestion("不存在的问题"), null);
+[unbound.bedHint, describeGoods(null).sub, couponFaq.a, bedFaq.a].forEach((s) => {
+  assert.ok(!/肯德基|KFC|kfc/.test(s));
+});
 console.log("smoke ok");

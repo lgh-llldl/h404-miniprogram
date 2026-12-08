@@ -10,8 +10,14 @@ function buildFaqs() {
     { q: "少了餐怎么办？", a: "订单详情里提交少餐退补，班长跟进。" },
     { q: "分装为什么重要？", a: taste.pack + "，到床更脆，酱不渗。" },
     { q: "营业时间？", a: statusText() + "（演示档约 10:00–次日 01:00）。" },
-    { q: "订单状态怎么看？", a: "例如「" + statusPhrase("building") + "」表示已进楼；「" + statusPhrase("delivered") + "」才算完成。" }
+    { q: "订单状态怎么看？", a: "例如「" + statusPhrase("building") + "」表示已进楼；「" + statusPhrase("delivered") + "」才算完成。" },
+    { q: "券怎么用？", a: "先在卡包领取。结算时再选一张。班长核销，不会自动扣款。" },
+    { q: "床位码给谁看？", a: "骑手到门口出示。核对寝室和床位后当面交，不进柜。" }
   ];
 }
 
-module.exports = { buildFaqs };
+function faqByQuestion(q) {
+  return buildFaqs().find((item) => item.q === q) || null;
+}
+
+module.exports = { buildFaqs, faqByQuestion };
