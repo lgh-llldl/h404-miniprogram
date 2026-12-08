@@ -1,3 +1,4 @@
+const { dorms } = require("../../data/dorms");
 const TASKS = [
   { id: "dorm", title: "任务：请一寝室吃", desc: "完成后发崩溃星期三券（人工核销）", cta: "去卡券", done: false },
   { id: "lid", title: "任务：扫盒盖码复购", desc: "对齐包装媒介", cta: "去点餐", done: false },
@@ -10,7 +11,7 @@ const TASKS = [
 
 Page({
   data: {
-    dorms: ["1号楼", "2号楼", "3号楼", "4号楼"],
+    dorms,
     tasks: TASKS,
     lotResult: "",
     drawnToday: false,

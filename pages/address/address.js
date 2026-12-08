@@ -1,6 +1,7 @@
+const { dorms } = require("../../data/dorms");
 Page({
   data: {
-    dorms: ["1号楼", "2号楼", "3号楼", "4号楼"],
+    dorms,
     dormIndex: 0,
     room: "",
     bed: "",

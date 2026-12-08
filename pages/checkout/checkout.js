@@ -8,7 +8,8 @@ Page({
     addressText: "",
     note: "当面交 · 不进柜",
     packOpts: [],
-    couponText: "暂未选券"
+    couponText: "暂未选券",
+    paying: false
   },
   onShow() {
     const app = getApp();
@@ -71,6 +72,8 @@ Page({
     });
   },
   doPay() {
+    if (this.data.paying) return;
+    this.setData({ paying: true });
     const app = getApp();
     const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
     const order = {
