@@ -42,4 +42,45 @@ assert.ok(fs.existsSync(require("path").join(__dirname,"../components/pack-bar/p
 const hours=require("../utils/hours");
 assert.strictEqual(typeof hours.isOpen, "function");
 assert.ok(hours.statusText(12).includes("营业")||hours.statusText(12).includes("专送"));
+
+const { filterMenu, countFoods, rememberSearch, recentAside, HOT_WORDS } = require("../utils/search");
+const { shareCard } = require("../utils/share");
+const before = categories[0].foods.length;
+const wedges = filterMenu(categories, "土豆条");
+assert.strictEqual(countFoods(wedges), 1);
+assert.strictEqual(wedges[0].foods[0].id, "wedges");
+assert.strictEqual(categories[0].foods.length, before);
+const buckets = filterMenu(categories, "崩溃四人桶");
+assert.strictEqual(countFoods(buckets), 1);
+assert.ok(filterMenu(categories, "COLA").some((c) => c.foods.some((f) => f.id === "drink-cola")));
+assert.ok(filterMenu(categories, "夜宵").some((c) => c.foods.some((f) => f.id === "night-fix")));
+assert.ok(filterMenu(categories, "39.9").some((c) => c.foods.some((f) => f.id === "bucket-4")));
+assert.strictEqual(countFoods(filterMenu(categories, "没有这道菜xyz")), 0);
+const allIds = [];
+filterMenu(categories, "").forEach((c) => c.foods.forEach((f) => allIds.push(f.id)));
+assert.ok(allIds.filter((id) => id === "bucket-4").length >= 2);
+assert.deepStrictEqual(rememberSearch(["薯条", "桶"], "薯条"), ["薯条", "桶"]);
+assert.deepStrictEqual(rememberSearch(["a", "b", "c", "d", "e", "f"], "g"), ["g", "a", "b", "c", "d", "e"]);
+assert.deepStrictEqual(recentAside(["四人桶", "土豆条"], HOT_WORDS), ["土豆条"]);
+["home", "menu", "goods", "bed", "coupon", "play", "reorder"].forEach((scene) => {
+  const card = shareCard(scene, {
+    id: "bucket-4",
+    name: "崩溃四人桶",
+    price: 39.9,
+    cat: "wed",
+    catName: "崩溃星期三",
+    bound: true,
+    place: "1号楼 101室 上铺"
+  });
+  assert.ok(card.title && card.path);
+  assert.ok(card.title.length <= 40);
+  assert.ok(!/肯德基|KFC|kfc/.test(card.title + card.path));
+});
+assert.ok(shareCard("goods", { id: "wedges", name: "脆薯角", price: 9.9 }).path.includes("wedges"));
+assert.strictEqual(shareCard("bed", { bound: false }).path, "/pages/member/member");
+let packed = [];
+packed = upsert(packed, { id: "fries-l", cartKey: "fries-l::a", name: "大份薯条", price: 8.9, num: 1, packs: ["酱料分装"] });
+packed = upsert(packed, { id: "fries-l", cartKey: "fries-l::b", name: "大份薯条", price: 8.9, num: 1, packs: [] });
+assert.strictEqual(packed.length, 2);
+assert.strictEqual(calcCount(packed), 2);
 console.log("smoke ok");

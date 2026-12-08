@@ -1,5 +1,6 @@
 const taste = require("../../utils/taste");
 const { fmtTime } = require("../../utils/format");
+const { shareCard } = require("../../utils/share");
 const FLOW = [
   { key: "paid", label: "已支付" },
   { key: "cooking", label: "商家制作" },
@@ -83,5 +84,8 @@ Page({
     if (order.address) getApp().saveAddress(order.address);
     wx.navigateTo({ url: "/pages/checkout/checkout" });
   },
-  goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); }
+  goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
+  onShareAppMessage() {
+    return shareCard("reorder");
+  }
 });

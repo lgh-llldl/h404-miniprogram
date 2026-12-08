@@ -10,7 +10,7 @@
       <view class="meta">
         <view class="name">{{item.name}}</view>
         <view class="muted" wx:if="{{item.packsText}}">{{item.packsText}}</view>
-        <view class="price">¥{{item.price}}</view>
+        <view class="price">¥{{item.line || item.price}}</view>
       </view>
       <view class="ops">
         <view class="op minus" data-key="{{item.cartKey}}" data-delta="-1" catchtap="onChange">−</view>

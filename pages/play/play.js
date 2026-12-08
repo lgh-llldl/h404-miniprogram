@@ -1,6 +1,7 @@
 const taste = require("../../utils/taste");
 const { statusText, isOpen } = require("../../utils/hours");
 const { dorms } = require("../../data/dorms");
+const { shareCard } = require("../../utils/share");
 
 function localDay() {
   const d = new Date();
@@ -84,7 +85,7 @@ Page({
   },
   goWed() { wx.navigateTo({ url: "/pages/menu/menu?cat=wed" }); },
   onShareAppMessage() {
-    return { title: "H404 崩溃星期三 · 当面交到床", path: "/pages/play/play" };
+    return shareCard("play");
   },
   toastJoin() {
     wx.showToast({ title: "班长建群后贴码", icon: "none" });

@@ -167,6 +167,27 @@ const packagingOptions = [
   { id: "seal", label: "盒盖封口贴", default: true }
 ];
 
+const extraKeywords = {
+  "bucket-4": ["四人", "寝室", "桶"],
+  wedges: ["土豆条", "薯角"],
+  "fries-l": ["薯条"],
+  "drink-cola": ["饮料", "可乐", "cola"],
+  "night-fix": ["夜宵", "夜修"],
+  confess: ["表白", "纸条"],
+  solo: ["单人", "一人"],
+  "sauce-extra": ["蘸酱"],
+  "floor-party": ["拼单"],
+  couple: ["双人"],
+  "wed-solo": ["小份"],
+  nuggets: ["鸡块"]
+};
+
+categories.forEach((c) => {
+  c.foods.forEach((f) => {
+    f.keywords = extraKeywords[f.id] || [];
+  });
+});
+
 function findFood(id) {
   for (const c of categories) {
     const f = c.foods.find((x) => x.id === id);

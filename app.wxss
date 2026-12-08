@@ -45,3 +45,27 @@ page {
 }
 .name { font-weight: 800; }
 .safe-bottom { padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
+button.as-ghost {
+  width: 100%;
+  box-sizing: border-box;
+  background: #fff;
+  color: #111;
+  border: 2rpx solid #111;
+  border-radius: 48rpx;
+  text-align: center;
+  padding: 22rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 1.5;
+  margin: 16rpx 0 0;
+}
+button.as-ghost::after { border: none; }
+button.as-text {
+  background: transparent;
+  color: #666;
+  font-size: 24rpx;
+  line-height: 1.6;
+  padding: 0;
+  margin: 0 0 8rpx;
+}
+button.as-text::after { border: none; }

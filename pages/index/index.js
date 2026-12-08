@@ -3,6 +3,7 @@ const taste = require("../../utils/taste");
 const { statusText, isOpen } = require("../../utils/hours");
 const { claimedCount } = require("../../data/coupons");
 const { getRecentFoods } = require("../../utils/recent");
+const { shareCard } = require("../../utils/share");
 
 Page({
   data: {
@@ -45,16 +46,21 @@ Page({
   },
   goMenu() { wx.navigateTo({ url: "/pages/menu/menu" }); },
   goWed() { wx.navigateTo({ url: "/pages/menu/menu?cat=wed" }); },
+  goFood(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: "/pages/goods/goods?id=" + id });
+  },
+  goConfess() { wx.navigateTo({ url: "/pages/goods/goods?id=confess" }); },
+  goNight() { wx.navigateTo({ url: "/pages/goods/goods?id=night-fix" }); },
+  goCrisp() { wx.navigateTo({ url: "/pages/menu/menu?cat=hot" }); },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
   goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
   goMember() { wx.switchTab({ url: "/pages/member/member" }); },
   goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
   onShareAppMessage() {
-    return {
-      title: "H404 崩溃星期三 · 宿舍床位当面交",
-      path: "/pages/index/index"
-    };
+    return shareCard("home");
   },
   reorderLast() {
     const o = this.data.lastOrder;

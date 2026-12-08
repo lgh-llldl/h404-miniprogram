@@ -30,6 +30,7 @@
   <view class="card">
     <view class="h">分享到寝室群</view>
     <view class="muted">室友下单你得券（首版人工发券）</view>
+    <button class="as-ghost" open-type="share">发给寝室群</button>
     <view class="btn-ghost" bindtap="copyInvite">复制邀请文案</view>
   </view>
 

@@ -1,6 +1,7 @@
 const { findFood, packagingOptions } = require("../../data/menu");
 const { upsert } = require("../../utils/cart");
 const { pushRecentFood } = require("../../utils/recent");
+const { shareCard } = require("../../utils/share");
 
 Page({
   data: {
@@ -65,5 +66,10 @@ Page({
     try { wx.vibrateShort({ type: "light" }); } catch (e) {}
     wx.showToast({ title: "已加入", icon: "success" });
     setTimeout(() => wx.navigateBack({ fail: () => wx.navigateTo({ url: "/pages/menu/menu" }) }), 400);
+  },
+  onShareAppMessage() {
+    const food = this.data.food;
+    if (!food) return shareCard("menu");
+    return shareCard("goods", food);
   }
 });

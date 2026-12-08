@@ -12,8 +12,8 @@
 .op.plus{background:#111;color:#ffd400}
 .op.minus{border:2rpx solid #111;line-height:52rpx}
 .n{font-weight:800;min-width:40rpx;text-align:center}
-.foot{position:fixed;left:24rpx;right:24rpx;bottom:calc(24rpx + env(safe-area-inset-bottom))}
-.page{padding-bottom:160rpx}
+.foot{position:fixed;left:24rpx;right:24rpx;bottom:calc(24rpx + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.page{padding-bottom:200rpx}
 
 .pic{position:relative;overflow:hidden}
 .pic-img{position:absolute;inset:0;width:100%;height:100%}

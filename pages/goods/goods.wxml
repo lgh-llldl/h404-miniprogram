@@ -25,6 +25,7 @@
     </view>
   </view>
   <view class="foot">
+    <button class="as-text" open-type="share">发给室友一起点</button>
     <view class="btn-primary" bindtap="add">加入购物车 · ¥{{line}}</view>
   </view>
 </view>
