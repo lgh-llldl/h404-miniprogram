@@ -11,6 +11,7 @@
     <view class="muted">灵感：固定曜日轻互动（非抄商标）。中签得 39.9 四人桶券，人工核销。</view>
     <view class="lot-res" style="background:#111;color:#ffd400" wx:if="{{wedHint}}">{{wedHint}}</view>
     <view class="lot-res" wx:if="{{lotResult}}">{{lotResult}}</view>
+    <view class="btn-ghost" style="margin-top:12rpx" bindtap="goWed">去点崩溃四人桶 39.9</view>
     <view class="btn-primary" bindtap="drawLot">{{drawnToday ? '今日已抽 · 再看结果' : '抽一次（每天 1 次）'}}</view>
   </view>
 
