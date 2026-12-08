@@ -1,8 +1,9 @@
+const { randomTip } = require("../../data/tips");
 const taste = require("../../utils/taste");
 const { statusText } = require("../../utils/hours");
 Page({
   data: {
-    hoursText: statusText(),
+    hoursText: statusText(), tip: randomTip(),
     note: "",
     presets: [taste.delivery, "放到寝室门口敲门", "找楼长交接", "少打电话发微信", "不要辣", "多拿酱", "酱薯条分装保脆"]
   },
