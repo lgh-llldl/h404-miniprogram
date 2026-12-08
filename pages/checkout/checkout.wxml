@@ -5,7 +5,7 @@
     <view class="addr">{{addressText}}</view>
     <view class="muted">床位核对后当面交接 · 不进柜</view>
     <view class="muted">骑手来电可能是隐私号，别挂</view>
-    <view class="eta">出餐后约 15–25 分钟（楼栋内）</view>
+    <view class="eta">{{etaText}}</view>
   </view>
 
   <view class="card">

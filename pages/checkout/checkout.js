@@ -12,7 +12,8 @@ Page({
     packOpts: [],
     couponText: "暂未选券",
     couponOff: 0,
-    paying: false
+    paying: false,
+    etaText: "出餐后约 15–25 分钟（楼栋内）"
   },
   onShow() {
     const app = getApp();
@@ -51,7 +52,8 @@ Page({
       note: this.data.note || "当面交 · 不进柜",
       couponText: couponLabel(selected),
       couponOff: off,
-      paying: false
+      paying: false,
+      etaText: "出餐后约 15–25 分钟 · " + a.dorm + " 当面交"
     });
   },
   syncCoupon() {

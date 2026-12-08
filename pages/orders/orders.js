@@ -8,6 +8,7 @@ Page({
     const orders = (wx.getStorageSync("h404_orders") || []).map((o) => ({
       ...o,
       summary: (o.items || []).map((i) => i.name).slice(0, 3).join(" · "),
+      coupon: o.coupon || "",
       timeText: fmtTime(o.createdAt),
       tagClass: o.status === "delivered" ? "done" : "active"
     }));
