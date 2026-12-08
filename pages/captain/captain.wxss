@@ -1,0 +1,9 @@
+.h{font-weight:900;font-size:34rpx}
+.label{margin:20rpx 0 8rpx;font-weight:700;color:#666;font-size:24rpx}
+.chips{display:flex;flex-wrap:wrap;gap:12rpx}
+.chip{padding:14rpx 24rpx;background:#f3f3f3;border-radius:999rpx;font-weight:700}
+.chip.on{background:#ffd400}
+.field,.area{background:#f7f7f7;border-radius:12rpx;padding:20rpx;width:100%;box-sizing:border-box}
+.area{min-height:140rpx}
+.btn-primary{margin-top:28rpx}
+.tip{padding:16rpx 32rpx}

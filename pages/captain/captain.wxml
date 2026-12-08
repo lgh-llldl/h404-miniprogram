@@ -1,0 +1,20 @@
+<view class="page">
+  <view class="card">
+    <view class="h">本栋楼长招募</view>
+    <view class="muted">每栋 1 人 · 真住本栋 · 负责交接/群公告≤2条/天</view>
+  </view>
+  <view class="card">
+    <view class="label">楼栋</view>
+    <view class="chips">
+      <view class="chip {{dormIndex===index?'on':''}}" wx:for="{{dorms}}" wx:key="*this" data-index="{{index}}" bindtap="pick">{{item}}</view>
+    </view>
+    <view class="label">寝室+床位</view>
+    <input class="field" placeholder="如 312 · 上铺A" value="{{bed}}" bindinput="onBed"/>
+    <view class="label">手机</view>
+    <input class="field" type="number" maxlength="11" value="{{phone}}" bindinput="onPhone"/>
+    <view class="label">一句话为什么适合</view>
+    <textarea class="area" maxlength="80" value="{{why}}" bindinput="onWhy"/>
+    <view class="btn-primary" bindtap="submit">提交意向</view>
+  </view>
+  <view class="muted tip">提交后班长人工联系；不做虚假 AI 审核。</view>
+</view>

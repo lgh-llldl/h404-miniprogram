@@ -1,0 +1,25 @@
+Page({
+  data: {
+    dorms: ["1号楼", "2号楼", "3号楼", "4号楼"],
+    dormIndex: 0,
+    bed: "",
+    phone: "",
+    why: ""
+  },
+  pick(e){ this.setData({ dormIndex: Number(e.currentTarget.dataset.index) }); },
+  onBed(e){ this.setData({ bed: e.detail.value }); },
+  onPhone(e){ this.setData({ phone: e.detail.value }); },
+  onWhy(e){ this.setData({ why: e.detail.value }); },
+  submit(){
+    const { dorms, dormIndex, bed, phone, why } = this.data;
+    if (!bed || !/^1\d{10}$/.test(phone)) {
+      wx.showToast({ title: "请填写床位和手机", icon: "none" });
+      return;
+    }
+    const list = wx.getStorageSync("h404_captains") || [];
+    list.unshift({ dorm: dorms[dormIndex], bed, phone, why, at: Date.now() });
+    wx.setStorageSync("h404_captains", list);
+    wx.showToast({ title: "已提交意向", icon: "success" });
+    setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/play/play" }) }), 500);
+  }
+});

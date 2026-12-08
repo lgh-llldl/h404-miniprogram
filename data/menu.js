@@ -165,4 +165,9 @@ function findFood(id) {
   return null;
 }
 
-module.exports = { categories, packagingOptions, findFood };
+function foodImage(id) {
+  return "/assets/foods/" + id + ".png";
+}
+
+module.exports = { categories, packagingOptions, findFood, foodImage };
+

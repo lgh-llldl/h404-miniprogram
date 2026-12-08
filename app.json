@@ -13,7 +13,8 @@
     "pages/order-detail/order-detail",
     "pages/coupons/coupons",
     "pages/error404/error404",
-    "pages/remark/remark"
+    "pages/remark/remark",
+    "pages/captain/captain"
   ],
   "window": {
     "navigationBarTitleText": "H404",

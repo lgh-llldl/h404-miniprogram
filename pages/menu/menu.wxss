@@ -66,3 +66,7 @@
 .nav-item{padding:20rpx 8rpx 24rpx}
 .nav-emoji{font-size:36rpx;line-height:1.2;margin-bottom:6rpx}
 .nav-name{font-size:22rpx;line-height:1.3}
+
+.pic{position:relative;overflow:hidden}
+.pic-img{width:100%;height:100%;position:absolute;left:0;top:0}
+.pic-fallback{position:relative;z-index:1}

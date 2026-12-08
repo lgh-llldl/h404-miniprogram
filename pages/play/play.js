@@ -63,8 +63,9 @@ Page({
     wx.setStorageSync("h404_tasks", doneMap);
     const tasks = TASKS.map((t) => ({ ...t, done: !!doneMap[t.id] }));
     this.setData({ tasks });
-    if (id === "lid" || id === "dorm") {
-      wx.navigateTo({ url: id === "lid" ? "/pages/menu/menu" : "/pages/coupons/coupons" });
+    if (id === "lid" || id === "dorm" || id === "captain") {
+      const url = id === "lid" ? "/pages/menu/menu" : id === "dorm" ? "/pages/coupons/coupons" : "/pages/captain/captain";
+      wx.navigateTo({ url });
       return;
     }
     wx.showToast({ title: "已记下 · 班长核销", icon: "none" });
