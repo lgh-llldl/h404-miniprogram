@@ -73,3 +73,5 @@
 
 .hist{display:flex;flex-wrap:wrap;gap:12rpx;margin:12rpx 24rpx 0}
 .hist-item{background:#fff;padding:10rpx 20rpx;border-radius:999rpx;font-size:22rpx;color:#666}
+
+.hist-item.clear{color:#111;font-weight:800;background:#ffd400}

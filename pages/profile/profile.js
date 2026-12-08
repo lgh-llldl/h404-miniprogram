@@ -25,6 +25,10 @@ Page({
   goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
   goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
+  clearRecent() {
+    try { wx.removeStorageSync("h404_recent_foods"); } catch (e) {}
+    wx.showToast({ title: "已清除最近加购", icon: "none" });
+  },
   seedDemo() {
     seedDemoAddressIfEmpty();
     seedDemoCoupon();

@@ -217,6 +217,10 @@ Page({
     }
     wx.navigateTo({ url: "/pages/checkout/checkout" });
   },
+  clearHist() {
+    try { wx.removeStorageSync("h404_search"); } catch (e) {}
+    this.setData({ searchHistory: [] });
+  },
   tapHist(e) {
     const keyword = e.currentTarget.dataset.k;
     this.onSearch({ detail: { value: keyword } });

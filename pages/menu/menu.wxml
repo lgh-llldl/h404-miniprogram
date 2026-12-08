@@ -10,6 +10,7 @@
   </view>
   <view class="hist" wx:if="{{!keyword && searchHistory.length}}">
     <text class="hist-item" wx:for="{{searchHistory}}" wx:key="*this" data-k="{{item}}" bindtap="tapHist">{{item}}</text>
+    <text class="hist-item clear" bindtap="clearHist">清除</text>
   </view>
 
   <view class="layout">
