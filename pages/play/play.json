@@ -1,4 +1,8 @@
 {
   "navigationBarTitleText": "轻玩法",
+  "navigationBarBackgroundColor": "#C23B32",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#C23B32",
+  "backgroundTextStyle": "light",
   "enableShareAppMessage": true
 }

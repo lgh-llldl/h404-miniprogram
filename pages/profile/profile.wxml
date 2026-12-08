@@ -1,50 +1,132 @@
 <view class="page">
-  <view class="card head">
+  <view class="head">
     <view class="avatar">H</view>
-    <view>
+    <view class="who">
       <view class="title">H404</view>
-      <view class="muted">V我39.9 · 宿舍床位专送 · {{tasteLine}}</view>
-      <view class="muted">{{bedText}}</view>
+      <view class="head-sub">V我39.9 · 宿舍床位专送 · {{tasteLine}}</view>
+      <view class="chip">{{bedText}}</view>
     </view>
   </view>
 
-  <view class="card empty" wx:if="{{emptyShow}}">
-    <view class="name">{{emptyTitle}}</view>
-    <view class="muted">{{emptySub}}</view>
+  <view class="wallet">
+    <view class="w" bindtap="goOrders">
+      <view class="wn">{{orderCount}}</view>
+      <view class="wl">订单</view>
+    </view>
+    <view class="w" bindtap="goCoupons">
+      <view class="wn">{{couponCount}}</view>
+      <view class="wl">已领券</view>
+    </view>
+    <view class="w" bindtap="goPlay">
+      <view class="wn">{{taskCount}}</view>
+      <view class="wl">任务</view>
+    </view>
   </view>
 
-  <view class="stats card">
-    <view class="st" bindtap="goOrders"><view class="n">{{orderCount}}</view><view class="muted">订单</view></view>
-    <view class="st" bindtap="goCoupons"><view class="n">{{couponCount}}</view><view class="muted">已领券</view></view>
-    <view class="st" bindtap="goPlay"><view class="n">{{taskCount}}</view><view class="muted">任务</view></view>
+  <view class="panel empty" wx:if="{{emptyShow}}">
+    <view class="empty-title">{{emptyTitle}}</view>
+    <view class="quiet">{{emptySub}}</view>
   </view>
 
-  <view class="card link" bindtap="goMember">
-    <view>出示床位码</view>
-    <view class="muted">{{bedText}} · {{bedHint}}</view>
+  <view class="sec">
+    <view class="sec-title"><view class="accent"></view>常用</view>
   </view>
-  <view class="card link" bindtap="goAddress">
-    <view>常用床位</view>
-    <view class="muted">改楼栋、寝室或床</view>
+  <view class="grid">
+    <view class="g" bindtap="goMember">
+      <view class="gi">码</view>
+      <view class="g-t">出示床位码</view>
+    </view>
+    <view class="g" bindtap="goAddress">
+      <view class="gi">床</view>
+      <view class="g-t">常用床位</view>
+    </view>
+    <view class="g" bindtap="goCoupons">
+      <view class="gi">券</view>
+      <view class="g-t">卡包</view>
+    </view>
+    <view class="g" bindtap="goOrders">
+      <view class="gi">单</view>
+      <view class="g-t">我的订单</view>
+    </view>
+    <view class="g" bindtap="goPlay">
+      <view class="gi">玩</view>
+      <view class="g-t">轻玩法</view>
+    </view>
+    <view class="g" bindtap="goTickets">
+      <view class="gi">补</view>
+      <view class="g-t">少餐退补</view>
+    </view>
+    <view class="g" bindtap="goPackaging">
+      <view class="gi">装</view>
+      <view class="g-t">履约与分装说明</view>
+    </view>
+    <view class="g" bindtap="goHelp">
+      <view class="gi">问</view>
+      <view class="g-t">常见问题</view>
+    </view>
   </view>
-  <view class="card link" bindtap="goCoupons">
-    <view>卡包</view>
-    <view class="muted">{{couponHint}}</view>
+
+  <view class="sec">
+    <view class="sec-title"><view class="accent"></view>账户</view>
   </view>
-  <view class="card link" bindtap="goOrders">
-    <view>我的订单</view>
-    <view class="muted">{{orderHint}}</view>
+  <view class="panel list">
+    <view class="cell" bindtap="goMember">
+      <view class="cell-ico">码</view>
+      <view class="cell-main">
+        <view class="cell-title">出示床位码</view>
+        <view class="quiet">{{bedText}} · {{bedHint}}</view>
+      </view>
+      <view class="chev">›</view>
+    </view>
+    <view class="cell" bindtap="goAddress">
+      <view class="cell-ico">床</view>
+      <view class="cell-main">
+        <view class="cell-title">常用床位</view>
+        <view class="quiet">改楼栋、寝室或床</view>
+      </view>
+      <view class="chev">›</view>
+    </view>
+    <view class="cell" bindtap="goCoupons">
+      <view class="cell-ico">券</view>
+      <view class="cell-main">
+        <view class="cell-title">卡包</view>
+        <view class="quiet">{{couponHint}}</view>
+      </view>
+      <view class="chev">›</view>
+    </view>
+    <view class="cell" bindtap="goOrders">
+      <view class="cell-ico">单</view>
+      <view class="cell-main">
+        <view class="cell-title">我的订单</view>
+        <view class="quiet">{{orderHint}}</view>
+      </view>
+      <view class="chev">›</view>
+    </view>
+    <view class="cell" bindtap="goPlay">
+      <view class="cell-ico">玩</view>
+      <view class="cell-main">
+        <view class="cell-title">轻玩法</view>
+        <view class="quiet">每天抽 1 次，不扣钱</view>
+      </view>
+      <view class="chev">›</view>
+    </view>
+    <view class="cell" bindtap="goTickets">
+      <view class="cell-ico">补</view>
+      <view class="cell-main">
+        <view class="cell-title">少餐退补</view>
+        <view class="quiet">{{ticketHint}}</view>
+      </view>
+      <view class="chev">›</view>
+    </view>
+    <view class="cell" bindtap="goCaptain">
+      <view class="cell-ico">长</view>
+      <view class="cell-main">
+        <view class="cell-title">本栋楼长招募</view>
+        <view class="quiet">每栋只收 1 人，而且要真住这栋</view>
+      </view>
+      <view class="chev">›</view>
+    </view>
   </view>
-  <view class="card link" bindtap="goPlay">
-    <view>轻玩法</view>
-    <view class="muted">每天抽 1 次，不扣钱</view>
-  </view>
-  <view class="card link" bindtap="goTickets">
-    <view>少餐退补</view>
-    <view class="muted">{{ticketHint}}</view>
-  </view>
-  <view class="card link" bindtap="goPackaging">履约与分装说明</view>
-  <view class="card link" bindtap="goHelp">常见问题</view>
-  <view class="card link" bindtap="goCaptain">本栋楼长招募</view>
-  <view class="card muted">客服：班长内测群</view>
+
+  <view class="foot">客服：班长内测群</view>
 </view>
