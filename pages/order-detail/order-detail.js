@@ -1,13 +1,7 @@
 const taste = require("../../utils/taste");
 const { fmtTime } = require("../../utils/format");
-const { statusPhrase } = require("../../utils/orderStatus");
-const FLOW = [
-  { key: "paid", label: "已支付" },
-  { key: "cooking", label: "商家制作" },
-  { key: "picked", label: "骑手取餐" },
-  { key: "building", label: "进入楼栋" },
-  { key: "delivered", label: "已送到床位" }
-];
+const { statusPhrase, progressSteps, nextStatus, progressHint, missingOrderCopy } = require("../../utils/orderStatus");
+const { fitToast } = require("../../utils/toast");
 
 Page({
   data: {
@@ -17,7 +11,10 @@ Page({
     canAdvance: false,
     packsText: "",
     timeText: "",
-    issueText: ""
+    issueText: "",
+    hint: "",
+    missingTitle: missingOrderCopy().title,
+    missingSub: missingOrderCopy().sub
   },
   onLoad(query) {
     this.orderId = query.id;
@@ -27,17 +24,18 @@ Page({
     const orders = wx.getStorageSync("h404_orders") || [];
     const order = orders.find((o) => o.id === this.orderId);
     if (!order) {
-      this.setData({ order: null });
+      const missing = missingOrderCopy();
+      this.setData({ order: null, missingTitle: missing.title, missingSub: missing.sub });
       return;
     }
-    const idx = FLOW.findIndex((f) => f.key === order.status);
-    const timeline = FLOW.map((f, i) => ({ ...f, on: i <= idx }));
+    const timeline = progressSteps(order.status);
     const a = order.address || {};
     this.setData({
       order,
       timeline,
       addressText: `${a.dorm || ""} ${a.room || ""}室 ${a.bed || ""}`,
-      canAdvance: idx >= 0 && idx < FLOW.length - 1,
+      canAdvance: !!nextStatus(order.status),
+      hint: progressHint(order.status),
       packsText: (order.packs || []).join(" · "),
       timeText: fmtTime(order.createdAt),
       phrase: statusPhrase(order.status, order.statusText)
@@ -47,10 +45,10 @@ Page({
     const orders = wx.getStorageSync("h404_orders") || [];
     const i = orders.findIndex((o) => o.id === this.orderId);
     if (i < 0) return;
-    const idx = FLOW.findIndex((f) => f.key === orders[i].status);
-    if (idx < 0 || idx >= FLOW.length - 1) return;
-    orders[i].status = FLOW[idx + 1].key;
-    orders[i].statusText = FLOW[idx + 1].label;
+    const next = nextStatus(orders[i].status);
+    if (!next) return;
+    orders[i].status = next;
+    orders[i].statusText = statusPhrase(next);
     wx.setStorageSync("h404_orders", orders);
     this.load();
   },
@@ -58,7 +56,7 @@ Page({
   reportMissing() {
     const text = (this.data.issueText || "").trim();
     if (!text) {
-      wx.showToast({ title: "请先说明少了什么", icon: "none" });
+      wx.showToast({ title: fitToast("先写少了什么", "none"), icon: "none" });
       return;
     }
     const tickets = wx.getStorageSync("h404_tickets") || [];
@@ -71,7 +69,7 @@ Page({
     });
     wx.setStorageSync("h404_tickets", tickets);
     this.setData({ issueText: "" });
-    wx.showToast({ title: "已通知班长·少餐退补", icon: "none" });
+    wx.showToast({ title: fitToast("已记下，班长会看", "none"), icon: "none" });
   },
   copyInvite() {
     wx.setClipboardData({

@@ -2,6 +2,7 @@ const taste = require("../../utils/taste");
 const { dorms } = require("../../data/dorms");
 const { CAPTAIN_DUTIES, captainMissing } = require("../../utils/handoff");
 const { shareCard } = require("../../utils/share");
+const { fitToast } = require("../../utils/toast");
 Page({
   data: {
     dorms,
@@ -29,7 +30,7 @@ Page({
     const list = wx.getStorageSync("h404_captains") || [];
     list.unshift({ dorm: dorms[dormIndex], bed, phone, why, at: Date.now() });
     wx.setStorageSync("h404_captains", list);
-    wx.showToast({ title: "已提交意向", icon: "success" });
+    wx.showToast({ title: fitToast("已提交", "success"), icon: "success" });
     setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/play/play" }) }), 500);
   },
   onShareAppMessage(){

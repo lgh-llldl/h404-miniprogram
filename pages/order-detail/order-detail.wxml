@@ -8,14 +8,15 @@
   </view>
 
   <view class="card">
-    <view class="label">配送进度</view>
+    <view class="label">送到哪一步</view>
+    <view class="muted">{{hint}}</view>
     <view class="steps">
       <view wx:for="{{timeline}}" wx:key="key" class="step {{item.on?'on':''}}">
         <view class="dot"></view>
         <view class="lab">{{item.label}}</view>
       </view>
     </view>
-    <view class="btn-primary" wx:if="{{canAdvance}}" bindtap="advance">下一配送进度（演示）</view>
+    <view class="btn-primary" wx:if="{{canAdvance}}" bindtap="advance">看看下一步</view>
   </view>
 
   <view class="card">
@@ -44,6 +45,7 @@
   <view class="btn-ghost block" bindtap="goOrders">返回订单列表</view>
 </view>
 <view class="card" wx:else>
-  <view>订单不存在</view>
+  <view class="name">{{missingTitle}}</view>
+  <view class="muted">{{missingSub}}</view>
   <view class="btn-primary" bindtap="goOrders">回订单</view>
 </view>
