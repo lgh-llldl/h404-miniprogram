@@ -1,8 +1,9 @@
 const taste = require("../../utils/taste");
 const { statusText } = require("../../utils/hours");
 const { fmtTime } = require("../../utils/format");
+const { statusPhrase, statusTag, emptyListCopy } = require("../../utils/orderStatus");
 Page({
-  data: { orders: [], list: [], filter: "all", tasteLine: taste.line, hoursText: statusText() },
+  data: { orders: [], list: [], filter: "all", tasteLine: taste.line, hoursText: statusText(), emptyTitle: "还没有订单", emptySub: "点一单，当面交到床位" },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 3 });
@@ -12,7 +13,8 @@ Page({
       summary: (o.items || []).map((i) => i.name).slice(0, 3).join(" · "),
       coupon: o.coupon || "",
       timeText: fmtTime(o.createdAt),
-      tagClass: o.status === "delivered" ? "done" : "active"
+      phrase: statusPhrase(o.status, o.statusText),
+      tagClass: statusTag(o.status)
     }));
     this.setData({ orders, hoursText: statusText() });
     this.applyFilter(this.data.filter);
@@ -27,7 +29,8 @@ Page({
     let list = orders;
     if (f === "active") list = orders.filter((o) => o.status !== "delivered");
     if (f === "done") list = orders.filter((o) => o.status === "delivered");
-    this.setData({ list });
+    const empty = emptyListCopy(f, orders.length);
+    this.setData({ list, emptyTitle: empty.title, emptySub: empty.sub });
   },
   open(e) {
     wx.navigateTo({ url: "/pages/order-detail/order-detail?id=" + e.currentTarget.dataset.id });

@@ -4,6 +4,7 @@
     <view class="muted">{{tasteLine}}</view>
     <view class="muted">{{hoursText}}</view>
   </view>
+  <view class="closed-note" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
 
   <view class="search-wrap">
     <input class="search" placeholder="搜：四人桶 / 薯条 / 表白" value="{{keyword}}" bindinput="onSearch" confirm-type="search"/>
@@ -71,7 +72,7 @@
     </scroll-view>
   </view>
 
-  <!-- 底部购物车条：点左侧展开抽屉（参考开源 KFC-miniprogram） -->
+  <!-- 底部购物车条：点左侧展开抽屉 -->
   <view class="cart-bar" wx:if="{{count>0}}">
     <view class="cart-left" bindtap="toggleDrawer">
       <view class="cart-ico">袋<view class="badge">{{count}}</view></view>

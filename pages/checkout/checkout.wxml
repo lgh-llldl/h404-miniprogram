@@ -1,5 +1,6 @@
 <view class="page">
   <view class="mode-lock" bindtap="goPackaging">宿舍专送（唯一）· {{tasteLine}} · 说明›</view>
+  <view class="closed-note" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
   <view class="card">
     <view class="label">送达床位</view>
     <view class="addr">{{addressText}}</view>
@@ -44,6 +45,6 @@
       <text>应付</text>
       <text class="price big">¥{{payTotal}}</text>
     </view>
-    <view class="btn-primary warn {{paying?'off':''}}" bindtap="pay">{{paying?'提交中…':'提交订单（模拟支付）'}}</view>
+    <view class="btn-primary warn {{paying || !shopOpen ? 'off' : ''}}" bindtap="pay">{{paying ? '提交中…' : (shopOpen ? '提交订单（模拟支付）' : '厨房打烊，10:00 再下')}}</view>
   </view>
 </view>

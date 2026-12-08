@@ -2,7 +2,7 @@
   <view class="card hero">
     <view class="muted">宿舍送达凭证</view>
     <view class="cred">{{order.cred || order.id}}</view>
-    <view class="title">{{order.statusText}}</view>
+    <view class="title">{{phrase || order.statusText}}</view>
     <view class="muted">{{addressText}}</view>
     <view class="muted" wx:if="{{timeText}}">下单 {{timeText}}</view>
   </view>

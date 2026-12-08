@@ -8,8 +8,13 @@
     </view>
     <view class="label">寝室号</view>
     <input class="field" placeholder="例如 312" value="{{room}}" bindinput="onRoom" />
-    <view class="label">床位号</view>
-    <input class="field" placeholder="例如 上铺 A / 1号床" value="{{bed}}" bindinput="onBed" />
+    <view class="label">床位</view>
+    <view class="muted">点一下常用床，或自己写</view>
+    <view class="chips">
+      <view class="chip {{bed===item?'on':''}}" wx:for="{{beds}}" wx:key="*this" data-bed="{{item}}" bindtap="pickBed">{{item}}</view>
+    </view>
+    <input class="field" placeholder="例如 上铺A / 3号床" value="{{bed}}" bindinput="onBed" />
+    <view class="preview" wx:if="{{placePreview}}">将送到 {{placePreview}} · 当面交</view>
     <view class="label">手机（11 位）</view>
     <input class="field" type="number" maxlength="11" placeholder="收件人手机" value="{{phone}}" bindinput="onPhone" />
     <view class="hint-chips muted">保存后用于当面交核对 · 不进柜 · 酱薯条分装保脆</view>

@@ -1,8 +1,19 @@
 const taste = require("../../utils/taste");
 const { calcTotal, changeQty } = require("../../utils/cart");
+const { isOpen, closedNotice, emptyCartGuide } = require("../../utils/hours");
 
 Page({
-  data: { cart: [], total: "0.00", tasteLine: taste.line },
+  data: {
+    cart: [],
+    total: "0.00",
+    tasteLine: taste.line,
+    guideTitle: "",
+    guideLines: [],
+    guideCta: "去点餐",
+    shopOpen: true,
+    closedBanner: "",
+    needBed: false
+  },
   onShow() { this.sync(); },
   sync() {
     const cart = (getApp().globalData.cart || []).map((i) => ({
@@ -10,7 +21,18 @@ Page({
       cartKey: i.cartKey || i.id,
       packsText: (i.packs || []).join(" · ")
     }));
-    this.setData({ cart, total: calcTotal(cart).toFixed(2) });
+    const guide = emptyCartGuide(isOpen());
+    const notice = closedNotice();
+    this.setData({
+      cart,
+      total: calcTotal(cart).toFixed(2),
+      guideTitle: guide.title,
+      guideLines: guide.lines,
+      guideCta: guide.cta,
+      shopOpen: notice.open,
+      closedBanner: notice.open ? "" : notice.content,
+      needBed: !getApp().globalData.address
+    });
   },
   onQty(e) {
     const key = e.currentTarget.dataset.key;
@@ -34,7 +56,15 @@ Page({
   goMenu() {
     wx.navigateTo({ url: "/pages/menu/menu" });
   },
+  goBed() {
+    wx.navigateTo({ url: "/pages/address/address" });
+  },
   checkout() {
+    const notice = closedNotice();
+    if (!notice.open) {
+      wx.showModal({ title: notice.title, content: notice.content, showCancel: false });
+      return;
+    }
     const a = getApp().globalData.address;
     if (!a) {
       wx.navigateTo({ url: "/pages/address/address?next=checkout" });

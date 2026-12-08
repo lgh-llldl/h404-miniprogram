@@ -2,7 +2,7 @@ const { categories, packagingOptions, findFood } = require("../../data/menu");
 const { calcTotal, calcCount, upsert, changeQty, qtyOf } = require("../../utils/cart");
 const { pushRecentFood } = require("../../utils/recent");
 const taste = require("../../utils/taste");
-const { statusText } = require("../../utils/hours");
+const { statusText, closedNotice } = require("../../utils/hours");
 const { getSelected, couponLabel } = require("../../data/coupons");
 
 Page({
@@ -31,6 +31,8 @@ Page({
     packOpts: [],
     tasteLine: taste.line,
     hoursText: statusText(),
+    shopOpen: true,
+    closedBanner: "",
     couponHint: "暂未选券",
     searchHistory: [],
     imgErr: {}
@@ -52,8 +54,11 @@ Page({
   },
   onShow() {
     const a = getApp().globalData.address;
+    const notice = closedNotice();
     this.setData({
       hoursText: statusText(),
+      shopOpen: notice.open,
+      closedBanner: notice.open ? "" : notice.content,
       dormText: a ? `${a.dorm} · ${a.room}室 · ${a.bed}` : "未绑定宿舍床位 · 点此设置"
     });
     try {
@@ -133,11 +138,14 @@ Page({
       sheetLine: (n * Number(this.data.sheetFood.price)).toFixed(2)
     });
   },
+  blockIfClosed() {
+    const notice = closedNotice();
+    if (notice.open) return false;
+    wx.showModal({ title: notice.title, content: notice.content, showCancel: false });
+    return true;
+  },
   confirmSheet() {
-    if (typeof isOpen === "function" && !isOpen()) {
-      wx.showModal({ title: "当前已打烊", content: statusText(), showCancel: false });
-      return;
-    }
+    if (this.blockIfClosed()) return;
     const food = this.data.sheetFood;
     const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
     const packKey = packs.join("|");
@@ -216,6 +224,7 @@ Page({
     this.setData({ drawer: open, sheet: false });
   },
   goCheckout() {
+    if (this.blockIfClosed()) return;
     const a = getApp().globalData.address;
     if (!a) {
       wx.navigateTo({ url: "/pages/address/address?next=checkout" });
