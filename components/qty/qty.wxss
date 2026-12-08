@@ -1,5 +1,4 @@
-.ops{display:flex;align-items:center;gap:16rpx}
-.op{width:52rpx;height:52rpx;border-radius:50%;text-align:center;line-height:52rpx;font-weight:800;font-size:32rpx}
-.op.plus{background:#111;color:#ffd400}
-.op.minus{background:#fff;color:#111;border:2rpx solid #111;line-height:48rpx}
-.n{min-width:36rpx;text-align:center;font-weight:700}
+.ops{display:flex;align-items:center;gap:12rpx}
+.op{width:48rpx;height:48rpx;border-radius:50%;background:#111;color:#ffd400;display:flex;align-items:center;justify-content:center;font-weight:900}
+.op.minus{background:#eee;color:#333}
+.n{min-width:40rpx;text-align:center;font-weight:700}
