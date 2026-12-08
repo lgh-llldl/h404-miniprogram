@@ -1,27 +1,49 @@
-<view class="page">
-  <view class="banner" wx:if="{{from==='checkout'}}">点一张券，返回结算</view>
-  <view class="card wallet {{walletKind}}">
-    <view class="name">{{walletTitle}}</view>
-    <view class="muted">{{walletSub}}</view>
+<view class="page warm">
+  <view class="hero">
+    <view class="hero-kicker">H404 卡包</view>
+    <view class="hero-title">领券 · 结算再选</view>
+    <view class="hero-sub">卡券由班长核销 · 当面交履约优先</view>
   </view>
+
+  <view class="banner lift" wx:if="{{from==='checkout'}}">点一张券，返回结算</view>
+
+  <view class="card wallet {{walletKind}} {{from==='checkout'?'':'lift'}}">
+    <view class="wallet-l">
+      <view class="wallet-ico">券</view>
+      <view>
+        <view class="wallet-t">{{walletTitle}}</view>
+        <view class="muted">{{walletSub}}</view>
+      </view>
+    </view>
+    <view class="wallet-n" wx:if="{{walletLeft>0}}">{{walletLeft}}<text class="wallet-u">张</text></view>
+  </view>
+
   <view class="card empty" wx:if="{{coupons.length===0}}">
+    <view class="empty-ico">券</view>
     <view class="name">现在没有可领的券</view>
     <view class="muted">有新券时会出现在这里 · {{tasteLine}}</view>
-    <view class="btn-primary" style="margin-top:24rpx" bindtap="goMenu">先去点餐</view>
+    <view class="btn-primary empty-btn" bindtap="goMenu">先去点餐</view>
   </view>
+
   <view class="card coupon {{item.selected?'sel':''}}" wx:for="{{coupons}}" wx:key="id" data-cid="{{item.id}}" bindtap="select">
+    <view class="stub">
+      <view class="stub-tag">{{item.tag}}</view>
+    </view>
     <view class="left">
       <view class="name">{{item.title}}</view>
       <view class="muted">{{item.desc}}</view>
-      <view class="tag">{{item.tag}}</view>
+      <view class="sel-flag" wx:if="{{item.selected}}">结算使用中</view>
     </view>
     <view class="right">
       <view class="btn {{item.claimed?'off':''}}" data-id="{{item.id}}" catchtap="claim">{{item.claimed?'已领':'领取'}}</view>
       <view class="btn use" data-cid="{{item.id}}" catchtap="select">{{item.selected?'使用中':'选用'}}</view>
     </view>
   </view>
-  <view class="btn-ghost" style="margin:24rpx" bindtap="clearSelect" wx:if="{{selectedId}}">不使用优惠券</view>
-  <view class="btn-ghost" style="margin:24rpx" bindtap="claimAll" wx:if="{{walletLeft>0}}">一键领取</view>
-  <view class="btn-primary" style="margin:24rpx" bindtap="goMenu" wx:if="{{walletKind!=='none'}}">用券去点餐</view>
-  <view class="note muted">卡券由班长核销 · 当面交履约优先</view>
+
+  <view class="btn-row" wx:if="{{selectedId || walletLeft>0}}">
+    <view class="btn-ghost" bindtap="clearSelect" wx:if="{{selectedId}}">不使用优惠券</view>
+    <view class="btn-ghost" bindtap="claimAll" wx:if="{{walletLeft>0}}">一键领取</view>
+  </view>
+  <view class="btn-primary" bindtap="goMenu" wx:if="{{walletKind!=='none'}}">用券去点餐</view>
+  <view class="note muted">先领取，结算时再选用一张 · 不会自动扣款</view>
 </view>

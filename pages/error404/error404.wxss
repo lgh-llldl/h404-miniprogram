@@ -1,3 +1,14 @@
-.center{text-align:center;padding:80rpx 32rpx}
-.big{font-size:96rpx;font-weight:900}
-.btn-primary{margin-top:32rpx}
+@import "../../styles/warm-sub.wxss";
+
+.center { text-align: center; padding: 56rpx 32rpx 36rpx; }
+.big {
+  font-size: 140rpx;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: 6rpx;
+  color: #c1272d;
+}
+.name { margin-top: 12rpx; font-size: 34rpx; font-weight: 900; color: #2a1d1e; }
+.tip-line { margin-top: 10rpx; }
+.center .btn-primary { margin: 36rpx 24rpx 0; }
+.center .btn-ghost { margin: 20rpx 24rpx 0; }

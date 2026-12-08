@@ -1,8 +1,16 @@
-<view class="card center">
-  <view class="big">404</view>
-  <view class="name">页面崩溃了</view>
-  <view class="muted">{{tip}}
-  <view class="muted">{{dormTip}}</view></view>
-  <view class="btn-primary" bindtap="goHome">回首页</view>
-  <view class="btn-ghost" style="margin:24rpx" bindtap="goPackaging">看履约说明</view>
+<view class="page warm">
+  <view class="hero">
+    <view class="hero-kicker">H404 宿舍专送</view>
+    <view class="hero-title">这一页走丢了</view>
+    <view class="hero-sub">别慌，热食照样到床</view>
+  </view>
+
+  <view class="card lift center">
+    <view class="big">404</view>
+    <view class="name">页面崩溃了</view>
+    <view class="muted tip-line">{{tip}}</view>
+    <view class="muted tip-line">{{dormTip}}</view>
+    <view class="btn-primary" bindtap="goHome">回首页</view>
+    <view class="btn-ghost" bindtap="goPackaging">看履约说明</view>
+  </view>
 </view>
