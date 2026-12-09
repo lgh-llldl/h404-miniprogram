@@ -4,6 +4,8 @@ const { claimedCount } = require("../../data/coupons");
 const { getRecentFoods } = require("../../utils/recent");
 const { shareCard } = require("../../utils/share");
 const { toMenu, toGoods } = require("../../utils/nav");
+const { normalizeRoom } = require("../../utils/place");
+const { startReorder } = require("../../utils/reorder");
 
 function readChrome() {
   let statusBar = 20;
@@ -60,10 +62,11 @@ Page({
     const coupons = claimedCount();
     const orders = wx.getStorageSync("h404_orders") || [];
     const recent = getRecentFoods();
-    const bound = !!(a && a.dorm && a.room && a.bed);
+    const room = a ? normalizeRoom(a.room) : "";
+    const bound = !!(a && a.dorm && room && a.bed);
     const last = orders[0] || null;
     this.setData({
-      dormText: bound ? a.dorm + " · " + a.room + "室 · " + a.bed : "未绑定宿舍床位 · 点此设置",
+      dormText: bound ? a.dorm + " · " + room + "室 · " + a.bed : "未绑定宿舍床位 · 点此设置",
       nightHint: hour >= 21 || hour < 5,
       couponCount: coupons,
       hoursText: statusText(hour),
@@ -99,11 +102,7 @@ Page({
     return shareCard("home");
   },
   reorderLast() {
-    const o = this.data.lastOrder;
-    if (!o) return;
-    getApp().saveCart((o.items || []).slice());
-    if (o.address) getApp().saveAddress(o.address);
-    wx.navigateTo({ url: "/pages/checkout/checkout" });
+    startReorder(this.data.lastOrder);
   },
   reorderOrOrders() {
     if (this.data.lastOrder) this.reorderLast();

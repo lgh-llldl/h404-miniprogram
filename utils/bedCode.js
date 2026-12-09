@@ -1,12 +1,10 @@
 const { STUDENT_STEPS } = require("./handoff");
 const { maskPhone } = require("./format");
+const { previewPlace } = require("./place");
 
 function bedPlace(address) {
-  if (!address || !address.dorm) return "";
-  const room = String(address.room || "").trim();
-  const bed = String(address.bed || "").trim();
-  if (!room || !bed) return "";
-  return address.dorm + " " + room + "室 " + bed;
+  if (!address) return "";
+  return previewPlace(address.dorm, address.room, address.bed);
 }
 
 function bedCodeView(address, phone) {

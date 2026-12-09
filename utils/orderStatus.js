@@ -55,6 +55,14 @@ function emptyListCopy(filter, totalCount) {
   return { title: "还没有订单", sub: "点一单，当面交到床位" };
 }
 
+function repeatTicket(latest, next, now) {
+  if (!latest || !next) return false;
+  if (String(latest.orderId || "") !== String(next.orderId || "")) return false;
+  if (String(latest.text || "") !== String(next.text || "")) return false;
+  const gap = Number(now) - Number(latest.createdAt);
+  return gap >= 0 && gap < 3000;
+}
+
 module.exports = {
   STATUS,
   FLOW_KEYS,
@@ -64,5 +72,6 @@ module.exports = {
   nextStatus,
   progressHint,
   missingOrderCopy,
-  emptyListCopy
+  emptyListCopy,
+  repeatTicket
 };

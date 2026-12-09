@@ -41,4 +41,25 @@ function confirmLines(input) {
   ];
 }
 
-module.exports = { checkoutReady, confirmLines };
+function payGate(state) {
+  const src = state || {};
+  if (src.locked || src.paid) return { ok: false, reason: "locked" };
+  if (!src.open) return { ok: false, reason: "closed" };
+  if (!(Number(src.count) > 0)) return { ok: false, reason: "empty" };
+  return { ok: true, reason: "" };
+}
+
+/** Cap the coupon at the goods subtotal so the bill still adds up. */
+function settleBill(subtotal, off) {
+  const subCents = Math.round((Number(subtotal) || 0) * 100);
+  const safeSub = subCents > 0 ? subCents : 0;
+  const offCents = Math.round((Number(off) || 0) * 100);
+  const cut = offCents > 0 ? Math.min(safeSub, offCents) : 0;
+  return {
+    subtotal: (safeSub / 100).toFixed(2),
+    couponOff: cut / 100,
+    pay: ((safeSub - cut) / 100).toFixed(2)
+  };
+}
+
+module.exports = { checkoutReady, confirmLines, payGate, settleBill };
