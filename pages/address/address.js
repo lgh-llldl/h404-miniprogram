@@ -2,7 +2,8 @@ const { randomTip } = require("../../data/tips");
 const taste = require("../../utils/taste");
 const { statusText } = require("../../utils/hours");
 const { dorms } = require("../../data/dorms");
-const { BED_PRESETS, previewPlace, missingField } = require("../../utils/place");
+const { BED_PRESETS, previewPlace, missingField, normalizeRoom, normalizePhone } = require("../../utils/place");
+const { addressExit } = require("../../utils/nav");
 Page({
   onShow(){ this.setData({ hoursText: statusText(), tip: randomTip() }); },
   data: {
@@ -50,27 +51,31 @@ Page({
     this.setData({ phone: e.detail.value });
   },
   save() {
-    const { dorms, dormIndex, next } = this.data;
-    const room = String(this.data.room || "").trim();
+    const { dorms, next } = this.data;
+    let dormIndex = Number(this.data.dormIndex);
+    if (!dorms[dormIndex]) dormIndex = 0;
+    const room = normalizeRoom(this.data.room);
     const bed = String(this.data.bed || "").trim();
-    const phone = String(this.data.phone || "").trim();
+    const phone = normalizePhone(this.data.phone);
     const why = missingField(room, bed, phone);
     if (why) {
       wx.showToast({ title: why, icon: "none" });
       return;
     }
-    const address = {
-      dorm: dorms[dormIndex],
-      room: String(room).trim(),
-      bed: String(bed).trim(),
-      phone: String(phone).trim()
-    };
+    const address = { dorm: dorms[dormIndex], room: room, bed: bed, phone: phone };
     getApp().saveAddress(address);
-    if (next === "checkout") {
+    const pages = typeof getCurrentPages === "function" ? getCurrentPages() : [];
+    const prev = pages.length >= 2 ? pages[pages.length - 2] : null;
+    const exit = addressExit(next, prev && prev.route);
+    if (exit === "redirect") {
       wx.redirectTo({ url: "/pages/checkout/checkout" });
-    } else {
-      wx.showToast({ title: "已保存 · " + taste.delivery, icon: "none" });
-      setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/profile/profile" }) }), 400);
+      return;
     }
+    if (exit === "back") {
+      wx.navigateBack();
+      return;
+    }
+    wx.showToast({ title: "已保存 · " + taste.delivery, icon: "none" });
+    setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/profile/profile" }) }), 400);
   }
 });

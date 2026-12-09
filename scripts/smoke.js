@@ -367,4 +367,106 @@ theme.decors.forEach((decor) => {
   const tag = wxml.slice(tagStart, wxml.indexOf(">", wed) + 1);
   assert.ok(tag.indexOf('data-id="bucket-4"') > 0, "middle product-ad slide (星期三桶 39.9) opens bucket-4");
 }
+const search = require("../utils/search");
+let hist = [];
+["四", "四人", "四人桶"].forEach((step) => {
+  const view = search.filterCategories(categories, step);
+  assert.ok(view.some((c) => c.foods.some((f) => f.id === "bucket-4")), step);
+});
+assert.deepStrictEqual(hist, []);
+hist = search.rememberSearch(hist, "四人桶");
+assert.deepStrictEqual(hist, ["四人桶"]);
+hist = search.rememberSearch(hist, "四人桶");
+assert.deepStrictEqual(hist, ["四人桶"]);
+hist = search.rememberSearch(hist, "薯条");
+assert.deepStrictEqual(hist, ["薯条", "四人桶"]);
+assert.deepStrictEqual(search.rememberSearch(hist, "  "), hist);
+assert.strictEqual(search.rememberSearch(["a", "b", "c", "d", "e", "f"], "g").length, 6);
+assert.strictEqual(search.filterCategories(categories, "没有这道菜xyz").length, 0);
+const menuJs = read("pages/menu/menu.js");
+const menuWxml = read("pages/menu/menu.wxml");
+function sliceFn(src, name, next) {
+  const start = src.indexOf(name);
+  const end = src.indexOf(next, start + name.length);
+  assert.ok(start >= 0 && end > start, name);
+  return src.slice(start, end);
+}
+assert.ok(!sliceFn(menuJs, "tapHist(e)", "clearSearch(").includes("setStorageSync"));
+assert.ok(!sliceFn(menuJs, "onSearch(e)", "onSearchConfirm(e)").includes("setStorageSync"));
+assert.ok(sliceFn(menuJs, "onSearchConfirm(e)", "onListScroll(").includes("h404_search"));
+assert.ok(menuWxml.includes('bindinput="onSearch"'));
+assert.ok(menuWxml.includes('bindconfirm="onSearchConfirm"'));
+const { MAX_QTY, cloneLines } = require("../utils/cart");
+let capped = upsert([], { id: "solo", name: "独行盒", price: 10.99, num: 200 });
+assert.strictEqual(qtyOf(capped, "solo"), MAX_QTY);
+capped = changeQty(capped, "solo", 1);
+assert.strictEqual(qtyOf(capped, "solo"), MAX_QTY);
+capped = changeQty(capped, "solo", NaN);
+assert.strictEqual(qtyOf(capped, "solo"), MAX_QTY);
+const poisoned = [{ id: "solo", cartKey: "solo", price: 10.99, num: NaN }];
+assert.strictEqual(calcTotal(poisoned), 0);
+assert.strictEqual(changeQty(poisoned, "solo", -1).length, 0);
+const sourceLines = [{ id: "a", num: 1, packs: ["酱"] }];
+const clonedLines = cloneLines(sourceLines);
+clonedLines[0].num = 9;
+clonedLines[0].packs.push("贴");
+assert.strictEqual(sourceLines[0].num, 1);
+assert.deepStrictEqual(sourceLines[0].packs, ["酱"]);
+const bill = gate.settleBill(1.99, 2);
+assert.strictEqual(bill.subtotal, "1.99");
+assert.strictEqual(bill.couponOff, 1.99);
+assert.strictEqual(bill.pay, "0.00");
+assert.strictEqual(gate.settleBill(39.9, 2).pay, "37.90");
+assert.strictEqual(gate.settleBill(39.9, 2).couponOff, 2);
+assert.strictEqual(gate.settleBill(39.9, 0).pay, "39.90");
+assert.strictEqual(gate.settleBill(19.9 * 3, 2).subtotal, "59.70");
+assert.strictEqual(gate.settleBill(19.9 * 3, 2).pay, "57.70");
+assert.strictEqual(gate.payGate({ locked: true, open: true, count: 2 }).reason, "locked");
+assert.strictEqual(gate.payGate({ open: false, count: 2 }).reason, "closed");
+assert.strictEqual(gate.payGate({ open: true, count: 0 }).reason, "empty");
+assert.strictEqual(gate.payGate({ open: true, count: 1 }).ok, true);
+const checkoutJs = read("pages/checkout/checkout.js");
+const payAt = checkoutJs.indexOf("pay() {");
+const lockAt = checkoutJs.indexOf("this._payLock = true", payAt);
+const confirmAt = checkoutJs.indexOf("确认交到这张床", payAt);
+assert.ok(lockAt > payAt && lockAt < confirmAt, "pay lock is set before the confirm dialog");
+assert.ok(checkoutJs.includes("if (this._paid) return;"));
+assert.strictEqual(place.previewPlace("1号楼", "312室", "上铺A"), "1号楼 312室 上铺A");
+assert.strictEqual(place.previewPlace("1号楼", "312房间", "上铺A"), "1号楼 312室 上铺A");
+assert.strictEqual(place.missingField("312房间", "上铺A", "+86 138-0013-8000"), "");
+assert.strictEqual(place.missingField("3a室", "上铺A", "13800138000"), "寝室号用 3 到 4 位数字");
+assert.strictEqual(place.placeLine({ dorm: "1号楼", room: "312室", bed: "上铺A" }), "1号楼 312室 上铺A");
+assert.strictEqual(nav.addressExit("checkout", "pages/checkout/checkout"), "back");
+assert.strictEqual(nav.addressExit("checkout", "pages/menu/menu"), "redirect");
+assert.strictEqual(nav.addressExit("", "pages/profile/profile"), "toast-back");
+assert.strictEqual(handoff.captainMissing("312 · 上铺A", "+86 138-0013-8000"), "");
+assert.strictEqual(bed.bedPlace({ dorm: "1号楼", room: "312室", bed: "上铺A" }), "1号楼 312室 上铺A");
+const messyBed = profileCopy({
+  orderCount: 1,
+  couponCount: 0,
+  ticketCount: 0,
+  address: { dorm: "2号楼", room: "405室", bed: "下铺B" }
+});
+assert.strictEqual(messyBed.bedText, "2号楼 405室 下铺B");
+assert.strictEqual(status.repeatTicket(
+  { orderId: "H1", text: "少薯条", createdAt: 1000 },
+  { orderId: "H1", text: "少薯条", createdAt: 2000 },
+  2000
+), true);
+assert.strictEqual(status.repeatTicket(
+  { orderId: "H1", text: "少薯条", createdAt: 1000 },
+  { orderId: "H1", text: "少酱", createdAt: 1500 },
+  1500
+), false);
+const reorder = require("../utils/reorder");
+assert.strictEqual(reorder.reorderMode(0, 2), "replace");
+assert.strictEqual(reorder.reorderMode(1, 2), "confirm");
+assert.strictEqual(reorder.reorderMode(1, 0), "empty");
+[
+  search.rememberSearch(["四人桶"], "薯条").join(""),
+  bill.pay,
+  place.missingField("312房间", "上铺A", "123")
+].forEach((s) => {
+  assert.ok(!/肯德基|KFC|kfc/.test(String(s)));
+});
 console.log("smoke ok");

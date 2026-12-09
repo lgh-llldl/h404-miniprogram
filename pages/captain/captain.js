@@ -2,6 +2,7 @@ const { randomTip } = require("../../data/tips");
 const taste = require("../../utils/taste");
 const { dorms } = require("../../data/dorms");
 const { CAPTAIN_DUTIES, captainMissing } = require("../../utils/handoff");
+const { normalizePhone } = require("../../utils/place");
 const { shareCard } = require("../../utils/share");
 const { fitToast } = require("../../utils/toast");
 Page({
@@ -22,7 +23,7 @@ Page({
   submit(){
     const { dorms, dormIndex } = this.data;
     const bed = String(this.data.bed || "").trim();
-    const phone = String(this.data.phone || "").trim();
+    const phone = normalizePhone(this.data.phone);
     const why = String(this.data.why || "").trim();
     const whyMissing = captainMissing(bed, phone);
     if (whyMissing) {

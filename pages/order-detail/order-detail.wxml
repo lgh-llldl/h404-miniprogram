@@ -28,7 +28,7 @@
 
   <view class="card">
     <view class="h">商品</view>
-    <view class="line" wx:for="{{order.items}}" wx:key="id">{{item.emoji || ''}} {{item.name}} × {{item.num}}</view>
+    <view class="line" wx:for="{{order.items}}" wx:key="lineKey">{{item.emoji || ''}} {{item.name}} × {{item.num}}</view>
     <view class="muted" wx:if="{{packsText}}">分装：{{packsText}}</view>
     <view class="muted" wx:if="{{order.note}}">备注：{{order.note}}</view>
     <view class="muted" wx:if="{{order.coupon}}">券：{{order.coupon}}<text wx:if="{{order.couponOff}}"> -¥{{order.couponOff}}</text></view>

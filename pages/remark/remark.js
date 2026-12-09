@@ -32,7 +32,10 @@ Page({
     const pages = getCurrentPages();
     const prev = pages[pages.length - 2];
     const note = (this.data.note || "").trim() || taste.delivery;
-    if (prev) prev.setData({ note: note });
+    if (prev) {
+      prev._pendingNote = note;
+      prev.setData({ note: note });
+    }
     wx.navigateBack();
   }
 });
