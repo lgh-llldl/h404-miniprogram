@@ -1,3 +1,5 @@
+const { normalizePhone } = require("./place");
+
 /** What a student or floor captain does when the rider arrives. */
 
 const STUDENT_STEPS = [
@@ -15,7 +17,7 @@ const CAPTAIN_DUTIES = [
 
 function captainMissing(bed, phone) {
   if (!String(bed || "").trim()) return "写下寝室和床位，如 312 · 上铺A";
-  if (!/^1\d{10}$/.test(String(phone || "").trim())) return "手机号要 11 位，班长联系用";
+  if (!/^1\d{10}$/.test(normalizePhone(phone))) return "手机号要 11 位，班长联系用";
   return "";
 }
 

@@ -48,4 +48,12 @@ function toTab(path) {
   wx.switchTab({ url: path });
 }
 
-module.exports = { menuUrl, goodsUrl, cartUrl, menuBackDelta, toMenu, toGoods, toCart, toTab };
+/** After saving a bed: don't stack a second checkout on top of the one already open. */
+function addressExit(next, prevRoute) {
+  if (String(next || "") !== "checkout") return "toast-back";
+  const route = String(prevRoute || "").replace(/^\//, "");
+  if (route.indexOf("pages/checkout/checkout") === 0) return "back";
+  return "redirect";
+}
+
+module.exports = { menuUrl, goodsUrl, cartUrl, menuBackDelta, toMenu, toGoods, toCart, toTab, addressExit };

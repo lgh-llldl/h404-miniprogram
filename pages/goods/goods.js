@@ -1,5 +1,5 @@
 const { findFood, packagingOptions } = require("../../data/menu");
-const { upsert } = require("../../utils/cart");
+const { MAX_QTY, upsert } = require("../../utils/cart");
 const { closedNotice } = require("../../utils/hours");
 const { pushRecentFood } = require("../../utils/recent");
 const { describeGoods } = require("../../utils/goodsState");
@@ -58,6 +58,10 @@ Page({
     this.setData({ num, line: (num * Number(this.data.food.price)).toFixed(2) });
   },
   plus() {
+    if (this.data.num >= MAX_QTY) {
+      wx.showToast({ title: "最多" + MAX_QTY + "份", icon: "none" });
+      return;
+    }
     const num = this.data.num + 1;
     this.setData({ num, line: (num * Number(this.data.food.price)).toFixed(2) });
   },
@@ -70,16 +74,20 @@ Page({
     toMenu();
   },
   add() {
-    if (!this.data.food) return;
+    if (this._adding || !this.data.food) return;
     const notice = closedNotice();
     if (!notice.open) {
       wx.showModal({ title: notice.title, content: notice.content, showCancel: false });
       return;
     }
+    this._adding = true;
     const food = this.data.food;
     const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
     const cartKey = food.id + "::" + packs.join("|");
     const app = getApp();
+    const before = (app.globalData.cart || []).find((x) => (x.cartKey || x.id) === cartKey);
+    const beforeNum = before ? Number(before.num) || 0 : 0;
+    const capped = beforeNum + this.data.num > MAX_QTY;
     const cart = upsert(app.globalData.cart.slice(), {
       id: food.id,
       cartKey,
@@ -92,7 +100,10 @@ Page({
     app.saveCart(cart);
     pushRecentFood(food);
     try { wx.vibrateShort({ type: "light" }); } catch (e) {}
-    wx.showToast({ title: fitToast("已加入", "success"), icon: "success" });
+    wx.showToast({
+      title: capped ? "最多" + MAX_QTY + "份" : fitToast("已加入", "success"),
+      icon: capped ? "none" : "success"
+    });
     setTimeout(() => wx.navigateBack({ fail: () => toMenu() }), 400);
   }
 });

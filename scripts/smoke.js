@@ -245,8 +245,19 @@ assert.ok(homeWxml.indexOf("class=\"promo\"") > homeWxml.indexOf("class=\"member
 assert.ok(homeWxml.indexOf("class=\"member\"") > homeWxml.indexOf("class=\"features\""));
 assert.ok(homeWxml.indexOf("class=\"features\"") > homeWxml.indexOf("class=\"fulfill\""));
 assert.ok(homeWxml.indexOf("class=\"fulfill\"") > homeWxml.indexOf("class=\"hero\""));
-assert.ok(!/scroll-x/.test(homeWxml));
-assert.ok(!/<swiper/.test(homeWxml));
+const rootOpen = homeWxml.slice(0, homeWxml.indexOf(">") + 1);
+assert.ok(/^<view\s+class="page"/.test(homeWxml.trim()), "page root is a view");
+assert.ok(/class="page"/.test(rootOpen));
+assert.ok(!/scroll-x/.test(rootOpen), "page root is not a horizontal rail");
+assert.ok(!/<swiper/.test(rootOpen), "page root is not a swiper");
+assert.ok(!/<scroll-view/.test(rootOpen), "page root is not a scroll-view");
+assert.ok(!/ui-hero/.test(rootOpen), "page root is not ui-hero");
+assert.ok(homeWxml.indexOf("<swiper") > homeWxml.indexOf("class=\"page\""), "swiper stays inside the page");
+assert.ok(/<swiper[\s\S]*<\/swiper>/.test(homeWxml));
+assert.ok(/<swiper-item/.test(homeWxml));
+assert.ok(!/<scroll-view[^>]*class="page"/.test(homeWxml));
+assert.ok(!/overflow-x:\s*(auto|scroll)/.test(homeWxss));
+assert.ok(!/\.page\s*\{[^}]*translateX/.test(homeWxss));
 assert.ok(/overflow-x:\s*hidden/.test(homeWxss));
 assert.ok(/touch-action:\s*pan-y/.test(homeWxss));
 assert.ok(/@keyframes\s+drift/.test(homeWxss));
@@ -254,4 +265,208 @@ assert.ok(/@keyframes\s+approach/.test(homeWxss));
 assert.ok(homeJs.indexOf("selected: 0") > 0);
 assert.ok(homeJs.indexOf('toMenu("wed")') > 0);
 assert.ok(homeJs.indexOf('toMenu("combo")') > 0);
+
+const path = require("path");
+const root = path.join(__dirname, "..");
+const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
+const appJson = JSON.parse(read("app.json"));
+assert.strictEqual(appJson.style, "v2");
+assert.strictEqual(appJson.tabBar.custom, true);
+assert.deepStrictEqual(appJson.tabBar.list.map((item) => item.pagePath), [
+  "pages/index/index",
+  "pages/play/play",
+  "pages/member/member",
+  "pages/orders/orders",
+  "pages/profile/profile"
+]);
+[
+  ["pages/index/index.js", "selected: 0"],
+  ["pages/play/play.js", "selected: 1"],
+  ["pages/member/member.js", "selected: 2"],
+  ["pages/orders/orders.js", "selected: 3"],
+  ["pages/profile/profile.js", "selected: 4"]
+].forEach(([rel, needle]) => {
+  const src = read(rel);
+  assert.ok(src.includes("this.getTabBar().setData"), rel);
+  assert.ok(src.includes(needle), rel);
+});
+const tabWxml = read("custom-tab-bar/index.wxml");
+["/pages/index/index", "/pages/play/play", "/pages/member/member", "/pages/orders/orders", "/pages/profile/profile"].forEach((p) => {
+  assert.ok(tabWxml.includes(p), p);
+});
+assert.ok(tabWxml.includes("switchTab"));
+const surfaces = [
+  "pages/play/play.wxml",
+  "pages/member/member.wxml",
+  "pages/orders/orders.wxml",
+  "pages/profile/profile.wxml",
+  "custom-tab-bar/index.wxml",
+  "styles/food-tab.wxss"
+];
+surfaces.forEach((rel) => {
+  assert.ok(!/肯德基|KFC|kfc/.test(read(rel)), rel);
+});
+assert.strictEqual((read("pages/member/member.wxml").match(/<button/g) || []).length, 1);
+assert.ok(read("pages/member/member.wxml").includes('open-type="share"'));
+["pages/play/play.wxml", "pages/orders/orders.wxml", "pages/profile/profile.wxml", "custom-tab-bar/index.wxml"].forEach((rel) => {
+  assert.strictEqual((read(rel).match(/<button/g) || []).length, 0, rel);
+});
+const theme = require("../utils/theme");
+const tokenWxss = fs.readFileSync(require("path").join(__dirname, "../styles/tokens.wxss"), "utf8");
+const patternWxss = fs.readFileSync(require("path").join(__dirname, "../styles/patterns.wxss"), "utf8");
+const appWxss = fs.readFileSync(require("path").join(__dirname, "../app.wxss"), "utf8");
+Object.keys(theme.cssVars).forEach((name) => {
+  assert.ok(tokenWxss.indexOf(theme.cssDecl(name)) >= 0, theme.cssDecl(name));
+});
+["--h404-red: #e10613;", "--h404-cream: #fff6f2;", "--h404-promo: #2a1214;", "--h404-blush: #ffe4dc;", "--h404-promo-ink: #fff6f1;"].forEach((line) => {
+  assert.ok(tokenWxss.indexOf(line) >= 0, line);
+});
+theme.BLOCKED_HEX.forEach((hex) => {
+  assert.ok(tokenWxss.toUpperCase().indexOf(hex) < 0, hex);
+  assert.ok(theme.themeBlob().toUpperCase().indexOf(hex) < 0, hex);
+});
+assert.ok(!theme.BANNED.test(theme.themeBlob()));
+assert.ok(appWxss.indexOf("styles/tokens.wxss") >= 0);
+assert.ok(appWxss.indexOf(".btn-order") >= 0);
+assert.ok(appWxss.indexOf(".promo-dark") >= 0);
+const slots = theme.homeSlots();
+assert.strictEqual(slots.swipe, true);
+slots.fulfill.forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
+slots.features.forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
+assert.ok(homeWxml.indexOf(slots.promoKicker) > 0);
+assert.ok(homeWxml.indexOf(slots.promoTitle) > 0);
+assert.ok(homeWxml.indexOf("ui-hero") === -1 || homeWxml.indexOf("ui-hero") > homeWxml.indexOf("class=\"page\""));
+assert.strictEqual(theme.colors.red, "#e10613");
+assert.strictEqual(theme.colors.cream, "#fff6f2");
+assert.strictEqual(theme.colors.promo, "#2a1214");
+assert.strictEqual(theme.colors.gold, "#f0b429");
+assert.strictEqual(theme.gradientCss("missing"), theme.cssVars["grad-night"]);
+assert.strictEqual(theme.decorAt(0).id, "lantern");
+theme.patterns.forEach((pattern) => {
+  pattern.classes.forEach((cls) => assert.ok(patternWxss.indexOf("." + cls) >= 0, cls));
+});
+theme.decors.forEach((decor) => {
+  const svgPath = require("path").join(__dirname, "../assets/decor", decor.id + ".svg");
+  const svg = fs.readFileSync(svgPath, "utf8");
+  assert.ok(svg.indexOf("<svg") >= 0);
+  assert.ok(!theme.BANNED.test(svg + decor.note));
+});
+["ui-hero", "ui-chips", "ui-modes", "ui-features", "ui-member", "ui-promo", "ui-product", "hero-deco"].forEach((name) => {
+  assert.ok(fs.existsSync(require("path").join(__dirname, "../components", name, name + ".wxml")), name);
+});
+// Home fixes (2026-12-08 16:20): bottom clearance above custom tab bar, middle ad slide opens bucket-4.
+{
+  const fsx = require("fs");
+  const px = require("path");
+  const wxss = fsx.readFileSync(px.join(__dirname, "../pages/index/index.wxss"), "utf8");
+  const wxml = fsx.readFileSync(px.join(__dirname, "../pages/index/index.wxml"), "utf8");
+  assert.ok(/\.page\s*\{[^}]*padding-bottom:\s*calc\(140rpx \+ env\(safe-area-inset-bottom\)\)/.test(wxss), "home .page clears the 110rpx tab bar");
+  const wed = wxml.indexOf('tone-wed"');
+  assert.ok(wed > 0);
+  const tagStart = wxml.lastIndexOf("<view", wed);
+  const tag = wxml.slice(tagStart, wxml.indexOf(">", wed) + 1);
+  assert.ok(tag.indexOf('data-id="bucket-4"') > 0, "middle product-ad slide (星期三桶 39.9) opens bucket-4");
+}
+const search = require("../utils/search");
+let hist = [];
+["四", "四人", "四人桶"].forEach((step) => {
+  const view = search.filterCategories(categories, step);
+  assert.ok(view.some((c) => c.foods.some((f) => f.id === "bucket-4")), step);
+});
+assert.deepStrictEqual(hist, []);
+hist = search.rememberSearch(hist, "四人桶");
+assert.deepStrictEqual(hist, ["四人桶"]);
+hist = search.rememberSearch(hist, "四人桶");
+assert.deepStrictEqual(hist, ["四人桶"]);
+hist = search.rememberSearch(hist, "薯条");
+assert.deepStrictEqual(hist, ["薯条", "四人桶"]);
+assert.deepStrictEqual(search.rememberSearch(hist, "  "), hist);
+assert.strictEqual(search.rememberSearch(["a", "b", "c", "d", "e", "f"], "g").length, 6);
+assert.strictEqual(search.filterCategories(categories, "没有这道菜xyz").length, 0);
+const menuJs = read("pages/menu/menu.js");
+const menuWxml = read("pages/menu/menu.wxml");
+function sliceFn(src, name, next) {
+  const start = src.indexOf(name);
+  const end = src.indexOf(next, start + name.length);
+  assert.ok(start >= 0 && end > start, name);
+  return src.slice(start, end);
+}
+assert.ok(!sliceFn(menuJs, "tapHist(e)", "clearSearch(").includes("setStorageSync"));
+assert.ok(!sliceFn(menuJs, "onSearch(e)", "onSearchConfirm(e)").includes("setStorageSync"));
+assert.ok(sliceFn(menuJs, "onSearchConfirm(e)", "onListScroll(").includes("h404_search"));
+assert.ok(menuWxml.includes('bindinput="onSearch"'));
+assert.ok(menuWxml.includes('bindconfirm="onSearchConfirm"'));
+const { MAX_QTY, cloneLines } = require("../utils/cart");
+let capped = upsert([], { id: "solo", name: "独行盒", price: 10.99, num: 200 });
+assert.strictEqual(qtyOf(capped, "solo"), MAX_QTY);
+capped = changeQty(capped, "solo", 1);
+assert.strictEqual(qtyOf(capped, "solo"), MAX_QTY);
+capped = changeQty(capped, "solo", NaN);
+assert.strictEqual(qtyOf(capped, "solo"), MAX_QTY);
+const poisoned = [{ id: "solo", cartKey: "solo", price: 10.99, num: NaN }];
+assert.strictEqual(calcTotal(poisoned), 0);
+assert.strictEqual(changeQty(poisoned, "solo", -1).length, 0);
+const sourceLines = [{ id: "a", num: 1, packs: ["酱"] }];
+const clonedLines = cloneLines(sourceLines);
+clonedLines[0].num = 9;
+clonedLines[0].packs.push("贴");
+assert.strictEqual(sourceLines[0].num, 1);
+assert.deepStrictEqual(sourceLines[0].packs, ["酱"]);
+const bill = gate.settleBill(1.99, 2);
+assert.strictEqual(bill.subtotal, "1.99");
+assert.strictEqual(bill.couponOff, 1.99);
+assert.strictEqual(bill.pay, "0.00");
+assert.strictEqual(gate.settleBill(39.9, 2).pay, "37.90");
+assert.strictEqual(gate.settleBill(39.9, 2).couponOff, 2);
+assert.strictEqual(gate.settleBill(39.9, 0).pay, "39.90");
+assert.strictEqual(gate.settleBill(19.9 * 3, 2).subtotal, "59.70");
+assert.strictEqual(gate.settleBill(19.9 * 3, 2).pay, "57.70");
+assert.strictEqual(gate.payGate({ locked: true, open: true, count: 2 }).reason, "locked");
+assert.strictEqual(gate.payGate({ open: false, count: 2 }).reason, "closed");
+assert.strictEqual(gate.payGate({ open: true, count: 0 }).reason, "empty");
+assert.strictEqual(gate.payGate({ open: true, count: 1 }).ok, true);
+const checkoutJs = read("pages/checkout/checkout.js");
+const payAt = checkoutJs.indexOf("pay() {");
+const lockAt = checkoutJs.indexOf("this._payLock = true", payAt);
+const confirmAt = checkoutJs.indexOf("确认交到这张床", payAt);
+assert.ok(lockAt > payAt && lockAt < confirmAt, "pay lock is set before the confirm dialog");
+assert.ok(checkoutJs.includes("if (this._paid) return;"));
+assert.strictEqual(place.previewPlace("1号楼", "312室", "上铺A"), "1号楼 312室 上铺A");
+assert.strictEqual(place.previewPlace("1号楼", "312房间", "上铺A"), "1号楼 312室 上铺A");
+assert.strictEqual(place.missingField("312房间", "上铺A", "+86 138-0013-8000"), "");
+assert.strictEqual(place.missingField("3a室", "上铺A", "13800138000"), "寝室号用 3 到 4 位数字");
+assert.strictEqual(place.placeLine({ dorm: "1号楼", room: "312室", bed: "上铺A" }), "1号楼 312室 上铺A");
+assert.strictEqual(nav.addressExit("checkout", "pages/checkout/checkout"), "back");
+assert.strictEqual(nav.addressExit("checkout", "pages/menu/menu"), "redirect");
+assert.strictEqual(nav.addressExit("", "pages/profile/profile"), "toast-back");
+assert.strictEqual(handoff.captainMissing("312 · 上铺A", "+86 138-0013-8000"), "");
+assert.strictEqual(bed.bedPlace({ dorm: "1号楼", room: "312室", bed: "上铺A" }), "1号楼 312室 上铺A");
+const messyBed = profileCopy({
+  orderCount: 1,
+  couponCount: 0,
+  ticketCount: 0,
+  address: { dorm: "2号楼", room: "405室", bed: "下铺B" }
+});
+assert.strictEqual(messyBed.bedText, "2号楼 405室 下铺B");
+assert.strictEqual(status.repeatTicket(
+  { orderId: "H1", text: "少薯条", createdAt: 1000 },
+  { orderId: "H1", text: "少薯条", createdAt: 2000 },
+  2000
+), true);
+assert.strictEqual(status.repeatTicket(
+  { orderId: "H1", text: "少薯条", createdAt: 1000 },
+  { orderId: "H1", text: "少酱", createdAt: 1500 },
+  1500
+), false);
+const reorder = require("../utils/reorder");
+assert.strictEqual(reorder.reorderMode(0, 2), "replace");
+assert.strictEqual(reorder.reorderMode(1, 2), "confirm");
+assert.strictEqual(reorder.reorderMode(1, 0), "empty");
+[
+  search.rememberSearch(["四人桶"], "薯条").join(""),
+  bill.pay,
+  place.missingField("312房间", "上铺A", "123")
+].forEach((s) => {
+  assert.ok(!/肯德基|KFC|kfc/.test(String(s)));
+});
 console.log("smoke ok");

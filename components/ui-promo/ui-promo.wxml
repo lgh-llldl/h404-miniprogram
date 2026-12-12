@@ -1,0 +1,27 @@
+<view class="h404-promo-list h404-theme">
+  <block wx:if="{{items.length}}">
+    <view
+      class="h404-promo tone-{{item.tone || 'promo'}}"
+      wx:for="{{items}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="onPick"
+    >
+      <hero-deco kind="{{item.decor || 'stripe'}}" />
+      <view class="h404-promo-tag" wx:if="{{item.tag}}">{{item.tag}}</view>
+      <view class="h404-promo-title">{{item.title}}</view>
+      <view class="h404-promo-sub">{{item.sub}}</view>
+    </view>
+  </block>
+  <view
+    wx:else
+    class="h404-promo tone-{{tone || 'promo'}} {{compact ? 'compact' : ''}}"
+    data-id="{{cardId}}"
+    bindtap="onPick"
+  >
+    <hero-deco kind="{{decor || 'stripe'}}" />
+    <view class="h404-promo-tag" wx:if="{{tag}}">{{tag}}</view>
+    <view class="h404-promo-title">{{title}}</view>
+    <view class="h404-promo-sub">{{sub}}</view>
+  </view>
+</view>

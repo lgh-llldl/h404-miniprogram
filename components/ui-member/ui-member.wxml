@@ -1,0 +1,8 @@
+<view class="h404-member h404-theme" bindtap="onPick">
+  <view>
+    <view class="h404-member-kicker">{{kicker}}</view>
+    <view class="h404-member-title">{{title}}</view>
+    <view class="h404-member-sub">{{sub}}</view>
+  </view>
+  <view class="h404-member-action">{{action}}</view>
+</view>

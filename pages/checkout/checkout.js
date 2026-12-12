@@ -1,10 +1,11 @@
-const { calcTotal, calcCount } = require("../../utils/cart");
+const { calcTotal, calcCount, cloneLines } = require("../../utils/cart");
 const { maskPhone } = require("../../utils/format");
 const { packagingOptions } = require("../../data/menu");
 const { getSelected, couponLabel } = require("../../data/coupons");
 const taste = require("../../utils/taste");
 const { isOpen, closedNotice } = require("../../utils/hours");
-const { checkoutReady, confirmLines } = require("../../utils/checkoutReady");
+const { checkoutReady, confirmLines, payGate, settleBill } = require("../../utils/checkoutReady");
+const { placeLine, normalizePhone } = require("../../utils/place");
 const { toMenu, toCart } = require("../../utils/nav");
 
 Page({
@@ -28,7 +29,14 @@ Page({
     tasteLine: taste.line,
     etaText: "出餐后约 15–25 分钟（楼栋内）"
   },
+  quote(raw) {
+    const selected = getSelected();
+    const bill = settleBill(calcTotal(raw || []), selected ? Number(selected.off || 0) : 0);
+    return { selected: selected, bill: bill, count: calcCount(raw || []) };
+  },
   onShow() {
+    const note = this._pendingNote || this.data.note || taste.delivery;
+    this._pendingNote = "";
     const app = getApp();
     const raw = app.globalData.cart || [];
     const open = isOpen();
@@ -40,7 +48,8 @@ Page({
         readySub: gate.sub,
         readyCta: gate.cta,
         shopOpen: open,
-        cart: []
+        cart: [],
+        note: note
       });
       return;
     }
@@ -60,19 +69,17 @@ Page({
       ...p,
       on: savedPacks && typeof savedPacks[p.id] === "boolean" ? savedPacks[p.id] : !!p.default
     }));
-    const sub = calcTotal(raw);
-    const selected = getSelected();
-    const off = selected ? Number(selected.off || 0) : 0;
-    const pay = Math.max(0, sub - off);
+    const quoted = this.quote(raw);
+    const phone = normalizePhone(a.phone);
     this.setData({
       cart,
-      total: sub.toFixed(2),
-      payTotal: pay.toFixed(2),
-      addressText: a.dorm + " " + a.room + "室 " + a.bed + (a.phone ? " · " + maskPhone(a.phone) : ""),
+      total: quoted.bill.subtotal,
+      payTotal: quoted.bill.pay,
+      addressText: placeLine(a) + (phone ? " · " + maskPhone(phone) : ""),
       packOpts,
-      note: this.data.note || taste.delivery,
-      couponText: couponLabel(selected),
-      couponOff: off,
+      note: note,
+      couponText: couponLabel(quoted.selected),
+      couponOff: quoted.bill.couponOff,
       paying: false,
       shopOpen: open,
       closedBanner: open ? "" : closedNotice().content,
@@ -83,13 +90,13 @@ Page({
     });
   },
   syncCoupon() {
-    const selected = getSelected();
-    const off = selected ? Number(selected.off || 0) : 0;
-    const sub = Number(this.data.total || 0);
+    const quoted = this.quote(getApp().globalData.cart || []);
     this.setData({
-      couponText: couponLabel(selected),
-      couponOff: off,
-      payTotal: Math.max(0, sub - off).toFixed(2)
+      couponText: couponLabel(quoted.selected),
+      couponOff: quoted.bill.couponOff,
+      payTotal: quoted.bill.pay,
+      total: quoted.bill.subtotal,
+      count: quoted.count
     });
   },
   onPackToggle(e) {
@@ -126,39 +133,66 @@ Page({
   },
   pay() {
     const notice = closedNotice();
-    if (!notice.open) {
-      this.setData({ shopOpen: false, closedBanner: notice.content });
-      wx.showModal({ title: notice.title, content: notice.content, showCancel: false });
+    const raw = getApp().globalData.cart || [];
+    const gate = payGate({
+      locked: !!(this._payLock || this._paid),
+      open: notice.open,
+      count: calcCount(raw)
+    });
+    if (!gate.ok) {
+      if (gate.reason === "closed") {
+        this.setData({ shopOpen: false, closedBanner: notice.content });
+        wx.showModal({ title: notice.title, content: notice.content, showCancel: false });
+      }
       return;
     }
+    this._payLock = true;
+    const quoted = this.quote(raw);
+    this.setData({
+      total: quoted.bill.subtotal,
+      payTotal: quoted.bill.pay,
+      couponOff: quoted.bill.couponOff,
+      couponText: couponLabel(quoted.selected),
+      count: quoted.count
+    });
     const a = getApp().globalData.address || {};
-    const place = [a.dorm, (a.room || "") + "室", a.bed].filter(Boolean).join(" ");
     const that = this;
     wx.showModal({
       title: "确认交到这张床",
-      content: confirmLines({ place: place, count: this.data.count, payText: this.data.payTotal }).join("\n"),
+      content: confirmLines({ place: placeLine(a), count: quoted.count, payText: quoted.bill.pay }).join("\n"),
       confirmText: "提交",
       success(res) {
         if (res.confirm) that.doPay();
+        else that._payLock = false;
+      },
+      fail() {
+        that._payLock = false;
       }
     });
   },
   doPay() {
-    if (this.data.paying) return;
-    if (!isOpen()) return;
-    this.setData({ paying: true });
+    if (this._paid) return;
     const app = getApp();
+    const raw = app.globalData.cart || [];
+    const gate = payGate({ locked: false, open: isOpen(), count: calcCount(raw) });
+    if (!gate.ok) {
+      this._payLock = false;
+      this.setData({ paying: false });
+      return;
+    }
+    this._paid = true;
+    this.setData({ paying: true });
+    const quoted = this.quote(raw);
     const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
-    const selected = getSelected();
     const order = {
       id: "H" + Date.now(),
-      items: app.globalData.cart.slice(),
+      items: cloneLines(raw),
       address: app.globalData.address,
       note: this.data.note || taste.delivery,
       packs,
-      coupon: selected ? selected.title : "",
-      couponOff: this.data.couponOff,
-      total: this.data.payTotal,
+      coupon: quoted.selected ? quoted.selected.title : "",
+      couponOff: quoted.bill.couponOff,
+      total: quoted.bill.pay,
       status: "paid",
       statusText: "已支付",
       createdAt: Date.now(),

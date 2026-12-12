@@ -1,0 +1,23 @@
+<swiper
+  class="h404-hero h404-theme"
+  autoplay
+  circular
+  interval="3500"
+  indicator-dots
+  indicator-color="rgba(251,243,230,.45)"
+  indicator-active-color="#E3B34C"
+>
+  <swiper-item wx:for="{{slides}}" wx:key="id">
+    <view
+      class="h404-hero-slide theme-{{item.theme || 'promo'}}"
+      data-id="{{item.id}}"
+      data-index="{{index}}"
+      bindtap="onPick"
+    >
+      <hero-deco kind="{{item.decor || 'lantern'}}" />
+      <view class="h404-hero-tag" wx:if="{{item.tag}}">{{item.tag}}</view>
+      <view class="h404-hero-title">{{item.title}}</view>
+      <view class="h404-hero-sub">{{item.sub}}</view>
+    </view>
+  </swiper-item>
+</swiper>

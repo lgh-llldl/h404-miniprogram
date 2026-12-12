@@ -1,5 +1,7 @@
 const { categories, packagingOptions, findFood } = require("../../data/menu");
-const { calcTotal, calcCount, upsert, changeQty, qtyOf } = require("../../utils/cart");
+const { MAX_QTY, calcTotal, calcCount, upsert, changeQty } = require("../../utils/cart");
+const { normalizeKeyword, filterCategories, rememberSearch } = require("../../utils/search");
+const { normalizeRoom } = require("../../utils/place");
 const { pushRecentFood } = require("../../utils/recent");
 const taste = require("../../utils/taste");
 const { statusText, closedNotice } = require("../../utils/hours");
@@ -61,7 +63,7 @@ Page({
       hoursText: statusText(),
       shopOpen: notice.open,
       closedBanner: notice.open ? "" : notice.content,
-      dormText: a ? `${a.dorm} · ${a.room}室 · ${a.bed}` : "未绑定宿舍床位 · 点此设置"
+      dormText: a ? `${a.dorm} · ${normalizeRoom(a.room)}室 · ${a.bed}` : "未绑定宿舍床位 · 点此设置"
     });
     try {
       this.setData({ searchHistory: wx.getStorageSync("h404_search") || [] });
@@ -101,6 +103,7 @@ Page({
     const id = e.currentTarget.dataset.id;
     const food = findFood(id);
     if (!food) return;
+    this._sheetLock = false;
     const packOpts = packagingOptions.map((p) => ({ ...p, on: !!p.default }));
     this.setData({
       sheet: true,
@@ -134,6 +137,10 @@ Page({
     });
   },
   sheetPlus() {
+    if (this.data.sheetNum >= MAX_QTY) {
+      wx.showToast({ title: "最多" + MAX_QTY + "份", icon: "none" });
+      return;
+    }
     const n = this.data.sheetNum + 1;
     this.setData({
       sheetNum: n,
@@ -147,12 +154,17 @@ Page({
     return true;
   },
   confirmSheet() {
+    if (this._sheetLock) return;
     if (this.blockIfClosed()) return;
+    this._sheetLock = true;
     const food = this.data.sheetFood;
     const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
     const packKey = packs.join("|");
     const cartKey = food.id + "::" + packKey;
     const app = getApp();
+    const before = (app.globalData.cart || []).find((x) => (x.cartKey || x.id) === cartKey);
+    const beforeNum = before ? Number(before.num) || 0 : 0;
+    const capped = beforeNum + this.data.sheetNum > MAX_QTY;
     const cart = upsert(app.globalData.cart.slice(), {
       id: food.id,
       cartKey,
@@ -170,25 +182,24 @@ Page({
     } catch (e) {}
     this.refreshCart();
     try { wx.vibrateShort({ type: "light" }); } catch (e) {}
-    wx.showToast({ title: fitToast("已加入", "success"), icon: "success" });
+    wx.showToast({
+      title: capped ? "最多" + MAX_QTY + "份" : fitToast("已加入", "success"),
+      icon: capped ? "none" : "success"
+    });
   },
   changeLine(e) {
     const { id, delta } = e.currentTarget.dataset;
     const app = getApp();
-    let cart = app.globalData.cart.slice();
-    // decrease from last matching line
-    const idxs = [];
-    cart.forEach((x, i) => {
-      if (x.id === id) idxs.push(i);
-    });
-    if (!idxs.length) return;
-    const i = idxs[idxs.length - 1];
-    cart[i].num += Number(delta);
-    if (cart[i].num <= 0) cart.splice(i, 1);
-    app.saveCart(cart);
-    try {
-      this.setData({ searchHistory: wx.getStorageSync("h404_search") || [] });
-    } catch (e) {}
+    const cart = app.globalData.cart.slice();
+    let key = "";
+    for (let i = cart.length - 1; i >= 0; i--) {
+      if (cart[i].id === id) {
+        key = cart[i].cartKey || cart[i].id;
+        break;
+      }
+    }
+    if (!key) return;
+    app.saveCart(changeQty(cart, key, delta));
     this.refreshCart();
   },
   onDrawerChange(e) {
@@ -243,38 +254,36 @@ Page({
     this.setData({ searchHistory: [] });
   },
   tapHist(e) {
-    const keyword = e.currentTarget.dataset.k;
-    this.onSearch({ detail: { value: keyword } });
+    this.applyKeyword(e.currentTarget.dataset.k || "");
   },
   clearSearch() {
-    this.setData({ keyword: "", viewCats: categories, active: 0, intoView: "foodtype0" });
+    this.applyKeyword("");
   },
-  onSearch(e) {
-    const keyword = (e.detail.value || "").trim();
+  applyKeyword(raw) {
+    const keyword = normalizeKeyword(raw);
     if (!keyword) {
       this.setData({ keyword: "", viewCats: categories, active: 0, intoView: "foodtype0" });
       return;
     }
-    const seen = {};
-    const viewCats = categories
-      .map((c) => ({
-        ...c,
-        foods: c.foods.filter((f) => {
-          const hit =
-            f.name.includes(keyword) ||
-            (f.desc && f.desc.includes(keyword)) ||
-            (f.tag && f.tag.includes(keyword));
-          if (!hit || seen[f.id]) return false;
-          seen[f.id] = true;
-          return true;
-        })
-      }))
-      .filter((c) => c.foods.length);
+    this.setData({
+      keyword: keyword,
+      viewCats: filterCategories(categories, keyword),
+      active: 0,
+      intoView: "foodtype0"
+    });
+  },
+  onSearch(e) {
+    this.applyKeyword(e.detail && e.detail.value);
+  },
+  onSearchConfirm(e) {
+    const keyword = normalizeKeyword(e.detail && e.detail.value);
+    this.applyKeyword(keyword);
+    if (!keyword) return;
     let hist = [];
-    try { hist = wx.getStorageSync("h404_search") || []; } catch (e) {}
-    hist = [keyword].concat(hist.filter((x) => x !== keyword)).slice(0, 6);
-    try { wx.setStorageSync("h404_search", hist); } catch (e) {}
-    this.setData({ keyword, viewCats, active: 0, intoView: "foodtype0", searchHistory: hist });
+    try { hist = wx.getStorageSync("h404_search") || []; } catch (err) {}
+    hist = rememberSearch(hist, keyword);
+    try { wx.setStorageSync("h404_search", hist); } catch (err) {}
+    this.setData({ searchHistory: hist });
   },
   onListScroll(e) {
     // lightweight sticky active: based on scrollTop thresholds per block approx 280px

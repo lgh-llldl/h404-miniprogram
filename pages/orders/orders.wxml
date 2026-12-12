@@ -1,29 +1,52 @@
 <view class="page">
-  <view class="muted" style="padding:16rpx 24rpx 0">{{hoursText}} · {{tasteLine}}</view>
-  <view class="tabs">
-    <view class="tab {{filter==='all'?'on':''}}" data-f="all" bindtap="setFilter">全部 {{counts.all}}</view>
-    <view class="tab {{filter==='active'?'on':''}}" data-f="active" bindtap="setFilter">进行中 {{counts.active}}</view>
-    <view class="tab {{filter==='done'?'on':''}}" data-f="done" bindtap="setFilter">已送达 {{counts.done}}</view>
-  </view>
-
-  <view class="card empty" wx:if="{{list.length===0}}">
-    <view class="name">{{emptyTitle}}</view>
-    <view class="muted">{{emptySub}} · {{tasteLine}}</view>
-    <view class="btn-primary" bindtap="goMenu">去点餐</view>
-  </view>
-
-  <view class="card order" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
-    <view class="row">
-      <text class="id">{{item.cred || item.id}}</text>
-      <text class="tag {{item.tagClass}}">{{item.phrase}}</text>
+  <view class="top">
+    <view class="subbar">{{hoursText}} · {{tasteLine}}</view>
+    <view class="tabs">
+      <view class="tab {{filter==='all'?'on':''}}" data-f="all" bindtap="setFilter">
+        <view class="tab-t">全部</view>
+        <view class="tab-n">{{counts.all}}</view>
+        <view class="underline"></view>
+      </view>
+      <view class="tab {{filter==='active'?'on':''}}" data-f="active" bindtap="setFilter">
+        <view class="tab-t">进行中</view>
+        <view class="tab-n">{{counts.active}}</view>
+        <view class="underline"></view>
+      </view>
+      <view class="tab {{filter==='done'?'on':''}}" data-f="done" bindtap="setFilter">
+        <view class="tab-t">已送达</view>
+        <view class="tab-n">{{counts.done}}</view>
+        <view class="underline"></view>
+      </view>
     </view>
-    <view class="muted">{{item.summary}}</view>
-    <view class="muted" wx:if="{{item.bedText}}">送到 {{item.bedText}} · 当面交</view>
-    <view class="muted" wx:if="{{item.coupon}}">券：{{item.coupon}}</view>
-    <view class="muted">{{item.timeText}}</view>
-    <view class="row bottom">
-      <text class="price">¥{{item.total}}</text>
-      <view class="btn-ghost" catchtap="reorder" data-id="{{item.id}}">再来一单</view>
+  </view>
+
+  <view class="panel empty" wx:if="{{list.length===0}}">
+    <view class="empty-mark">单</view>
+    <view class="empty-title">{{emptyTitle}}</view>
+    <view class="quiet">{{emptySub}} · {{tasteLine}}</view>
+    <view class="go" bindtap="goMenu">去点餐</view>
+  </view>
+
+  <view class="panel order {{item.tagClass}}" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
+    <view class="oh">
+      <view class="shop">
+        <view class="shop-dot"></view>
+        <text>H404 宿舍专送</text>
+      </view>
+      <text class="status {{item.tagClass}}">{{item.phrase}}</text>
+    </view>
+    <view class="ob">
+      <view class="cred">{{item.cred || item.id}}</view>
+      <view class="summary" wx:if="{{item.summary}}">{{item.summary}}</view>
+      <view class="quiet" wx:if="{{item.bedText}}">送到 {{item.bedText}} · 当面交</view>
+      <view class="quiet" wx:if="{{item.coupon}}">券：{{item.coupon}}</view>
+    </view>
+    <view class="ofoot">
+      <view class="opay">
+        <view class="time">{{item.timeText}}</view>
+        <view class="yen">¥{{item.total}}</view>
+      </view>
+      <view class="reorder" catchtap="reorder" data-id="{{item.id}}">再来一单</view>
     </view>
   </view>
 </view>

@@ -1,0 +1,5 @@
+<view class="deco deco-{{kind}} h404-theme" aria-hidden="true">
+  <view class="shape a"></view>
+  <view class="shape b"></view>
+  <view class="shape c"></view>
+</view>

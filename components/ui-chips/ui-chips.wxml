@@ -1,0 +1,8 @@
+<scroll-view class="h404-chips h404-theme" scroll-x enhanced show-scrollbar="{{false}}">
+  <view class="h404-chips-row">
+    <view class="h404-chip" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="onPick">
+      <text class="h404-chip-mark">{{item.mark}}</text>
+      <text>{{item.label}}</text>
+    </view>
+  </view>
+</scroll-view>

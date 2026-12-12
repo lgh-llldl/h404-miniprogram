@@ -2,14 +2,8 @@ const taste = require("../../utils/taste");
 const { statusText } = require("../../utils/hours");
 const { fmtTime } = require("../../utils/format");
 const { statusPhrase, statusTag, emptyListCopy } = require("../../utils/orderStatus");
-
-function bedLine(address) {
-  const a = address || {};
-  let room = a.room ? String(a.room).trim() : "";
-  if (room && !room.endsWith("室")) room += "室";
-  const parts = [a.dorm, room, a.bed].map((x) => String(x || "").trim()).filter(Boolean);
-  return parts.join(" ");
-}
+const { placeLine } = require("../../utils/place");
+const { startReorder } = require("../../utils/reorder");
 
 Page({
   data: {
@@ -31,7 +25,7 @@ Page({
       summary: (o.items || []).map((i) => i.name).slice(0, 3).join(" · "),
       coupon: o.coupon || "",
       timeText: fmtTime(o.createdAt),
-      bedText: bedLine(o.address),
+      bedText: placeLine(o.address),
       phrase: statusPhrase(o.status, o.statusText),
       tagClass: statusTag(o.status)
     }));
@@ -62,11 +56,7 @@ Page({
   reorder(e) {
     const id = e.currentTarget.dataset.id;
     const order = (wx.getStorageSync("h404_orders") || []).find((o) => o.id === id);
-    if (!order) return;
-    getApp().saveCart((order.items || []).slice());
-    if (order.address) getApp().saveAddress(order.address);
-    wx.showToast({ title: "已带入结算", icon: "none" });
-    wx.navigateTo({ url: "/pages/checkout/checkout" });
+    startReorder(order);
   },
   goMenu() { wx.navigateTo({ url: "/pages/menu/menu" }); }
 });

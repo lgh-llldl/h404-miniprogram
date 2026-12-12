@@ -10,7 +10,7 @@
     </view>
     <view class="closed-note" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
     <view class="search-wrap">
-      <input class="search" placeholder="搜餐品，如四人桶 / 薯条" value="{{keyword}}" bindinput="onSearch" confirm-type="search"/>
+      <input class="search" placeholder="搜餐品，如四人桶 / 薯条" value="{{keyword}}" bindinput="onSearch" bindconfirm="onSearchConfirm" confirm-type="search"/>
     </view>
     <scroll-view scroll-x class="hist" enhanced show-scrollbar="{{false}}" wx:if="{{!keyword && searchHistory.length}}">
       <view class="hist-row">

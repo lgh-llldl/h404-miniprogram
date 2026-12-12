@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "hero-deco": "/components/hero-deco/hero-deco"
+  }
+}

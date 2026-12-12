@@ -1,7 +1,9 @@
 const { randomTip } = require("../../data/tips");
 const taste = require("../../utils/taste");
 const { fmtTime } = require("../../utils/format");
-const { statusPhrase, progressSteps, nextStatus, progressHint, missingOrderCopy } = require("../../utils/orderStatus");
+const { statusPhrase, progressSteps, nextStatus, progressHint, missingOrderCopy, repeatTicket } = require("../../utils/orderStatus");
+const { placeLine } = require("../../utils/place");
+const { startReorder } = require("../../utils/reorder");
 const { fitToast } = require("../../utils/toast");
 
 Page({
@@ -26,16 +28,20 @@ Page({
     const orders = wx.getStorageSync("h404_orders") || [];
     const order = orders.find((o) => o.id === this.orderId);
     if (!order) {
+      this._order = null;
       const missing = missingOrderCopy();
       this.setData({ order: null, missingTitle: missing.title, missingSub: missing.sub });
       return;
     }
     const timeline = progressSteps(order.status);
-    const a = order.address || {};
+    const items = (order.items || []).map((item, index) => Object.assign({}, item, {
+      lineKey: (item.cartKey || item.id || "line") + "#" + index
+    }));
+    this._order = order;
     this.setData({
-      order,
+      order: Object.assign({}, order, { items: items }),
       timeline,
-      addressText: `${a.dorm || ""} ${a.room || ""}室 ${a.bed || ""}`,
+      addressText: placeLine(order.address),
       canAdvance: !!nextStatus(order.status),
       hint: progressHint(order.status),
       packsText: (order.packs || []).join(" · "),
@@ -62,11 +68,16 @@ Page({
       return;
     }
     const tickets = wx.getStorageSync("h404_tickets") || [];
+    const next = { orderId: this.orderId, text: text, createdAt: Date.now() };
+    if (repeatTicket(tickets[0], next, next.createdAt)) {
+      wx.showToast({ title: fitToast("刚刚记过了", "none"), icon: "none" });
+      return;
+    }
     tickets.unshift({
-      id: "T" + Date.now(),
-      orderId: this.orderId,
-      text,
-      createdAt: Date.now(),
+      id: "T" + next.createdAt,
+      orderId: next.orderId,
+      text: next.text,
+      createdAt: next.createdAt,
       status: "open"
     });
     wx.setStorageSync("h404_tickets", tickets);
@@ -79,11 +90,7 @@ Page({
     });
   },
   reorder() {
-    const order = this.data.order;
-    if (!order) return;
-    getApp().saveCart((order.items || []).slice());
-    if (order.address) getApp().saveAddress(order.address);
-    wx.navigateTo({ url: "/pages/checkout/checkout" });
+    startReorder(this._order || this.data.order);
   },
   goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); }
 });
