@@ -33,7 +33,7 @@ page {
   position: relative;
   flex: none;
   width: 80rpx;
-  margin-right: 53rpx;
+  margin-right: 48rpx;
   font: italic 900 30rpx/32rpx Arial, sans-serif;
   letter-spacing: -1rpx;
   color: #100B09;
@@ -64,7 +64,7 @@ page {
 .hero {
   position: relative;
   box-sizing: content-box;
-  height: 265rpx;
+  height: 274rpx;
 }
 .hero-steam {
   position: absolute;
@@ -226,7 +226,7 @@ page {
 }
 .promo-clip {
   position: relative;
-  height: 234rpx;
+  height: 226rpx;
   overflow: hidden;
   border-radius: 36rpx;
   /* Keep rounded clipping on the composited swiper during a drag. */
@@ -329,9 +329,9 @@ page {
 
 
 .title, .promo-copy { font-family: sans-serif; }
-.title { font-size: 60rpx; letter-spacing: 3rpx; font-weight: 700; color: #090909; }
+.title { font-size: 59rpx; letter-spacing: 2rpx; font-weight: 700; color: #090909; }
 .hot { color: #f1190e; }
-.fulfill, .features { display: flex; justify-content: space-between; margin: 18rpx 14rpx 0; }
+.fulfill, .features { display: flex; justify-content: space-between; margin: 21rpx 22rpx 0; }
 .entry, .feature {
   display: flex;
   flex-direction: column;
@@ -342,20 +342,21 @@ page {
   transition: transform 140ms ease;
 }
 .entry {
-  width: 228rpx;
-  height: 198rpx;
-  border-radius: 50rpx;
-  background: radial-gradient(ellipse at 55% 44%, #ffdfc6, #fff4e9 85%);
-  font-size: 32rpx;
+  width: 222rpx;
+  height: 190rpx;
+  border-radius: 44rpx;
+  background: radial-gradient(ellipse at 55% 44%, #ffebdc, #fdf5ec 85%);
+  font-size: 30rpx;
   line-height: 46rpx;
 }
-.entry image { width: 166rpx; height: 112rpx; margin: 12rpx 0 3rpx; object-position: bottom; }
-.entry .bed-icon { width: 136rpx; margin-top: 22rpx; height: 102rpx; }
-.entry .scooter-icon { height: 100rpx; margin-top: 24rpx; }
-.features { margin-bottom: 38rpx; }
-.feature { flex: 1; font-size: 22rpx; line-height: 34rpx; }
-.feature image { width: 96rpx; height: 74rpx; margin-bottom: 3rpx; }
-.feature .pack-icon { width: 88rpx; height: 64rpx; margin-top: 10rpx; }
+.entry image { width: 126rpx; height: 96rpx; margin: 18rpx 0 6rpx; }
+.entry .bed-icon { width: 114rpx; height: 82rpx; margin-top: 32rpx; }
+.entry .scooter-icon { width: 146rpx; height: 86rpx; margin-top: 28rpx; }
+.features { margin: 12rpx 18rpx 42rpx; }
+.feature { flex: 1; font-size: 20rpx; line-height: 34rpx; }
+.feature image { width: 94rpx; height: 76rpx; margin: 16rpx 0 3rpx; }
+.feature .pack-icon { width: 88rpx; height: 64rpx; margin-top: 28rpx; }
+.feature .wed-icon { width: 102rpx; height: 92rpx; margin-top: 0; }
 .member-icon { background: #fff0e8 center / 58rpx auto no-repeat; }
 .member {
   box-sizing: border-box;
@@ -436,7 +437,7 @@ page {
   flex: 1;
   min-width: 0;
   margin: 0 20rpx;
-  color: #3A130A;
+  color: #8b130a;
 }
 .foot {
   display: flex;

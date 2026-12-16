@@ -48,6 +48,9 @@ const transitionMs = 500;
 
 const characters = bg.characters.filter(c => bg.preview || !c.placeholder).map(placeCharacter);
 
+const initialPromo = Math.max(0, slides.findIndex(item => item.key === "burger"));
+const initialPartner = characters.find(item => item.id === "doubao") || characters[0];
+
 function readChrome() {
   let statusBar = 20;
   let navBar = 44;
@@ -70,12 +73,12 @@ function readChrome() {
 Page({
   data: {
     slides,
-    promo: slides[0],
-    promoIndex: 0,
+    promo: slides[initialPromo],
+    promoIndex: initialPromo,
     transitionMs,
     ad: bg.preview && bg.ad.enabled && bg.ad.src ? bg.ad : null,
     characters,
-    partner: characters[0],
+    partner: initialPartner,
     switchMode: bg.switchMode,
     ready: {},
     canSwitch: false,
@@ -190,7 +193,7 @@ Page({
     if (!bg.preview || ["off", "A", "B"].indexOf(mode) < 0) return false;
     clearTimeout(this._swapTimer);
     this._busy = false;
-    this.setData({ switchMode: mode, pickerOpen: false, bouncing: false, partner: characters[0] });
+    this.setData({ switchMode: mode, pickerOpen: false, bouncing: false, partner: initialPartner });
     return true;
   },
   onArtLoad(e) { this.updateArt(e, true); },

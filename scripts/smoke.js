@@ -295,7 +295,7 @@ assert.match(promo, /easing-function="easeInOutCubic" indicator-dots="{{false}}"
 assert.match(promo, /bindchange="onPromoChange" bindanimationfinish="onPromoFinish"/);
 assert.match(promo, /bindtouchstart="onPromoTouchStart" bindtouchend="onPromoTouchEnd" bindtouchcancel="onPromoTouchEnd"/);
 assert.match(outer, /width:\s*706rpx/);
-assert.match(clip, /height:\s*234rpx/);
+assert.match(clip, /height:\s*226rpx/);
 assert.match(clip, /border-radius:\s*36rpx/);
 assert.doesNotMatch(homeWxml, /scroll-x|<movable-view\b/);
 assert.doesNotMatch(homeWxml, /(?:bind|catch):?touchmove\s*=/);

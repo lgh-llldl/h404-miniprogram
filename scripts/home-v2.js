@@ -104,8 +104,8 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     p.onPromoLoad(tap(0));
     idle(); // Neighbour is still decoding.
     for (let i = 1; i < 5; ++i) p.onPromoLoad(tap(i));
-    checkSlide(0);
-    for (const i of [1, 2, 3, 4, 3, 2, 1, 0, 1]) {
+    checkSlide(1);
+    for (const i of [2, 3, 4, 3, 2, 1, 0, 1]) {
       fire(4000);
       checkSlide(i);
       p.onPromoChange({ detail: { current: i, source: "" } });
@@ -149,14 +149,14 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     p.v2PreviewSetPromo(0);
     idle();
     const unloaded = mount(bg);
-    unloaded.onPromoLoad(tap(0));
+    unloaded.onPromoLoad(tap(2));
     unloaded.onPromoLoad(tap(1));
     assert.strictEqual(timers.length, 1);
     unloaded.onUnload();
     idle();
     const d = p.data;
     assert.strictEqual(d.promo.key, "bacon");
-    assert.strictEqual(d.partner.id, "cat");
+    assert.strictEqual(d.partner.id, "doubao");
     assert.strictEqual(d.switchMode, "A");
     assert.strictEqual(d.capsulePad, 104);
     assert.ok(!d.bound && !d.recentFood && d.shopOpen && !d.nightHint && d.ad);
@@ -187,10 +187,10 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
       timers.shift().fn();
       assert.ok(!d.bouncing);
     };
-    const order = ["cat", "blue-maid", "orange", "dragon", "doubao"];
+    const order = ["doubao", "cat", "blue-maid", "orange", "dragon"];
     // Nothing switches before the art is decoded, and never on a timer.
     p.tapCharacter();
-    assert.strictEqual(d.partner.id, "cat");
+    assert.strictEqual(d.partner.id, "doubao");
     assert.strictEqual(timers.length, 0);
     for (const c of bg.characters) {
       p.onArtLoad(event(c.id, "body"));
@@ -206,8 +206,10 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
       assert.strictEqual(d.partner.id, order[k % 5]);
       finish();
     }
-    assert.strictEqual(d.partner.id, "cat");
+    assert.strictEqual(d.partner.id, "doubao");
     // A character whose art failed is skipped; with none left nothing moves.
+    p.tapCharacter();
+    finish();
     p.onArtError(event("blue-maid", "body"));
     p.tapCharacter();
     assert.strictEqual(d.partner.id, "orange");
@@ -218,27 +220,25 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     finish();
     p.tapCharacter();
     finish();
-    p.tapCharacter();
-    finish();
-    assert.strictEqual(d.partner.id, "cat");
+    assert.strictEqual(d.partner.id, "doubao");
     p.v2PreviewSetSwitchMode("B");
     p.tapCharacter();
     assert.ok(d.pickerOpen);
     p.closePicker();
-    assert.ok(!d.pickerOpen && d.partner.id === "cat");
+    assert.ok(!d.pickerOpen && d.partner.id === "doubao");
     p.tapCharacter();
     p.pickPartner(event("dragon", "body"));
     assert.ok(!d.pickerOpen && d.partner.id === "dragon");
     finish();
     p.v2PreviewSetSwitchMode("off");
     p.tapCharacter();
-    assert.strictEqual(d.partner.id, "cat");
+    assert.strictEqual(d.partner.id, "doubao");
     assert.strictEqual(timers.length, 0);
     p.v2PreviewSetSwitchMode("A");
     assert.strictEqual(JSON.stringify([d.promo, d.bedShort, d.recentFood, state]), before);
     assert.deepStrictEqual(routes, []);
     assert.deepStrictEqual(writes, []);
-    assert.strictEqual(mount(bg).data.partner.id, "cat");
+    assert.strictEqual(mount(bg).data.partner.id, "doubao");
     p.hideAd();
     assert.strictEqual(d.ad, null);
     const live = mount({ ...bg, preview: false });
@@ -260,13 +260,13 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     }
     const liveTap = loadPartners();
     liveTap.tapCharacter();
-    assert.strictEqual(liveTap.data.partner.id, "blue-maid");
+    assert.strictEqual(liveTap.data.partner.id, "cat");
     assert.deepStrictEqual(writes, ["h404_home_partner"]);
     timers.length = 0;
-    assert.strictEqual(loadPartners().data.partner.id, "blue-maid");
-    assert.strictEqual(mount(bg).data.partner.id, "cat");
-    storage.h404_home_partner = "retired";
     assert.strictEqual(loadPartners().data.partner.id, "cat");
+    assert.strictEqual(mount(bg).data.partner.id, "doubao");
+    storage.h404_home_partner = "retired";
+    assert.strictEqual(loadPartners().data.partner.id, "doubao");
   } finally {
     if (oldWx === undefined) delete global.wx;
     else global.wx = oldWx;
