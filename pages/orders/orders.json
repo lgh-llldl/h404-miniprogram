@@ -4,5 +4,6 @@
   "navigationBarTextStyle": "black",
   "backgroundColor": "#F7F2EE",
   "backgroundTextStyle": "dark",
+  "enablePullDownRefresh": true,
   "usingComponents": {}
 }

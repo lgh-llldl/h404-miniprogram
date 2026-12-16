@@ -1,32 +1,35 @@
 <view class="warm warm-root">
 <block wx:if="{{order}}">
   <view class="hero od-hero">
-    <view class="hero-kicker">宿舍送达凭证</view>
-    <view class="cred">{{order.cred || order.id}}</view>
+    <view class="hero-kicker">宿舍送达凭证<text wx:if="{{order.simulation}}"> · 跨店</text></view>
+    <view class="cred" bindtap="copyId">{{order.cred || order.id}}</view>
     <view class="od-status">{{phrase || order.statusText}}</view>
     <view class="od-sub">{{addressText}}</view>
-    <view class="od-sub" wx:if="{{timeText}}">下单 {{timeText}}</view>
+    <view class="od-sub" wx:if="{{timeText}}">{{timeText}}<text wx:if="{{order.payText}}"> · {{order.payText}}</text></view>
+    <view class="od-sub" wx:if="{{order.runner}}">骑手：{{order.runner}}</view>
   </view>
-
   <view class="page">
-  <view class="tip-strip lift">
-    <view class="tip-ico">贴</view>
-    <view class="tip-t">{{tip}}</view>
+  <view class="tip-strip lift"><view class="tip-ico">贴</view><view class="tip-t">{{tip}}</view></view>
+  <view class="card" wx:if="{{isRemote && order.state==='unpaid'}}">
+    <view class="h">待完成支付</view><view class="muted">本地模拟微信支付</view>
+    <view class="btn-primary in-card" bindtap="confirmPay">模拟微信支付 ¥{{order.total}}</view>
   </view>
-
   <view class="card">
-    <view class="h">送到哪一步</view>
-    <view class="muted">{{hint}}</view>
-    <view class="steps">
-      <view wx:for="{{timeline}}" wx:key="key" class="tl {{item.on?'on':''}}">
-        <view class="tl-dot"></view>
-        <view class="tl-lab">{{item.label}}</view>
-      </view>
-    </view>
+    <view class="h">送到哪一步</view><view class="muted">{{hint}}</view>
+    <view class="steps"><view wx:for="{{timeline}}" wx:key="key" class="tl {{item.on?'on':''}}"><view class="tl-dot"></view><view class="tl-lab">{{item.label}}</view></view></view>
     <view class="btn-primary in-card" wx:if="{{canAdvance}}" bindtap="advance">看看下一步</view>
+    <view class="btn-ghost in-card" wx:if="{{isRemote}}" bindtap="load">刷新进度</view>
   </view>
-
-  <view class="card">
+  <view class="card" wx:if="{{isRemote}}">
+    <view class="h">各门店出餐</view>
+    <view class="pcard" wx:for="{{order.parts}}" wx:key="id" wx:for-item="p">
+      <view class="ph"><text class="pn">{{p.name}}</text><text class="ps">{{p.stateText}}</text></view>
+      <view class="line" wx:for="{{p.items}}" wx:key="lineKey">{{item.name}} × {{item.qty}} · ¥{{item.lineYuan}}</view>
+      <view class="muted">小计 ¥{{p.amountYuan}}</view>
+    </view>
+    <view class="price od-total">¥{{order.total}}</view>
+  </view>
+  <view class="card" wx:else>
     <view class="h">商品</view>
     <view class="line" wx:for="{{order.items}}" wx:key="lineKey">{{item.emoji || ''}} {{item.name}} × {{item.num}}</view>
     <view class="muted" wx:if="{{packsText}}">分装：{{packsText}}</view>
@@ -34,33 +37,35 @@
     <view class="muted" wx:if="{{order.coupon}}">券：{{order.coupon}}<text wx:if="{{order.couponOff}}"> -¥{{order.couponOff}}</text></view>
     <view class="price od-total">¥{{order.total}}</view>
   </view>
-
-  <view class="card">
-    <view class="h">分享到寝室群</view>
-    <view class="muted">室友下单你得券（首版人工发券）</view>
-    <view class="btn-ghost in-card" bindtap="copyInvite">复制邀请文案</view>
-  </view>
-
   <view class="card issue">
-    <view class="h">少了餐 / 要退补</view>
-    <view class="muted">说明缺什么，班长会跟进补送或退款</view>
-    <textarea class="area" placeholder="例如：少了薯条一份 / 酱渗了" value="{{issueText}}" bindinput="onIssue" maxlength="120" />
-    <view class="btn-primary warn in-card" bindtap="reportMissing">提交少餐退补</view>
+    <view class="h">售后反馈</view>
+    <block wx:if="{{isRemote}}">
+      <view class="muted" wx:if="{{order.state==='unpaid'}}">支付后可发起错餐、漏餐或超时售后</view>
+      <block wx:else>
+        <view class="rrow"><view class="rchip {{selectedKind===item.kind?'on':''}}" wx:for="{{reasons}}" wx:key="kind" data-kind="{{item.kind}}" bindtap="pickReason">{{item.label}}</view></view>
+        <textarea class="area" placeholder="补充说明（可选）" value="{{issueText}}" bindinput="onIssue" maxlength="120"/>
+        <view class="btn-primary warn in-card" bindtap="reportMissing">提交售后</view>
+      </block>
+      <view class="tlist" wx:if="{{tickets.length}}">
+        <view class="titem" wx:for="{{tickets}}" wx:key="id">
+          <view class="ph"><text class="pn">{{item.kindLabel}} {{item.note}}</text><text class="ts {{item.state==='handled'?'ok':''}}">{{item.state==='open'?'处理中':'已处理'}}</text></view>
+          <view class="treply" wx:if="{{item.reply}}">回复：{{item.reply}}</view>
+        </view>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="muted">说明缺什么，班长会跟进补送或退款</view>
+      <textarea class="area" placeholder="例如：少了薯条一份 / 酱渗了" value="{{issueText}}" bindinput="onIssue" maxlength="120" />
+      <view class="btn-primary warn in-card" bindtap="reportMissing">提交少餐退补</view>
+    </block>
   </view>
-
+  <view class="card"><view class="h">分享到寝室群</view><view class="muted">室友下单你得券</view><view class="btn-ghost in-card" bindtap="copyInvite">复制邀请文案</view></view>
   <view class="btn-primary" bindtap="reorder">再来一单</view>
   <view class="btn-ghost" bindtap="goOrders">返回订单列表</view>
   </view>
 </block>
 <view class="page" wx:else>
-  <view class="hero od-hero">
-    <view class="hero-kicker">H404 宿舍专送</view>
-    <view class="hero-title">{{missingTitle}}</view>
-    <view class="hero-sub">{{tip}}</view>
-  </view>
-  <view class="card lift center">
-    <view class="muted">{{missingSub}}</view>
-    <view class="btn-primary in-card" bindtap="goOrders">回订单</view>
-  </view>
+  <view class="hero od-hero"><view class="hero-kicker">H404 宿舍专送</view><view class="hero-title">{{missingTitle}}</view><view class="hero-sub">{{tip}}</view></view>
+  <view class="card lift center"><view class="muted">{{missingSub}}</view><view class="btn-primary in-card" bindtap="goOrders">回订单</view></view>
 </view>
 </view>

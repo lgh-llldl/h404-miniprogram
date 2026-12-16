@@ -361,7 +361,8 @@ surfaces.forEach((rel) => {
 });
 assert.strictEqual((read("pages/member/member.wxml").match(/<button/g) || []).length, 1);
 assert.ok(read("pages/member/member.wxml").includes('open-type="share"'));
-["pages/play/play.wxml", "pages/orders/orders.wxml", "pages/profile/profile.wxml", "custom-tab-bar/index.wxml"].forEach((rel) => {
+assert.deepStrictEqual(read("pages/profile/profile.wxml").match(/<button[^>]*>/g), ['<button class="shortcut" open-type="contact">']);
+["pages/play/play.wxml", "pages/orders/orders.wxml", "custom-tab-bar/index.wxml"].forEach((rel) => {
   assert.strictEqual((read(rel).match(/<button/g) || []).length, 0, rel);
 });
 const theme = require("../utils/theme");
