@@ -238,13 +238,46 @@ assert.ok(homeWxml.indexOf("点餐到床") > 0);
 assert.ok(homeWxml.indexOf("当面交") > 0);
 assert.ok(homeWxml.indexOf("床位码") > 0);
 assert.ok(homeWxml.indexOf("抽奖") > 0);
-assert.ok(homeWxml.indexOf("广告") > 0);
+assert.ok(!homeWxml.includes("产品广告"));
 assert.ok(homeWxml.indexOf("寝室拼单") > 0);
 assert.ok(homeWxml.indexOf("goPlay") > 0);
-assert.ok(homeWxml.indexOf("class=\"promo\"") > homeWxml.indexOf("class=\"member\""));
-assert.ok(homeWxml.indexOf("class=\"member\"") > homeWxml.indexOf("class=\"features\""));
-assert.ok(homeWxml.indexOf("class=\"features\"") > homeWxml.indexOf("class=\"fulfill\""));
-assert.ok(homeWxml.indexOf("class=\"fulfill\"") > homeWxml.indexOf("class=\"hero\""));
+const sections = ["hero", "promo", "fulfill", "features", "member"];
+const offsets = sections.map((name) => homeWxml.indexOf('<view class="' + name + '"'));
+offsets.forEach((start, i) => {
+  assert.ok(start >= 0 && (!i || start > offsets[i - 1]), "home section order: " + sections[i]);
+});
+const promo = homeWxml.slice(offsets[1], offsets[2]);
+const promoTag = promo.slice(0, promo.indexOf(">") + 1);
+assert.strictEqual((homeWxml.match(/class="promo"/g) || []).length, 1);
+assert.ok(!/hero-bg|\/assets\/home\/ico-/.test(homeBlob));
+const bg = require("../data/homeBackground");
+assert.strictEqual(bg.cardSrc, "/assets/home/promo-food.jpg");
+assert.strictEqual(bg.popSrc, "/assets/home/promo-chicken-pop.png");
+assert.ok(homeJs.includes('require("../../data/homeBackground")'));
+const photoLayers = promo.slice(promoTag.length, promo.indexOf('<view class="promo-copy">'));
+assert.match(photoLayers, /^\s*<view class="promo-clip">\s*<image class="promo-photo"[^>]*\/>\s*<view class="promo-shade"[^>]*><\/view>\s*<\/view>\s*<image class="chicken-pop"[^>]*\/>\s*$/,
+  "cutout is a sibling of the clipped photo");
+assert.ok(photoLayers.includes('class="promo-photo" src="{{bg.cardSrc}}" mode="aspectFill"'));
+assert.ok(photoLayers.includes('class="chicken-pop" src="{{bg.popSrc}}"'));
+
+function homeRule(selector) {
+  const pattern = new RegExp("^\s*" + selector.replace(/\./g, "\\.") + "\\s*\\{([^}]*)\\}", "gm");
+  const rules = Array.from(homeWxss.matchAll(pattern), (m) => m[1]);
+  assert.ok(rules.length, selector);
+  return rules.join("\n");
+}
+const outer = homeRule(".promo");
+assert.match(outer, /position:\s*relative/);
+assert.match(outer, /overflow:\s*visible/);
+assert.doesNotMatch(outer, /overflow(?:-[xy])?:\s*(hidden|clip|auto|scroll)/);
+const clip = homeRule(".promo-clip");
+assert.doesNotMatch(clip, /overflow(?:-[xy])?:\s*(visible|auto|scroll)/);
+assert.match(clip, /overflow:\s*hidden/);
+assert.match(clip, /linear-gradient\([^)]*#6D3315[^)]*#B76931/i);
+const pop = homeRule(".chicken-pop");
+assert.match(pop, /position:\s*absolute/);
+assert.match(pop, /top:\s*-49rpx/);
+assert.match(pop, /pointer-events:\s*none/);
 const rootOpen = homeWxml.slice(0, homeWxml.indexOf(">") + 1);
 assert.ok(/^<view\s+class="page"/.test(homeWxml.trim()), "page root is a view");
 assert.ok(/class="page"/.test(rootOpen));
@@ -252,15 +285,23 @@ assert.ok(!/scroll-x/.test(rootOpen), "page root is not a horizontal rail");
 assert.ok(!/<swiper/.test(rootOpen), "page root is not a swiper");
 assert.ok(!/<scroll-view/.test(rootOpen), "page root is not a scroll-view");
 assert.ok(!/ui-hero/.test(rootOpen), "page root is not ui-hero");
-assert.ok(homeWxml.indexOf("<swiper") > homeWxml.indexOf("class=\"page\""), "swiper stays inside the page");
-assert.ok(/<swiper[\s\S]*<\/swiper>/.test(homeWxml));
-assert.ok(/<swiper-item/.test(homeWxml));
+assert.doesNotMatch(homeWxml, /<swiper\b|<swiper-item\b|scroll-x|<movable-view\b/);
+assert.doesNotMatch(homeWxml, /(?:bind|catch):?touchmove=/);
+for (const selector of ["page", ".page"]) {
+  const rule = homeRule(selector);
+  assert.match(rule, /width:\s*100%/);
+  assert.match(rule, /overflow-x:\s*hidden/);
+  assert.match(rule, /touch-action:\s*pan-y/);
+}
 assert.ok(!/<scroll-view[^>]*class="page"/.test(homeWxml));
 assert.ok(!/overflow-x:\s*(auto|scroll)/.test(homeWxss));
 assert.ok(!/\.page\s*\{[^}]*translateX/.test(homeWxss));
 assert.ok(/overflow-x:\s*hidden/.test(homeWxss));
 assert.ok(/touch-action:\s*pan-y/.test(homeWxss));
-assert.ok(/@keyframes\s+drift/.test(homeWxss));
+assert.ok(homeWxml.includes('class="hero-steam"'));
+assert.match(homeRule(".hero-steam"), /radial-gradient\([\s\S]*radial-gradient\(/);
+assert.match(homeRule(".hero-steam"), /filter:\s*blur\(/);
+assert.match(homeWxss, /\.open \.arrow\s*\{[^}]*animation:\s*approach/);
 assert.ok(/@keyframes\s+approach/.test(homeWxss));
 assert.ok(homeJs.indexOf("selected: 0") > 0);
 assert.ok(homeJs.indexOf('toMenu("wed")') > 0);
@@ -330,11 +371,19 @@ assert.ok(appWxss.indexOf("styles/tokens.wxss") >= 0);
 assert.ok(appWxss.indexOf(".btn-order") >= 0);
 assert.ok(appWxss.indexOf(".promo-dark") >= 0);
 const slots = theme.homeSlots();
-assert.strictEqual(slots.swipe, true);
+assert.strictEqual(slots.swipe, false);
 slots.fulfill.forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
 slots.features.forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
-assert.ok(homeWxml.indexOf(slots.promoKicker) > 0);
-assert.ok(homeWxml.indexOf(slots.promoTitle) > 0);
+assert.strictEqual(slots.promoKicker, "本周推荐");
+assert.strictEqual(slots.promoTitle, "酱香脆脆鸡");
+assert.ok(promo.includes('<view class="promo-label">' + slots.promoKicker + '</view>'));
+assert.ok(promo.includes('<view class="promo-title">' + slots.promoTitle + '</view>'));
+const promoId = promoTag.match(/\bdata-id="([^"]+)"/);
+assert.ok(promoId && promoTag.includes('bindtap="goFood"'), "recommendation opens a dish");
+assert.strictEqual(promoId[1], "nuggets");
+assert.ok(findFood(promoId[1]), "recommendation exists in data/menu.js");
+assert.ok(homeJs.includes(slots.member) && homeWxml.includes("{{memberTitle}}"));
+assert.deepStrictEqual(slots.motion, ["approach"]);
 assert.ok(homeWxml.indexOf("ui-hero") === -1 || homeWxml.indexOf("ui-hero") > homeWxml.indexOf("class=\"page\""));
 assert.strictEqual(theme.colors.red, "#e10613");
 assert.strictEqual(theme.colors.cream, "#fff6f2");
@@ -354,19 +403,14 @@ theme.decors.forEach((decor) => {
 ["ui-hero", "ui-chips", "ui-modes", "ui-features", "ui-member", "ui-promo", "ui-product", "hero-deco"].forEach((name) => {
   assert.ok(fs.existsSync(require("path").join(__dirname, "../components", name, name + ".wxml")), name);
 });
-// Home fixes (2026-12-08 16:20): bottom clearance above custom tab bar, middle ad slide opens bucket-4.
-{
-  const fsx = require("fs");
-  const px = require("path");
-  const wxss = fsx.readFileSync(px.join(__dirname, "../pages/index/index.wxss"), "utf8");
-  const wxml = fsx.readFileSync(px.join(__dirname, "../pages/index/index.wxml"), "utf8");
-  assert.ok(/\.page\s*\{[^}]*padding-bottom:\s*calc\(140rpx \+ env\(safe-area-inset-bottom\)\)/.test(wxss), "home .page clears the 110rpx tab bar");
-  const wed = wxml.indexOf('tone-wed"');
-  assert.ok(wed > 0);
-  const tagStart = wxml.lastIndexOf("<view", wed);
-  const tag = wxml.slice(tagStart, wxml.indexOf(">", wed) + 1);
-  assert.ok(tag.indexOf('data-id="bucket-4"') > 0, "middle product-ad slide (星期三桶 39.9) opens bucket-4");
-}
+// Clear the 132rpx home bar and the raised center button, including the safe area.
+assert.match(homeRule(".page"), /padding-bottom:\s*calc\(180rpx \+ env\(safe-area-inset-bottom\)\)/);
+assert.match(homeWxml, /bindtap="goWed">崩溃星期三<\/view>/);
+assert.match(homeWxml, /bindtap="goWed"[^>]*>\s*<view class="symbol calendar"><\/view>\s*<text>星期三<\/text>/);
+assert.ok(categories.some((c) => c.id === "wed" && c.foods.some((f) => f.id === "bucket-4")),
+  "both Wednesday links lead to the menu with bucket-4");
+assert.match(homeWxml, /data-id="night-fix" bindtap="goFood">夜修补给<\/view>/);
+assert.ok(findFood("night-fix"));
 const search = require("../utils/search");
 let hist = [];
 ["四", "四人", "四人桶"].forEach((step) => {

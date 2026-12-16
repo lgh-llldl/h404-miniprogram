@@ -177,15 +177,14 @@ function decorAt(index) {
 
 function homeSlots() {
   return {
-    // In-page swiper on 首页. The page shell itself does not slide left/right.
-    swipe: true,
+    swipe: false,
     nav: ["H404", taste.hook, "夜修补给"],
     fulfill: ["点餐到床", "当面交", "床位码"],
     features: ["抽奖", "寝室拼单", "星期三", "分装保脆"],
-    member: "绑定床位，热食交到手",
-    promoKicker: "产品广告",
-    promoTitle: "崩溃四人桶回归",
-    motion: ["drift", "approach"]
+    member: "床位已绑定，热食交到手",
+    promoKicker: "本周推荐",
+    promoTitle: "酱香脆脆鸡",
+    motion: ["approach"]
   };
 }
 

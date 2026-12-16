@@ -6,6 +6,7 @@ const { shareCard } = require("../../utils/share");
 const { toMenu, toGoods } = require("../../utils/nav");
 const { normalizeRoom } = require("../../utils/place");
 const { startReorder } = require("../../utils/reorder");
+const bg = require("../../data/homeBackground");
 
 function readChrome() {
   let statusBar = 20;
@@ -28,6 +29,7 @@ function readChrome() {
 
 Page({
   data: {
+    bg,
     statusBar: 20,
     navBar: 44,
     capsulePad: 96,
@@ -50,6 +52,9 @@ Page({
     orderShort: "—"
   },
   onLoad() {
+    this.setData(readChrome());
+  },
+  onResize() {
     this.setData(readChrome());
   },
   onShow() {
