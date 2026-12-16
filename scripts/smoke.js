@@ -247,18 +247,19 @@ offsets.forEach((start, i) => {
   assert.ok(start >= 0 && (!i || start > offsets[i - 1]), "home section order: " + sections[i]);
 });
 const promo = homeWxml.slice(offsets[1], offsets[2]);
-const promoTag = promo.slice(0, promo.indexOf(">") + 1);
+const promoTag = promo.match(/<view class="promo-slide"[^>]*>/)[0];
 assert.strictEqual((homeWxml.match(/class="promo"/g) || []).length, 1);
 assert.ok(!/hero-bg|\/assets\/home\/ico-/.test(homeBlob));
 const bg = require("../data/homeBackground");
 assert.strictEqual(bg.cardSrc, "/assets/home/promo-food.jpg");
 assert.strictEqual(bg.popSrc, "/assets/home/promo-chicken-pop.png");
 assert.ok(homeJs.includes('require("../../data/homeBackground")'));
-const photoLayers = promo.slice(promoTag.length, promo.indexOf('<view class="promo-copy">'));
-assert.match(photoLayers, /^\s*<view class="promo-clip">\s*<image class="promo-photo"[^>]*\/>\s*<view class="promo-shade"[^>]*><\/view>\s*<\/view>\s*<image class="chicken-pop"[^>]*\/>\s*$/,
-  "cutout is a sibling of the clipped photo");
-assert.ok(photoLayers.includes('class="promo-photo" src="{{bg.cardSrc}}" mode="aspectFill"'));
-assert.ok(photoLayers.includes('class="chicken-pop" src="{{bg.popSrc}}"'));
+const photoLayers = promo.slice(promo.indexOf(promoTag) + promoTag.length, promo.indexOf('<view class="promo-copy">'));
+assert.match(photoLayers, /^\s*<image class="promo-photo"[^>]*\/>\s*<view class="promo-shade"[^>]*><\/view>\s*$/);
+assert.ok(photoLayers.includes('class="promo-photo" src="{{slide.cardSrc}}" mode="aspectFill"'));
+assert.match(photoLayers, /lazy-load="{{false}}" bindload="onPromoLoad"/);
+assert.match(promo, /<\/swiper>\s*<\/view>\s*<image class="chicken-pop" wx:if="{{promo.popSrc}}" src="{{promo.popSrc}}"[^>]*\/>\s*<\/view>\s*$/,
+  "legacy cutout remains a sibling of the clipped carousel");
 
 function homeRule(selector) {
   const pattern = new RegExp("^\s*" + selector.replace(/\./g, "\\.") + "\\s*\\{([^}]*)\\}", "gm");
@@ -285,8 +286,19 @@ assert.ok(!/scroll-x/.test(rootOpen), "page root is not a horizontal rail");
 assert.ok(!/<swiper/.test(rootOpen), "page root is not a swiper");
 assert.ok(!/<scroll-view/.test(rootOpen), "page root is not a scroll-view");
 assert.ok(!/ui-hero/.test(rootOpen), "page root is not ui-hero");
-assert.doesNotMatch(homeWxml, /<swiper\b|<swiper-item\b|scroll-x|<movable-view\b/);
-assert.doesNotMatch(homeWxml, /(?:bind|catch):?touchmove=/);
+assert.match(promo, /^<view class="promo">\s*<view class="promo-clip">\s*<swiper class="promo-carousel"[^>]*>\s*<swiper-item wx:for="{{slides}}" wx:for-item="slide" wx:key="key">\s*<view class="promo-slide"/);
+assert.deepStrictEqual(homeWxml.match(/<\/?swiper(?:-item)?(?=[\s>])/g), ["<swiper", "<swiper-item", "</swiper-item", "</swiper"]);
+assert.doesNotMatch(homeWxml.replace(promo, ""), /<\/?swiper\b/);
+assert.doesNotMatch(promo, /v2-(character|stage|hands|ad)|class="(?:entry|feature|member)"/);
+assert.match(promo, /current="{{promoIndex}}" duration="{{transitionMs}}"/);
+assert.match(promo, /easing-function="easeInOutCubic" indicator-dots="{{false}}" circular="{{false}}" autoplay="{{false}}"/);
+assert.match(promo, /bindchange="onPromoChange" bindanimationfinish="onPromoFinish"/);
+assert.match(promo, /bindtouchstart="onPromoTouchStart" bindtouchend="onPromoTouchEnd" bindtouchcancel="onPromoTouchEnd"/);
+assert.match(outer, /width:\s*712rpx/);
+assert.match(clip, /height:\s*244rpx/);
+assert.match(clip, /border-radius:\s*36rpx/);
+assert.doesNotMatch(homeWxml, /scroll-x|<movable-view\b/);
+assert.doesNotMatch(homeWxml, /(?:bind|catch):?touchmove\s*=/);
 for (const selector of ["page", ".page"]) {
   const rule = homeRule(selector);
   assert.match(rule, /width:\s*100%/);
@@ -377,11 +389,14 @@ slots.features.forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label))
 assert.strictEqual(slots.promoKicker, "本周推荐");
 assert.strictEqual(slots.promoTitle, "酱香脆脆鸡");
 assert.ok(promo.includes('<view class="promo-label">' + slots.promoKicker + '</view>'));
-assert.ok(promo.includes('<view class="promo-title">' + slots.promoTitle + '</view>'));
-const promoId = promoTag.match(/\bdata-id="([^"]+)"/);
-assert.ok(promoId && promoTag.includes('bindtap="goFood"'), "recommendation opens a dish");
-assert.strictEqual(promoId[1], "nuggets");
-assert.ok(findFood(promoId[1]), "recommendation exists in data/menu.js");
+assert.strictEqual(bg.original.title, slots.promoTitle);
+assert.strictEqual(bg.original.cardSrc, bg.cardSrc);
+assert.strictEqual(bg.original.popSrc, bg.popSrc);
+assert.strictEqual(bg.original.foodId, "nuggets");
+assert.ok(promo.includes('<view class="promo-title">{{slide.title}}</view>'));
+assert.ok(promoTag.includes('data-index="{{index}}" bindtap="openPromo"'));
+assert.ok(promo.includes('class="open" wx:if="{{slide.foodId}}"'));
+require("./home-v2")({ bg, homeJs, homeWxml, homeRule, homeDir });
 assert.ok(homeJs.includes(slots.member) && homeWxml.includes("{{memberTitle}}"));
 assert.deepStrictEqual(slots.motion, ["approach"]);
 assert.ok(homeWxml.indexOf("ui-hero") === -1 || homeWxml.indexOf("ui-hero") > homeWxml.indexOf("class=\"page\""));
