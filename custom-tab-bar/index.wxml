@@ -1,30 +1,37 @@
-<view class="bar">
+<view class="bar {{selected===0?'warm':''}}">
   <view class="item {{selected===0?'on':''}}" data-path="/pages/index/index" data-index="0" bindtap="switchTab">
     <view class="ico-wrap">
-      <image class="ico-img" src="{{selected===0?'/assets/tab-home-on.png':'/assets/tab-home.png'}}"/>
+      <view wx:if="{{selected===0}}" class="glyph home"></view>
+      <image wx:else class="ico-img" src="/assets/tab-home.png"/>
       <view class="badge" wx:if="{{cartCount>0}}">{{cartCount>99?'99':cartCount}}</view>
     </view>
     <view class="label">首页</view>
   </view>
   <view class="item {{selected===1?'on':''}}" data-path="/pages/play/play" data-index="1" bindtap="switchTab">
     <view class="ico-wrap">
-      <image class="ico-img" src="{{selected===1?'/assets/tab-play-on.png':'/assets/tab-play.png'}}"/>
+      <view wx:if="{{selected===0}}" class="glyph play"></view>
+      <image wx:else class="ico-img" src="{{selected===1?'/assets/tab-play-on.png':'/assets/tab-play.png'}}"/>
     </view>
     <view class="label">轻玩法</view>
   </view>
   <view class="item center {{selected===2?'on':''}}" data-path="/pages/member/member" data-index="2" bindtap="switchTab">
-    <view class="fab">码</view>
+    <view class="fab">
+      <view wx:if="{{selected===0}}" class="glyph code-icon"></view>
+      <text wx:else>码</text>
+    </view>
     <view class="label">床位码</view>
   </view>
   <view class="item {{selected===3?'on':''}}" data-path="/pages/orders/orders" data-index="3" bindtap="switchTab">
     <view class="ico-wrap">
-      <image class="ico-img" src="{{selected===3?'/assets/tab-order-on.png':'/assets/tab-order.png'}}"/>
+      <view wx:if="{{selected===0}}" class="glyph order"></view>
+      <image wx:else class="ico-img" src="{{selected===3?'/assets/tab-order-on.png':'/assets/tab-order.png'}}"/>
     </view>
     <view class="label">订单</view>
   </view>
   <view class="item {{selected===4?'on':''}}" data-path="/pages/profile/profile" data-index="4" bindtap="switchTab">
     <view class="ico-wrap">
-      <image class="ico-img" src="{{selected===4?'/assets/tab-me-on.png':'/assets/tab-me.png'}}"/>
+      <view wx:if="{{selected===0}}" class="glyph profile"></view>
+      <image wx:else class="ico-img" src="{{selected===4?'/assets/tab-me-on.png':'/assets/tab-me.png'}}"/>
     </view>
     <view class="label">我的</view>
   </view>
