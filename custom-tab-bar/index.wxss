@@ -117,3 +117,20 @@
 
 .warm .gift { width: 94rpx; height: 74rpx; flex: none; margin-top: -30rpx; }
 
+
+/* Profile only */
+.bar.mine { height: 104rpx; }
+.mine .item { padding-top: 14rpx; color: #302521; }
+.mine .item:first-child { color: #ff6000; }
+.mine .item.on { color: #f10; font-weight: 700; }
+.mine .ico-wrap { margin-bottom: 9rpx; }
+.mine .gift-base {
+  width: 104rpx;
+  height: 104rpx;
+  margin-top: -50rpx;
+  margin-bottom: -5rpx;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 -3rpx 18rpx rgba(239, 49, 18, .13);
+}
+.mine .gift { width: 100rpx; height: 86rpx; margin-top: -6rpx; }
