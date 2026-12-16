@@ -1,3 +1,4 @@
+const { toMenu } = require("../utils/nav");
 Component({
   data: { selected: 0, cartCount: 0 },
   lifetimes: {
@@ -7,6 +8,7 @@ Component({
     show() { this.pullCart(); }
   },
   methods: {
+    openMenu() { toMenu(); },
     pullCart() {
       try {
         const cart = (getApp().globalData && getApp().globalData.cart) || wx.getStorageSync("h404_cart") || [];

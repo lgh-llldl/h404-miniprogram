@@ -16,12 +16,13 @@
     <view class="notice" wx:if="{{!shopOpen}}">{{hoursText}}</view>
     <view class="notice" wx:elif="{{nightHint}}" hover-class="dim" data-id="night-fix" bindtap="goFood">夜修补给可点 <text class="arrow"></text></view>
     <view class="v2-stage" aria-hidden="true">
-      <view wx:for="{{characters}}" wx:key="id" class="v2-body {{partner.id === item.id && ready[item.id] ? 'is-current' : ''}} {{hiding ? 'is-hiding' : ''}}">
+      <view wx:for="{{characters}}" wx:key="id" class="v2-body {{partner.id === item.id && ready[item.id] ? 'is-current' : ''}} {{bouncing ? 'is-bounce' : ''}}">
         <image style="{{item.bodyStyle}}" src="{{item.src}}" data-id="{{item.id}}" data-part="body" bindload="onArtLoad" binderror="onArtError" />
+        <view class="v2-hem hem-{{item.id}}" style="{{item.bodyStyle}}"></view>
       </view>
     </view>
     <view class="v2-front" aria-hidden="true">
-      <image wx:for="{{characters}}" wx:key="id" class="v2-hands {{partner.id === item.id && ready[item.id] ? 'is-current' : ''}} {{hiding ? 'is-hiding' : ''}}" style="{{item.handsStyle}}" src="{{item.handsSrc}}" data-id="{{item.id}}" data-part="hands" bindload="onArtLoad" binderror="onArtError" />
+      <image wx:for="{{characters}}" wx:key="id" class="v2-hands {{partner.id === item.id && ready[item.id] ? 'is-current' : ''}} {{bouncing ? 'is-bounce' : ''}}" style="{{item.handsStyle}}clip-path: inset(0 0 {{item.id === 'orange' ? 0 : 13}}% 0);" src="{{item.handsSrc}}" data-id="{{item.id}}" data-part="hands" bindload="onArtLoad" binderror="onArtError" />
     </view>
     <view wx:if="{{partner.placeholder}}" class="v2-placeholder">占位·非最终</view>
     <view wx:if="{{switchMode !== 'off' && canSwitch}}" class="v2-character" catchtap="tapCharacter" aria-role="button" aria-label="{{partner.name}}，{{switchMode === 'A' ? '换搭档' : '选择搭档'}}"></view>
@@ -54,42 +55,51 @@
     </view>
 
     <view class="fulfill">
-      <view class="entry delivery" hover-class="pressed" bindtap="goMenu" aria-role="button">
-        <view class="entry-icon scooter"></view>
+      <view class="entry" hover-class="pressed" bindtap="goMenu" aria-role="button">
+        <image class="scooter-icon" src="/assets/home/v2/scooter.png" mode="aspectFit" />
         <text>点餐到床</text>
       </view>
-      <view class="entry handoff" hover-class="pressed" bindtap="goAddress" aria-role="button">
-        <view class="entry-icon cloche"></view>
-        <text>当面交</text>
-      </view>
-      <view class="entry" hover-class="pressed" bindtap="goMember" aria-role="button">
-        <view class="entry-icon bed"></view>
-        <text>床位码</text>
-      </view>
-    </view>
-
-    <view class="features">
-      <view class="feature" hover-class="pressed" bindtap="goPlay" aria-role="button">
-        <view class="symbol prize" aria-hidden="true"></view>
+      <view class="entry" hover-class="pressed" bindtap="goPlay" aria-role="button">
+        <image class="gift-icon" src="/assets/home/v2/gift.png" mode="aspectFit" />
         <text>抽奖</text>
       </view>
-      <view class="feature" hover-class="pressed" bindtap="goCombo" aria-role="button">
-        <view class="symbol group"></view>
-        <text>寝室拼单</text>
+      <view class="entry" hover-class="pressed" bindtap="goMember" aria-role="button">
+        <image class="bed-icon" src="/assets/home/v2/bed.png" mode="aspectFit" />
+        <text>取餐码</text>
       </view>
-      <view class="feature" hover-class="pressed" bindtap="goWed" aria-role="button">
-        <view class="symbol calendar"></view>
-        <text>星期三</text>
+    </view>
+    <view class="features">
+      <view class="feature" hover-class="pressed" bindtap="showChatOptions" aria-role="button">
+        <image class="chat-icon" src="/assets/home/v2/chat.png" mode="aspectFit" />
+        <text>群聊</text>
+      </view>
+      <view class="feature" hover-class="pressed" bindtap="showRechargeOptions" aria-role="button">
+        <image class="wallet-icon" src="/assets/home/v2/wallet.png" mode="aspectFit" />
+        <text>充值</text>
       </view>
       <view class="feature" hover-class="pressed" bindtap="goPackaging" aria-role="button">
-        <view class="symbol bag"></view>
-        <text>分装保脆</text>
+        <image class="pack-icon" src="/assets/home/v2/pack.png" mode="aspectFit" />
+        <text>定制包装</text>
       </view>
+      <view class="feature" hover-class="pressed" bindtap="goWed" aria-role="button">
+        <image class="wed-icon" src="/assets/home/v2/wed.png" mode="aspectFit" />
+        <text>星期三</text>
+      </view>
+    </view>
+    <view class="recent" wx:if="{{recentFood}}" hover-class="dim" data-id="{{recentFood.id}}" catchtap="goFood">
+      <text>最近</text>
+      <text class="recent-name">{{recentFood.name}}</text>
+      <text>¥{{recentFood.price}}</text>
+    </view>
+
+    <view class="v2-ad" wx:if="{{ad}}">
+      <image src="{{ad.src}}" mode="widthFix" binderror="hideAd" aria-label="{{ad.label}}" />
+      <view class="v2-dismiss" catchtap="hideAd" aria-role="button" aria-label="关闭风味酱预览"><text>×</text></view>
     </view>
 
     <view class="member" bindtap="goProfile">
       <view class="member-main">
-        <view class="member-icon bed" hover-class="dim" catchtap="goAddress" aria-role="button" aria-label="{{dormText}}"></view>
+        <image mode="aspectFit" src="/assets/home/v2/bed.png" class="member-icon bed" hover-class="dim" catchtap="goAddress" aria-role="button" aria-label="{{dormText}}" />
         <view class="member-copy">
           <view class="member-title">{{memberTitle}}</view>
           <view class="stats">
@@ -100,17 +110,6 @@
         </view>
         <view class="arrow"></view>
       </view>
-    </view>
-
-    <view class="recent" wx:if="{{recentFood}}" hover-class="dim" data-id="{{recentFood.id}}" catchtap="goFood">
-      <text>最近</text>
-      <text class="recent-name">{{recentFood.name}}</text>
-      <text>¥{{recentFood.price}}</text>
-    </view>
-
-    <view class="v2-ad" wx:if="{{ad}}">
-      <image src="{{ad.src}}" mode="aspectFill" binderror="hideAd" aria-label="{{ad.label}}" />
-      <view class="v2-dismiss" catchtap="hideAd" aria-role="button" aria-label="关闭风味酱预览"><text>×</text></view>
     </view>
 
     <view class="foot" hover-class="dim" bindtap="goPackaging">仅宿舍床位配送 · 当面交不进柜 <text class="foot-link">履约说明</text><text class="arrow"></text></view>

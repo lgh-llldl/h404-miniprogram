@@ -1,7 +1,64 @@
 {
   "description": "H404 宿舍专送小程序（对标公开点餐 IA，无第三方商标）",
   "packOptions": {
-    "ignore": [],
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "scripts"
+      },
+      {
+        "type": "file",
+        "value": "README.md"
+      },
+      {
+        "type": "file",
+        "value": "CODEX-TASK.md"
+      },
+      {
+        "type": "file",
+        "value": "codex-meta.txt"
+      },
+      {
+        "type": "file",
+        "value": "codex-output.md"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/v2/orange.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/v2/blue-placeholder.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/v2/hands.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/hero-bg.jpg"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/ico-bed.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/ico-coupon.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/ico-help.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/ico-lottery.png"
+      },
+      {
+        "type": "file",
+        "value": "assets/home/ico-pack.png"
+      }
+    ],
     "include": []
   },
   "setting": {

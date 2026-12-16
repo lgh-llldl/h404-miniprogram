@@ -6,7 +6,8 @@ const { createRequire } = require("module");
 const { findFood } = require("../data/menu");
 
 module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) {
-  assert.strictEqual(bg.switchMode, "off");
+  assert.strictEqual(bg.switchMode, "A");
+  assert.deepStrictEqual(bg.characters.map(c => c.id), ["cat", "blue-maid", "orange", "dragon", "doubao"]);
   assert.strictEqual(bg.preview, true);
   assert.deepStrictEqual(bg.promos.map(p => [p.title, p.foodId]), [
     ["美式淋酱薯条", "fries-l"], ["香脆鸡腿堡", null], ["金黄脆薯条", "fries-l"],
@@ -29,12 +30,13 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     asset(c.src);
     asset(c.handsSrc);
     assert.strictEqual(c.anchors.left[1], c.anchors.right[1]);
+    assert.deepStrictEqual(c.canvasRect, [-32, -40, 496, 400]);
   }
   assert.match(homeWxml, /class="headline"[^>]+bindtap="goMenu"/);
   assert.match(homeWxml, /第一顿<text class="hot">热食/);
   const hits = [...homeWxml.matchAll(/class="(?:entry|feature)\b[^"]*"[^>]*bindtap="(\w+)"/g)];
-  assert.deepStrictEqual(hits.map(m => m[1]), ["goMenu", "goAddress", "goMember", "goPlay", "goCombo", "goWed", "goPackaging"]);
-  const ad = homeWxml.slice(homeWxml.indexOf('class="v2-ad"'), homeWxml.indexOf('class="foot"'));
+  assert.deepStrictEqual(hits.map(m => m[1]), ["goMenu", "goPlay", "goMember", "showChatOptions", "showRechargeOptions", "goPackaging", "goWed"]);
+  const ad = homeWxml.slice(homeWxml.indexOf('class="v2-ad"'), homeWxml.indexOf('class="member"'));
   assert.match(ad, /wx:if="{{ad}}"/);
   assert.match(ad, /binderror="hideAd"/);
   assert.match(ad, /catchtap="hideAd"/);
@@ -42,6 +44,9 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
   assert.match(homeWxml, /class="v2-character" catchtap="tapCharacter"/);
   assert.match(homeWxml, /switchMode !== 'off' && canSwitch/);
   assert.match(homeRule(".v2-stage"), /overflow:\s*hidden/);
+  assert.doesNotMatch(fs.readFileSync(path.join(homeDir, "index.wxss"), "utf8"), /translateY\(282rpx\)/);
+  assert.match(fs.readFileSync(path.join(homeDir, "index.wxss"), "utf8"), /@keyframes v2-bounce/);
+  assert.doesNotMatch(homeWxml, /is-hiding/);
   assert.match(homeRule(".v2-character"), /position:\s*absolute/);
   assert.doesNotMatch(homeJs, /pageScrollTo|touchmove/i);
 
@@ -151,7 +156,8 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     idle();
     const d = p.data;
     assert.strictEqual(d.promo.key, "bacon");
-    assert.strictEqual(d.partner.id, "orange");
+    assert.strictEqual(d.partner.id, "cat");
+    assert.strictEqual(d.switchMode, "A");
     assert.strictEqual(d.capsulePad, 104);
     assert.ok(!d.bound && !d.recentFood && d.shopOpen && !d.nightHint && d.ad);
     hour = 2;
@@ -175,77 +181,92 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     });
     const before = JSON.stringify([d.promo, d.bedShort, d.recentFood, state]);
     const event = (id, part) => ({ currentTarget: { dataset: { id, part } } });
-    const blue = event("blue", "body");
     const finish = () => {
-      assert.strictEqual(timers[0].delay, 125);
+      assert.strictEqual(timers.length, 1);
+      assert.strictEqual(timers[0].delay, 420);
       timers.shift().fn();
-      assert.strictEqual(timers[0].delay, 130);
-      timers.shift().fn();
+      assert.ok(!d.bouncing);
     };
+    const order = ["cat", "blue-maid", "orange", "dragon", "doubao"];
+    // Nothing switches before the art is decoded, and never on a timer.
+    p.tapCharacter();
+    assert.strictEqual(d.partner.id, "cat");
+    assert.strictEqual(timers.length, 0);
     for (const c of bg.characters) {
       p.onArtLoad(event(c.id, "body"));
       p.onArtLoad(event(c.id, "hands"));
     }
+    assert.ok(d.canSwitch);
+    for (let k = 1; k <= 10; ++k) {
+      p.tapCharacter();
+      assert.strictEqual(d.partner.id, order[k % 5]);
+      assert.ok(d.bouncing);
+      p.tapCharacter(); // Debounced while the bounce runs.
+      p.tapCharacter();
+      assert.strictEqual(d.partner.id, order[k % 5]);
+      finish();
+    }
+    assert.strictEqual(d.partner.id, "cat");
+    // A character whose art failed is skipped; with none left nothing moves.
+    p.onArtError(event("blue-maid", "body"));
     p.tapCharacter();
-    assert.ok(!timers.length && !d.pickerOpen);
-    p.v2PreviewSetSwitchMode("A");
-    p.tapCharacter();
-    p.tapCharacter();
-    assert.ok(d.hiding && timers.length === 1);
-    p.onArtError(blue);
-    finish();
-    assert.ok(!d.canSwitch && d.partner.id === "orange");
-    p.onArtLoad(blue);
-    p.tapCharacter();
-    finish();
-    assert.strictEqual(d.partner.id, "blue");
-    p.tapCharacter();
-    finish();
     assert.strictEqual(d.partner.id, "orange");
+    finish();
+    p.onArtLoad(event("blue-maid", "body"));
+    p.tapCharacter();
+    assert.strictEqual(d.partner.id, "dragon");
+    finish();
+    p.tapCharacter();
+    finish();
+    p.tapCharacter();
+    finish();
+    assert.strictEqual(d.partner.id, "cat");
     p.v2PreviewSetSwitchMode("B");
     p.tapCharacter();
     assert.ok(d.pickerOpen);
     p.closePicker();
-    assert.ok(!d.pickerOpen && d.partner.id === "orange");
+    assert.ok(!d.pickerOpen && d.partner.id === "cat");
     p.tapCharacter();
-    p.pickPartner(blue);
+    p.pickPartner(event("dragon", "body"));
+    assert.ok(!d.pickerOpen && d.partner.id === "dragon");
     finish();
-    assert.ok(!d.pickerOpen && d.partner.id === "blue");
     p.v2PreviewSetSwitchMode("off");
-    assert.strictEqual(d.partner.id, "orange");
+    p.tapCharacter();
+    assert.strictEqual(d.partner.id, "cat");
+    assert.strictEqual(timers.length, 0);
+    p.v2PreviewSetSwitchMode("A");
     assert.strictEqual(JSON.stringify([d.promo, d.bedShort, d.recentFood, state]), before);
     assert.deepStrictEqual(routes, []);
     assert.deepStrictEqual(writes, []);
+    assert.strictEqual(mount(bg).data.partner.id, "cat");
     p.hideAd();
     assert.strictEqual(d.ad, null);
-    assert.strictEqual(mount(bg).data.partner.id, "orange");
     const live = mount({ ...bg, preview: false });
     assert.ok(!live.data.ad && !live.v2PreviewSetPromo(0) && !live.v2PreviewSetSwitchMode("A"));
     assert.strictEqual(live.data.promo.foodId, "nuggets");
     live.onPromoLoad(tap(0));
     assert.ok(!live.v2PreviewCarouselPause() && !live.v2PreviewCarouselResume());
     idle();
-    assert.ok(!live.data.characters.some(c => c.placeholder));
+    assert.strictEqual(live.data.characters.length, 5);
 
-    // A future approved second asset must persist only in the explicitly enabled build.
-    const enabled = { ...bg, preview: false, switchMode: "A",
-      characters: bg.characters.map(c => ({ ...c, placeholder: false })) };
+    // Outside preview the chosen partner is remembered.
     function loadPartners() {
-      const page = mount(enabled);
-      for (const c of enabled.characters) {
+      const page = mount({ ...bg, preview: false });
+      for (const c of bg.characters) {
         page.onArtLoad(event(c.id, "body"));
         page.onArtLoad(event(c.id, "hands"));
       }
       return page;
     }
-    const enabledPage = loadPartners();
-    enabledPage.tapCharacter();
-    finish();
+    const liveTap = loadPartners();
+    liveTap.tapCharacter();
+    assert.strictEqual(liveTap.data.partner.id, "blue-maid");
     assert.deepStrictEqual(writes, ["h404_home_partner"]);
-    assert.strictEqual(loadPartners().data.partner.id, "blue");
-    assert.strictEqual(mount(bg).data.partner.id, "orange");
+    timers.length = 0;
+    assert.strictEqual(loadPartners().data.partner.id, "blue-maid");
+    assert.strictEqual(mount(bg).data.partner.id, "cat");
     storage.h404_home_partner = "retired";
-    assert.strictEqual(loadPartners().data.partner.id, "orange");
+    assert.strictEqual(loadPartners().data.partner.id, "cat");
   } finally {
     if (oldWx === undefined) delete global.wx;
     else global.wx = oldWx;

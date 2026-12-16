@@ -21,24 +21,29 @@ function recommendation(item) {
   });
 }
 
+// The body stage is widened by STAGE_PAD on the left and right so hair beside the old
+// 380rpx stage is not clipped; its bottom stays on the food-card top.
+const STAGE_PAD = 40;
+
 function placeCharacter(item) {
   const { left, right } = item.anchors;
-  const [x, y, width, height] = item.handsRect;
+  const [x, y, width, height] = item.canvasRect;
   const unit = 380 / 432 * item.scale;
   const center = (left[0] + right[0]) / 2;
   const edge = (left[1] + right[1]) / 2;
-  function box(l, t, w, h) {
-    return "left:" + (181 + (l - center) * unit) + "rpx;top:" + ((t - edge) * unit) +
+  function box(l, t, w, h, pad) {
+    return "left:" + (181 + pad + (l - center) * unit) + "rpx;top:" + ((t - edge) * unit) +
       "rpx;width:" + w * unit + "rpx;height:" + h * unit + "rpx;";
   }
   return Object.assign({}, item, {
-    bodyStyle: box(0, 0, 432, 330),
-    handsStyle: box(x, y, width, height)
+    bodyStyle: box(x, y, width, height, STAGE_PAD),
+    handsStyle: box(x, y, width, height, 0)
   });
 }
 
 const slides = (bg.preview ? bg.promos : [bg.original]).map(recommendation);
 const dwellMs = 4000;
+const bounceMs = 420;
 const transitionMs = 500;
 
 const characters = bg.characters.filter(c => bg.preview || !c.placeholder).map(placeCharacter);
@@ -75,7 +80,7 @@ Page({
     ready: {},
     canSwitch: false,
     pickerOpen: false,
-    hiding: false,
+    bouncing: false,
     navSolid: false,
     statusBar: 20,
     navBar: 44,
@@ -185,7 +190,7 @@ Page({
     if (!bg.preview || ["off", "A", "B"].indexOf(mode) < 0) return false;
     clearTimeout(this._swapTimer);
     this._busy = false;
-    this.setData({ switchMode: mode, pickerOpen: false, hiding: false, partner: characters[0] });
+    this.setData({ switchMode: mode, pickerOpen: false, bouncing: false, partner: characters[0] });
     return true;
   },
   onArtLoad(e) { this.updateArt(e, true); },
@@ -206,10 +211,19 @@ Page({
   tapCharacter() {
     const { switchMode, partner, ready } = this.data;
     if (this._busy || switchMode === "off" || !ready[partner.id]) return;
-    const next = characters.find(c => c.id !== partner.id && ready[c.id]);
-    if (!next) return;
-    if (switchMode === "B") this.setData({ pickerOpen: true });
-    else this.swapPartner(next);
+    if (switchMode === "B") {
+      if (characters.filter(c => ready[c.id]).length > 1) this.setData({ pickerOpen: true });
+      return;
+    }
+    // Cycle forward through the list, looping back to the first character.
+    const start = characters.indexOf(characters.find(c => c.id === partner.id));
+    for (let step = 1; step < characters.length; step++) {
+      const next = characters[(start + step) % characters.length];
+      if (ready[next.id]) {
+        this.swapPartner(next);
+        return;
+      }
+    }
   },
   closePicker() {
     this.setData({ pickerOpen: false });
@@ -223,15 +237,15 @@ Page({
     if (!next || this._busy || !this.data.ready[next.id] || next.id === this.data.partner.id) return;
     this._busy = true;
     this._preferred = "";
-    this.setData({ hiding: true });
+    // Swap instantly (no fade, no slide) and bounce the new character upward once.
+    this.setData({ partner: next, bouncing: true });
+    if (!bg.preview && bg.switchMode !== "off") {
+      try { wx.setStorageSync(preferenceKey, next.id); } catch (e) {}
+    }
     this._swapTimer = setTimeout(() => {
-      const partner = this.data.ready[next.id] ? next : this.data.partner;
-      this.setData({ partner, hiding: false });
-      if (!bg.preview && bg.switchMode !== "off") {
-        try { wx.setStorageSync(preferenceKey, partner.id); } catch (e) {}
-      }
-      this._swapTimer = setTimeout(() => { this._busy = false; }, 130);
-    }, 125);
+      this.setData({ bouncing: false });
+      this._busy = false;
+    }, bounceMs);
   },
   openPromo(e) {
     // During a transition the tapped slide can differ from swiper.current.
@@ -280,6 +294,22 @@ Page({
   },
   goMenu() { toMenu(); },
   goWed() { toMenu("wed"); },
+  showChatOptions() {
+    wx.showModal({
+      title: "群聊暂未开放",
+      content: "要查看寝室拼单吗？",
+      confirmText: "去拼单",
+      success: res => { if (res.confirm) this.goCombo(); }
+    });
+  },
+  showRechargeOptions() {
+    wx.showModal({
+      title: "充值暂未开放",
+      content: "要前往个人中心吗？",
+      confirmText: "我的",
+      success: res => { if (res.confirm) this.goProfile(); }
+    });
+  },
   goCombo() { toMenu("combo"); },
   goFood(e) {
     const id = e.currentTarget.dataset.id;
