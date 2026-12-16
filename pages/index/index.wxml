@@ -32,7 +32,7 @@
     <view class="promo">
       <view class="promo-clip">
         <swiper class="promo-carousel" current="{{promoIndex}}" duration="{{transitionMs}}"
-          easing-function="easeInOutCubic" indicator-dots="{{false}}" circular="{{false}}" autoplay="{{false}}"
+          easing-function="easeInOutCubic" indicator-dots="{{false}}" circular="{{true}}" autoplay="{{false}}"
           bindchange="onPromoChange" bindanimationfinish="onPromoFinish"
           bindtouchstart="onPromoTouchStart" bindtouchend="onPromoTouchEnd" bindtouchcancel="onPromoTouchEnd">
           <swiper-item wx:for="{{slides}}" wx:for-item="slide" wx:key="key">

@@ -105,7 +105,7 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     idle(); // Neighbour is still decoding.
     for (let i = 1; i < 5; ++i) p.onPromoLoad(tap(i));
     checkSlide(1);
-    for (const i of [2, 3, 4, 3, 2, 1, 0, 1]) {
+    for (const i of [2, 3, 4, 0, 1, 2, 3, 4, 0, 1]) {
       fire(4000);
       checkSlide(i);
       p.onPromoChange({ detail: { current: i, source: "" } });
@@ -125,7 +125,7 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     p.onPromoTouchEnd();
     checkSlide(1);
     fire(4000);
-    checkSlide(0);
+    checkSlide(2);
     p.onPromoTouchStart();
     p.onPromoTouchEnd();
     p.onPromoChange(current(1));
@@ -144,7 +144,20 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     idle();
     p.v2PreviewCarouselResume();
     fire(4000);
-    checkSlide(3);
+    checkSlide(0);
+    for (let round = 0; round < 10; round++) {
+      for (const i of [4, 0, 1, 2, 3, 4, 0, 4, 3, 2, 1, 0]) {
+        p.onPromoTouchStart();
+        idle();
+        p.onPromoChange(current(i));
+        p.onPromoTouchEnd();
+        checkSlide(i);
+      }
+    }
+    p.onPromoTouchStart();
+    idle();
+    p.onPromoTouchEnd(); // Release without changing slide.
+    checkSlide(0);
     p.v2PreviewCarouselPause();
     p.v2PreviewSetPromo(0);
     idle();

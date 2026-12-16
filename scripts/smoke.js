@@ -291,7 +291,7 @@ assert.deepStrictEqual(homeWxml.match(/<\/?swiper(?:-item)?(?=[\s>])/g), ["<swip
 assert.doesNotMatch(homeWxml.replace(promo, ""), /<\/?swiper\b/);
 assert.doesNotMatch(promo, /v2-(character|stage|hands|ad)|class="(?:entry|feature|member)"/);
 assert.match(promo, /current="{{promoIndex}}" duration="{{transitionMs}}"/);
-assert.match(promo, /easing-function="easeInOutCubic" indicator-dots="{{false}}" circular="{{false}}" autoplay="{{false}}"/);
+assert.match(promo, /easing-function="easeInOutCubic" indicator-dots="{{false}}" circular="{{true}}" autoplay="{{false}}"/);
 assert.match(promo, /bindchange="onPromoChange" bindanimationfinish="onPromoFinish"/);
 assert.match(promo, /bindtouchstart="onPromoTouchStart" bindtouchend="onPromoTouchEnd" bindtouchcancel="onPromoTouchEnd"/);
 assert.match(outer, /width:\s*706rpx/);

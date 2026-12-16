@@ -108,7 +108,6 @@ Page({
   },
   onLoad() {
     this._loaded = {};
-    this._direction = 1;
     this._promoLoaded = {};
     this.setData(readChrome());
     // Automator previews never read or overwrite the user's local choice.
@@ -134,10 +133,7 @@ Page({
     this._promoTimer = null;
   },
   nextPromoIndex() {
-    const current = this.data.promoIndex;
-    if (current === 0) return 1;
-    if (current === slides.length - 1) return current - 1;
-    return current + this._direction;
+    return (this.data.promoIndex + 1) % slides.length;
   },
   schedulePromo(extraMs = 0) {
     this.stopPromoTimer();
@@ -152,7 +148,6 @@ Page({
   },
   selectPromo(index) {
     if (index === this.data.promoIndex) return;
-    this._direction = index > this.data.promoIndex ? 1 : -1;
     this.setData({ promoIndex: index, promo: slides[index] });
     // Fallback for hosts that omit animationfinish. Normally the event starts the full dwell.
     this.schedulePromo(transitionMs);
