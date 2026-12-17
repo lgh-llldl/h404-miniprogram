@@ -456,7 +456,7 @@ page {
   position: relative;
   width: 706rpx;
   
-  margin: 12rpx auto 0;
+  margin: 18rpx auto 0;
   overflow: hidden;
   border-radius: 28rpx;
 }

@@ -1,22 +1,22 @@
 <view class="bar">
   <view class="item {{selected===0?'on':''}}" data-path="/pages/index/index" data-index="0" bindtap="switchTab">
     <view class="slot"><view class="house"></view></view>
-    <view>首页</view>
+    <view class="label">首页</view>
   </view>
   <view class="item {{selected===1?'on':''}}" data-path="/pages/forum/forum" data-index="1" bindtap="switchTab">
     <view class="slot"><image class="icon i1" src="/assets/nav-forum.png"/></view>
-    <view>论坛</view>
+    <view class="label">论坛</view>
   </view>
   <view class="item {{selected===2?'on':''}}" data-path="/pages/play/play" data-index="2" bindtap="switchTab">
     <view class="slot"><image class="icon i2" src="/assets/home/v2/gift.png"/></view>
-    <view>抽奖</view>
+    <view class="label">抽奖</view>
   </view>
   <view class="item {{selected===3?'on':''}}" data-path="/pages/orders/orders" data-index="3" bindtap="switchTab">
     <view class="slot"><image class="icon i3" src="/assets/nav-order.png"/></view>
-    <view>订单</view>
+    <view class="label">订单</view>
   </view>
   <view class="item {{selected===4?'on':''}}" data-path="/pages/profile/profile" data-index="4" bindtap="switchTab">
     <view class="slot"><image class="icon i4" src="/assets/nav-me.png"/></view>
-    <view>我的</view>
+    <view class="label">我的</view>
   </view>
 </view>

@@ -1,68 +1,32 @@
 @import "../../styles/food-tab.wxss";
 
-.hero {
-  background: linear-gradient(180deg, #e10613 0%, #dc0711 42%, #b6050e 100%);
-  color: #fff;
-  padding: 12rpx 36rpx 84rpx;
+.winter {
+  position: relative;
+  height: max(1410rpx, calc(100vh - 90rpx - max(30rpx, env(safe-area-inset-bottom))));
+  text-align: center;
+  color: #090909;
+  overflow: hidden;
 }
-.kicker {
-  display: inline-block;
-  background: rgba(255, 255, 255, 0.18);
-  border-radius: 999rpx;
-  padding: 4rpx 16rpx;
-  font-size: 22rpx;
-  font-weight: 700;
-}
-.hero-title {
-  margin-top: 16rpx;
-  font-size: 56rpx;
-  font-weight: 900;
-  letter-spacing: 1rpx;
-  line-height: 1.15;
-}
-.hero-sub {
-  margin-top: 10rpx;
-  font-size: 24rpx;
-  color: rgba(255, 255, 255, 0.88);
-}
-
-.stack { margin-top: -44rpx; position: relative; }
-
-.ticket { position: relative; z-index: 1; }
-.ticket-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20rpx;
-}
-.ticket-copy { flex: 1; min-width: 0; }
-.eyebrow { color: var(--red); font-size: 22rpx; font-weight: 800; }
-.ticket-title { font-size: 40rpx; font-weight: 900; margin: 6rpx 0 4rpx; line-height: 1.2; }
-.stamp {
-  width: 92rpx;
-  height: 92rpx;
-  border-radius: 50%;
-  border: 4rpx dashed var(--red);
-  color: var(--red);
-  font-weight: 900;
-  font-size: 40rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transform: rotate(-12deg);
-  flex-shrink: 0;
-}
-.dash { margin: 22rpx 0 16rpx; border-top: 2rpx dashed #f0d4ce; }
-.banner {
-  margin-top: 16rpx;
-  padding: 20rpx 22rpx;
-  border-radius: 16rpx;
-  background: var(--red-soft);
-  color: var(--red-deep);
-  font-weight: 500;
-}
-.banner.wed { font-size: 29rpx; line-height: 42rpx; background: #361e16; color: #fff1ce; }
-
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.brand { position: absolute; left: 72rpx; display: flex; align-items: center; font-size: 36rpx; }
+.brand text { font: italic 900 50rpx Arial; border-right: 1px solid #aaa; margin-right: 20rpx; padding-right: 20rpx; }
+.brand text::after { content: "•"; color: red; vertical-align: top; font-size: 32rpx; }
+.headline { position: relative; padding-top: 23rpx; font-size: 28rpx; letter-spacing: 1rpx; }
+.festival { font-size: 59rpx; font-weight: 900; transform: skew(-10deg); line-height: 1.25; }
+.festival text, .action text { color: #df0800; }
+.links { position: absolute; top: 24.4%; right: 18rpx; font-size: 21rpx; }
+.links > view { display: flex; align-items: center; background: #ffffffaf; margin-bottom: 14rpx; border-radius: 44rpx; height: 56rpx; padding-left: 16rpx; }
+.present,.paper { width: 21rpx; height: 26rpx; border: 2rpx solid #b65924; border-radius: 4rpx; margin-right: 12rpx; }
+.paper::before { content: "≡"; color: #b65924; line-height: 22rpx; display: block; }
+.present { background: linear-gradient(90deg,transparent 44%,#b65924 44% 55%,transparent 55%); position: relative; height: 20rpx; }
+.present::before { content: "∞"; position: absolute; top: -29rpx; left: 0; font-size: 30rpx; color: #b65924; }
+.action { position: absolute; top: 85.3%; width: 100%; font-size: 28rpx; line-height: 1.28; }
+.draw { width: 392rpx; margin: 0 auto 5rpx; color: white; font-size: 48rpx; font-weight: bold; line-height: 94rpx; border-radius: 60rpx; background: linear-gradient(160deg,#ffac29,#ff3426 40%,#d5000c); box-shadow: inset 0 4rpx 10rpx #ffffff88,0 0 25rpx white; }
+.pressed { opacity: .85; }
+.action text { font: italic bold 40rpx Arial; }
+.hint,.result { font-size: 22rpx; }
+.result { position: absolute; bottom: 100%; width: 100%; padding: 8rpx 0; background: #fff9ebee; color: #a10b00; font-weight: bold; }
+.stack { padding: 42rpx 0; }
 .task {
   display: flex;
   align-items: center;
@@ -96,17 +60,4 @@ page { --ink: #090807; --muted: #655853; --cream: #f8f3ec; }
   border-radius: 8rpx;
   font-weight: 800;
   vertical-align: 2rpx;
-}
-
-/* Keep scrolling task text clear of the raised gift. */
-.stack::after {
-  content: "";
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(85rpx + max(30rpx, env(safe-area-inset-bottom)));
-  height: 50rpx;
-  background: var(--cream);
-  pointer-events: none;
-  z-index: 2;
 }

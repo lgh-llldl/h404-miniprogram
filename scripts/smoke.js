@@ -348,6 +348,12 @@ const tabWxml = read("custom-tab-bar/index.wxml");
   assert.ok(tabWxml.includes(p), p);
 });
 assert.ok(tabWxml.includes("switchTab"));
+assert.ok(appJson.pages.includes("pages/forum/forum"));
+const forum = read("pages/forum/forum.js");
+assert.ok(forum.includes("论坛即将开放"));
+assert.ok(read("pages/forum/forum.wxml").includes('bindtap="comingSoon"'));
+assert.ok(forum.includes("夜宵搭子") && forum.includes("宿舍搭子"));
+assert.ok(read("pages/play/play.wxml").includes('bindtap="drawLot"'));
 const surfaces = [
   "pages/play/play.wxml",
   "pages/member/member.wxml",

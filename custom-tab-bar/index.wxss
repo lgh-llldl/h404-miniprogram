@@ -1,9 +1,9 @@
 .bar {
-  --height: 86rpx;
+  --height: 90rpx;
   --slot: 58rpx;
   --icon: 38rpx;
-  --gift: 104rpx;
-  --lift: -28rpx;
+  --gift: 114rpx;
+  --lift: -41rpx;
   --offset: 10rpx;
   position: fixed;
   bottom: 0;
@@ -16,12 +16,12 @@
   background: white;
   overflow: visible;
 }
-.item { flex: 1; text-align: center; font: 21rpx/28rpx sans-serif; color: #080808; }
-.on { color: #f32c09; }
+.item { flex: 1; text-align: center; font: 22rpx/28rpx sans-serif; color: #080808; }
+.on { color: #fa1209; }
 .slot { position: relative; height: var(--slot); display: flex; justify-content: center; }
 .icon { height: var(--icon); margin-top: var(--offset); }
 .i1 { width: 51rpx; }
-.i2 { position: absolute; width: var(--gift); height: 81rpx; margin-top: var(--lift); }
+.i2 { position: absolute; width: var(--gift); height: 90rpx; margin-top: var(--lift); }
 .i3 { width: 33rpx; }
 .i4 { width: 39rpx; }
 .house {

@@ -1,1 +1,34 @@
-<view class="waiting"><image src="/assets/nav-forum.png"/>论坛即将开放</view>
+<view class="forum" bindtap="comingSoon">
+  <view class="hero">
+    <image src="/assets/talk.jpg"/>
+    <view class="logo">H404</view>
+    <view class="title">宿舍<text>热聊</text></view>
+    分享夜宵，也分享生活
+  </view>
+  <view class="row">
+    <view class="search"><view class="lens"></view>搜索帖子、话题</view>
+    <view class="publish">＋ 发帖</view>
+  </view>
+  <view class="row tabs"><view wx:for="{{tabs}}" wx:key="*this" class="{{index===0?'active':''}}">{{item}}</view></view>
+  <view class="row">
+    <view class="topic" wx:for="{{topics}}" wx:key="*this"><image src="/assets/fire.jpg"/># {{item}}<text>〉</text></view>
+  </view>
+  <view class="card pin">
+    <image class="horn" src="/assets/horn.jpg"/>
+    <view class="avatar">H404</view>
+    H404 官方 <text class="badge">置顶</text>
+    <view class="subject">崩溃星期三活动讨论区</view>
+    <view class="body">这周想吃什么？来这里聊聊吧！</view>
+  </view>
+  <view class="card" wx:for="{{posts}}" wx:key="author">
+    <image class="avatar" src="/assets/{{item.avatar}}.jpg"/>
+    <text class="more">•••</text>{{item.author}} <text class="time">{{item.time}}</text>
+    <view><text class="tag">{{item.tag}}</text></view>
+    <view class="subject">{{item.title}}</view>
+    <view class="body">{{item.body}}</view>
+    <view class="row photos" wx:if="{{item.photos.length}}">
+      <image wx:for="{{item.photos}}" wx:key="*this" mode="aspectFill" src="/assets/home/v2/{{item}}.jpg"/>
+    </view>
+    <view class="metrics"><image src="/assets/likes.jpg"/>{{item.likes}}<image src="/assets/reply.jpg"/>{{item.replies}}</view>
+  </view>
+</view>

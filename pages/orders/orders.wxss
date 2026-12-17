@@ -1,5 +1,5 @@
 @import "../../styles/food-tab.wxss";
-page { background: #fcf5f1; color: #080706; }
+page { background: #faf4f0; color: #080706; }
 .heading { display:flex; align-items:center; padding-left:36rpx; transform:translateY(12rpx); }
 .logo { font:italic 900 58rpx/1 Arial; letter-spacing:-3rpx; }
 .logo::after { content:""; display:inline-block; width:17rpx; height:17rpx; margin:0 30rpx 26rpx 15rpx; background:red; border-radius:50%; }

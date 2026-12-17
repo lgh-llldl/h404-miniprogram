@@ -46,6 +46,20 @@ Page({
       wedHint: lotteryHint(isWed)
     });
   },
+  onLoad() {
+    const capsule = wx.getMenuButtonBoundingClientRect();
+    this.setData({ titleTop: capsule.top, titleHeight: capsule.height });
+  },
+  showPrize() {
+    wx.showModal({ title: "我的奖品", content: this.data.lotResult || "今日尚未抽奖", showCancel: false });
+  },
+  showRules() {
+    wx.showModal({
+      title: "活动规则",
+      content: "每天可抽 1 次，不扣钱。图中手表和显示器仅为装饰，实际奖品为餐饮券，由班长核销。\n" + this.data.wedHint,
+      showCancel: false
+    });
+  },
   drawLot() {
     const day = dayKey(new Date());
     const lot = wx.getStorageSync("h404_lot") || {};
