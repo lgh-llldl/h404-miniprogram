@@ -1,0 +1,33 @@
+*{box-sizing:border-box}
+body{margin:auto;padding:0 16px 72px;max-width:640px;background:#f3f5f3;color:#152d29;font:16px/1.55 system-ui,sans-serif}
+header,form,.actions,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{height:70px;font-weight:700}
+header b{background:#15352f;color:white;padding:4px 9px;border-radius:6px;letter-spacing:.04em}
+header small,.line span{margin-left:auto}
+small{font-size:13px;font-weight:500;color:#546c66}
+button,input,select{font:inherit;font-size:15px;padding:10px 14px;min-height:46px;border-radius:10px;border:1px solid #ccd8d3;background:white;color:inherit}
+select,input{flex:1;min-width:130px}
+button{background:#006653;border-color:transparent;color:white;cursor:pointer;font-weight:650;touch-action:manipulation}
+button:active{transform:translateY(1px)}
+button.alt{background:#edf3f0;color:#174d43}
+button.danger{background:#ffebe5;color:#a12f14}
+button:disabled{opacity:.55}
+h1{font-size:26px;margin:20px 0 4px}
+h2{font-size:19px;margin:24px 0 10px}
+article,dialog{background:white;border:1px solid #dce4df;border-radius:16px;padding:18px;overflow-wrap:anywhere}
+article{margin:12px 0}
+article h1,dialog h2{margin-top:0}
+.line{justify-content:space-between;font-weight:700;margin-bottom:8px}
+.line span{font-size:13px;color:#006653;background:#e3f4eb;border-radius:6px;padding:4px 8px}
+.actions{margin-top:14px}
+.actions button{flex:1}
+.urgent{border-left:4px solid #cf441e}
+.urgent .line span,#notice{color:#9b3418;background:#ffede6}
+#ring,#notice:not(:empty){padding:12px 14px;margin-top:14px;border-radius:10px;font-weight:600}
+#ring{background:#ffedbe;color:#794000}
+#ring:before{content:"";display:inline-block;background:#d14a11;width:11px;height:11px;border-radius:50%;margin-right:10px;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.2;transform:scale(.7)}}
+dialog{color:inherit;width:min(92%,440px);padding:22px}
+dialog::backdrop{background:#09231fc2}
+p{margin:7px 0}
+@media(prefers-reduced-motion:reduce){#ring:before{animation:none}}

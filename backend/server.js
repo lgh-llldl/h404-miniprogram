@@ -5,6 +5,10 @@ const { COUPONS } = require('../data/coupons')
 const { categories, packagingOptions } = require('../data/menu')
 const { mock } = require('./payment')
 
+const {notifications,mocks} = require('./notifications')
+const assets = new Map(['index.html','app.js','style.css'].map((file,i) =>
+  ['/workbench/'+(i ? file : ''), [['text/html','text/javascript','text/css'][i],require('node:fs').readFileSync(__dirname+'/workbench/'+file)]]))
+
 function seed() {
   const stores = ['炸鸡店','披萨店','小吃店'].map((name,i) => ({ id:'s'+(i+1), name, open:true }))
   const menu = categories.flatMap(c => c.foods.map(f => ({
@@ -33,14 +37,43 @@ function visible(o,u) {
   if (u.role === 'runner' && active(o)) {
     const pickups = o.parts.map(({store,name,state,picked}) => ({store,name,state,picked}))
     if (!o.runner) return {id:o.id,area:o.address.area,pickups}
-    if (o.runner === u.id) return {id:o.id,pickups,address:o.address,state:o.state}
+    if (o.runner === u.id) return {id:o.id,pickups,confirmed:!!o.confirmed,address:o.address,state:o.state}
   }
 }
 function feed(db,u,after) {
   return db.events.filter(e => e.seq > after && e.user === u.id).map(({seq,id,type}) => ({seq,id,type}))
 }
 
-function route(db,u,method,url,b) {
+function route(db,u,method,url,b,service) {
+  if (url.pathname.startsWith('/workbench/')) {
+    check(['merchant','runner','admin'].includes(u.role),403)
+    const [, ,resource,id,action,extra] = url.pathname.split('/')
+    check(extra === undefined,404)
+    if (url.searchParams.has('role')) check(url.searchParams.get('role') === u.role,403)
+    const rows = db.orders.map(o => visible(o,u)).filter(r => r && (u.role !== 'runner' || r.address))
+    if (resource === 'sync' && !id && method === 'GET') {
+      const after = Number(url.searchParams.get('after'))
+      check(Number.isSafeInteger(after) && after >= 0)
+      const messages = db.outbox.filter(m => m.to === u.id && m.channel === 'wecom' &&
+        (u.role !== 'runner' || ['withdraw','stop'].includes(m.type) || rows.some(r=>r.id===m.id)))
+      return {role:u.role,store:u.store,orders:rows,
+        fallbacks:db.outbox.filter(m=>m.to===u.id && m.channel==='sms').map(({source,status,reason,id})=>({source,status,reason,id})),
+        cursor:db.outbox.length,
+        messages:messages.filter(m=>m.seq>after).map(m=>({...m,popup:!m.ack && !service.obsolete(m)})),
+        alerts:messages.filter(m=>m.urgent && !m.ack)}
+    }
+    if (resource === 'alerts' && action === 'ack' && method === 'POST') {
+      check(u.role === 'admin',403)
+      const m = db.outbox.find(m => String(m.seq) === id && m.urgent && m.to === u.id)
+      check(m,404)
+      m.ack = true
+      return m
+    }
+    check(resource === 'orders' && find(rows,id),404)
+    if (method === 'GET' && !action) return find(rows,id)
+    check(method === 'POST' && ['assign','reassign','confirm','pickup','deliver','accept','reject','ready','cancel'].includes(action),404)
+    url.pathname = '/orders/'+id+'/'+action
+  }
   const [,resource,id,action,extra] = url.pathname.split('/')
   const role = r => check(u.role === r,403)
   const audit = (type,target) => db.audit.push({actor:u.id,type,target,time:Date.now()})
@@ -63,6 +96,13 @@ function route(db,u,method,url,b) {
     }
   }
   check(method === 'POST' && b && typeof b === 'object',400)
+  if (resource === 'subscription' || resource === 'duty') {
+    const field = resource === 'subscription' ? 'subscribed' : 'duty'
+    role(field === 'duty' ? 'merchant' : 'customer')
+    check(typeof b.enabled === 'boolean')
+    u[field] = b.enabled
+    return {enabled:b.enabled}
+  }
   if (resource === 'stores' || resource === 'products') {
     role('admin')
     const store = find(db.stores,resource === 'stores' ? id : b.store)
@@ -139,6 +179,7 @@ function route(db,u,method,url,b) {
   check(o && visible(o,u),404)
   const part = find(o.parts,id)
   const requireState = ok => check(ok,409)
+  const previous = o.runner
   let alert = false
   switch (action) {
     case 'notify':
@@ -170,9 +211,24 @@ function route(db,u,method,url,b) {
       mock.refund(o.payment)
       o.state = 'refunded'
       break
+    case 'cancel':
+      role('admin')
+      requireState(active(o))
+      o.state = 'refund_pending'
+      o.parts.forEach(p => p.state = 'cancelled')
+      break
+    case 'confirm':
+      role('runner')
+      check(o.runner === u.id,403)
+      if (o.confirmed) return visible(o,u)
+      o.confirmed = true
+      break
+    case 'reassign':
     case 'assign':
       role('admin')
-      requireState(active(o) && !o.runner)
+      requireState(active(o))
+      if (o.runner && o.runner === b.runner) return o
+      requireState(action === 'assign' ? !o.runner : o.runner && b.version === o.version)
       check(db.users.some(x => x.role === 'runner' && x.id === b.runner))
       o.runner = b.runner
       break
@@ -185,6 +241,7 @@ function route(db,u,method,url,b) {
         const p = o.parts.find(x => x.store === b.store)
         requireState(p?.state === 'ready' && o.state !== 'pending')
         if (p.picked) return visible(o,u)
+        o.confirmed = true
         p.picked = true
         if (o.parts.every(x => x.picked)) o.state = 'delivering'
       } else {
@@ -209,6 +266,7 @@ function route(db,u,method,url,b) {
     }
     default: check(false,404)
   }
+  service.change(o,action,part,previous)
   audit(action,{order:o.id,part:part?.id,store:b.store,runner:o.runner,ticket:b.ticket})
   for (const user of db.users) {
     const row = visible(o,user)
@@ -221,7 +279,9 @@ function route(db,u,method,url,b) {
   return visible(o,u) || {id,state:o.state}
 }
 
-function server(path=':memory:') {
+function server(path=':memory:',{now=Date.now,adapters=mocks(),templates={
+  delivered:'mock-delivery',cancelled:'mock-cancel',refunded:'mock-refund'
+}}={}) {
   const sql = new DatabaseSync(path)
   sql.exec('CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY, data TEXT)')
   const read = () => JSON.parse(sql.prepare('SELECT data FROM snapshot WHERE id=1').get().data)
@@ -229,6 +289,16 @@ function server(path=':memory:') {
   initial.users.push({id:'simulator',token:'simulator',role:'customer'})
   sql.prepare('INSERT OR IGNORE INTO snapshot VALUES(1,?)').run(JSON.stringify(initial))
   const streams = new Set()
+  const update = sql.prepare('UPDATE snapshot SET data=? WHERE id=1')
+  function drain(db,service,dirty=false) {
+    const before = JSON.stringify(db)
+    service.timers()
+    const save = () => update.run(JSON.stringify(db))
+    if (dirty || before !== JSON.stringify(db)) save()
+    const queued = JSON.stringify(db)
+    service.flush(adapters,save)
+    if (queued !== JSON.stringify(db)) save()
+  }
   const app = http.createServer(async (req,res) => {
     res.setHeader('Content-Type','application/json')
     try {
@@ -236,7 +306,24 @@ function server(path=':memory:') {
       req.setEncoding('utf8')
       for await (const chunk of req) { raw += chunk; check(raw.length <= 65536,413) }
       const url = new URL(req.url,'http://localhost')
+      res.setHeader('Cache-Control','no-store')
+      if (req.method === 'GET' && url.pathname === '/workbench/' && url.searchParams.has('id')) {
+        if (req.headers.authorization) {
+          const target = url.searchParams.get('id')
+          check(/^[a-f0-9-]{36}$/.test(target),404)
+          url.pathname = '/workbench/orders/'+target
+        } else {
+          // A browser navigation receives only the login shell.
+          res.statusCode = 401
+        }
+      }
+      if (req.method === 'GET' && assets.has(url.pathname)) {
+        const [mime,data] = assets.get(url.pathname)
+        res.setHeader('Content-Type',mime+'; charset=utf-8')
+        return res.end(data)
+      }
       const db = read()
+      const service = notifications(db,now(),templates)
       const u = db.users.find(x => req.headers.authorization === 'Bearer '+x.token)
       check(u,401)
       if (req.method === 'GET' && url.pathname === '/stream') {
@@ -253,9 +340,9 @@ function server(path=':memory:') {
         res.on('close',() => streams.delete(push))
         return push(db)
       }
-      const result = route(db,u,req.method,url,JSON.parse(raw || '{}'))
+      const result = route(db,u,req.method,url,JSON.parse(raw || '{}'),service)
       if (req.method === 'POST') {
-        sql.prepare('UPDATE snapshot SET data=? WHERE id=1').run(JSON.stringify(db))
+        drain(db,service,true)
         for (const push of streams) push(db)
       }
       res.end(JSON.stringify(result))
@@ -264,7 +351,13 @@ function server(path=':memory:') {
       res.end(JSON.stringify({error:res.statusCode}))
     }
   })
-  app.on('close',() => sql.close())
+  app.adapters = adapters
+  app.tick = () => {
+    const db = read()
+    drain(db,notifications(db,now(),templates))
+  }
+  const timer = setInterval(app.tick,1000).unref()
+  app.on('close',() => { clearInterval(timer); sql.close() })
   return app
 }
 if (require.main === module) server(process.argv[2] || ':memory:').listen(4040,'127.0.0.1')

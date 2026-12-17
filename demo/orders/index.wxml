@@ -1,7 +1,6 @@
 <view class="warm-root">
   <view class="demo-bar">
     <text class="demo-acct">当前账号：{{account}}</text>
-    <text class="demo-hub" bindtap="goHub">工作台导航 ›</text>
   </view>
   <view class="card">
     <view class="title">{{account==='simulator'?'可模拟跨店':'单店下单'}} · 每种一份</view>

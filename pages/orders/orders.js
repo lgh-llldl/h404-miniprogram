@@ -79,5 +79,4 @@ Page({
     startReorder((wx.getStorageSync("h404_orders") || []).find((o) => o.id === id));
   },
   goMenu() { wx.navigateTo({ url: "/pages/menu/menu" }); },
-  goHub() { wx.navigateTo({ url: "/demo/hub/index" }); }
 });

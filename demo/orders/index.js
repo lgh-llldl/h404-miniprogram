@@ -66,7 +66,4 @@ Page({
         {kind:['wrong','missing','overtime'][tapIndex]}, () => this.refresh())
     })
   },
-  goHub() {
-    wx.navigateTo({ url: '/demo/hub/index' })
-  }
 })

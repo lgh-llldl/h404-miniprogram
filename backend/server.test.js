@@ -350,3 +350,219 @@ test('demo script and mini program page handlers through HTTP handler',async t =
   assert.equal(latest.state,'pending')
   assert.ok(redirect.includes(latest.id))
 })
+
+const sync = (user,after=0) => call(user,'workbench/sync?after='+after)
+const wb = (user,o,action,body={},status) => call(user,'workbench/'+path(o)+'/'+action,body,status)
+const sent = (type,channel='wecom') => app.adapters[channel].sent.filter(m=>m.type===type)
+async function clock(options={},file) {
+  await new Promise(resolve=>app.close(resolve))
+  let time = 0
+  app = server(file,{now:()=>time,...options})
+  if (process.env.TEST_TCP) {
+    await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve))
+    base = 'http://127.0.0.1:'+app.address().port
+  }
+  return ms => { time += ms; app.tick() }
+}
+
+test('deadlines, deduplication, acknowledgement and fallback',async()=>{
+  const tick = await clock()
+  const o = await paid(pizza,snack)
+  await pay(o)
+  await assign(o)
+  await assign(o)
+  assert.equal(sent('paid').length,1)
+  assert.equal(sent('dispatch').length,1)
+  assert.deepEqual(sent('new').map(m=>m.id),o.parts.map(p=>p.id))
+  tick(59999)
+  assert.equal(sent('remind').length,0)
+  assert.equal(sent('runner_timeout').length,0)
+  tick(1)
+  tick(0)
+  assert.equal(sent('remind').length,2)
+  const [alert] = (await sync(admin)).alerts
+  assert.equal(alert.type,'runner_timeout')
+  const ack = 'workbench/alerts/'+alert.seq+'/ack'
+  await call(runner,ack,{},403)
+  await call(admin,ack,{})
+  await wb('merchant2',o.parts[0],'accept')
+  tick(59999)
+  assert.equal(sent('merchant_timeout').length,0)
+  tick(1)
+  assert.deepEqual(sent('merchant_timeout').map(m=>m.part),[o.parts[1].id])
+  assert.equal(sent('fallback','sms').length,0)
+  tick(60000)
+  tick(10000)
+  assert.equal(sent('fallback','sms').length,1)
+  assert.equal(sent('remind').length,2)
+})
+
+test('role-scoped reconnect, link checks, withdrawal and confirmation',async()=>{
+  const tick = await clock()
+  const users = [admin,'merchant1',runner]
+  await paid(snack)
+  const cursors = await Promise.all(users.map(async u=>(await sync(u)).cursor))
+  const o = await paid(chicken)
+  const detail = 'workbench/'+path(o)
+  const part = 'workbench/'+path(o.parts[0])
+  await call('bad',detail,undefined,401)
+  for (const u of [customer,'finance']) await call(u,'workbench/sync',undefined,403)
+  await call(customer,part,undefined,403)
+  await call('merchant2',part,undefined,404)
+  await call('merchant1',detail,undefined,404)
+  await call(runner,detail,undefined,404)
+  assert.deepEqual((await sync(runner)).orders,[])
+  await wb(admin,o,'assign',{runner})
+  for (const [i,u] of users.entries()) {
+    const data = await sync(u,cursors[i])
+    assert.equal(data.messages.length,1)
+    const link = new URL(data.messages[0].link,'http://localhost')
+    const id = link.searchParams.get('id')
+    assert.ok(data.orders.some(r=>r.id===id))
+    assert.equal((await call(u,'workbench/orders/'+id)).id,id)
+    assert.deepEqual((await sync(u,data.cursor)).messages,[])
+  }
+  const link = sent('dispatch')[0].link.slice(1)
+  await call(customer,link,undefined,403)
+  await call(runner,link)
+  const loggedOut = await request(base+'/'+link,{headers:{}})
+  assert.equal(loggedOut.status,401)
+  assert.match(await loggedOut.text(),/H404/)
+  await wb(admin,o,'reassign',{runner:'runner2',version:1})
+  await call(runner,link,undefined,404)
+  await call(runner,detail,undefined,404)
+  await wb(runner,o,'confirm',{},404)
+  assert.deepEqual((await sync(runner)).messages.map(m=>m.type),['withdraw'])
+  assert.equal(sent('withdraw')[0].to,runner)
+  const confirmed = await wb('runner2',o,'confirm')
+  assert.ok(confirmed.confirmed)
+  assert.equal(confirmed.pickups[0].store,'s1')
+  tick(60000)
+  assert.equal(sent('runner_timeout').length,0)
+  await wb(admin,o,'cancel')
+  assert.equal(sent('stop')[0].to,'runner2')
+  tick(120000)
+  assert.ok(sent('merchant_timeout').every(m=>m.id!==o.id))
+})
+
+test('durable outbox retries after restart and escalates exactly once',async t=>{
+  const fs = require('node:fs')
+  const dir = fs.mkdtempSync(require('node:os').tmpdir()+'/h404-')
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+  const file = dir+'/retry.sqlite'
+  await clock({},file)
+  app.adapters.wecom.failures = 2
+  await paid(chicken)
+  assert.equal(app.adapters.wecom.sent.length,0)
+  const tick = await clock({},file)
+  app.adapters.wecom.failures = 1
+  tick(4999)
+  assert.equal(app.adapters.wecom.attempts.length,0)
+  tick(1)
+  assert.equal(sent('new').length,1)
+  app.adapters.wecom.failures = 1
+  tick(5000)
+  tick(5000)
+  assert.equal(sent('fallback','sms').length,1)
+  assert.equal(sent('fallback','sms')[0].reason,'paid')
+  assert.equal((await sync(admin)).fallbacks[0].status,'sent')
+  assert.deepEqual((await sync('merchant1')).fallbacks,[])
+})
+
+test('no duty, rejection, refund and customer opt-in',async()=>{
+  const tick = await clock()
+  await call('merchant1','duty',{enabled:false})
+  await call(customer,'subscription',{enabled:true})
+  const o = await paid(chicken)
+  assert.equal(sent('no_staff').length,1)
+  assert.equal(sent('new').length,0)
+  await act('merchant1',o.parts[0],'reject')
+  assert.equal(sent('rejected').length,1)
+  await act('finance',o,'refund')
+  assert.deepEqual(app.adapters.wechat_subscribe.sent.map(m=>m.type),['cancelled','refunded'])
+  tick(120000)
+  assert.equal(sent('remind').length,0)
+  assert.equal(sent('merchant_timeout').length,0)
+})
+
+test('delivery replay, authorization and missing template',async()=>{
+  for (const [enabled,templates,count] of [[false,undefined,0],[true,{},0],[true,undefined,1]]) {
+    await clock({templates})
+    await call(customer,'subscription',{enabled})
+    const o = await paid(chicken)
+    await assign(o)
+    await act('merchant1',o.parts[0],'accept')
+    await act('merchant1',o.parts[0],'ready')
+    await pickup(o,o.parts[0])
+    await wb(runner,o,'deliver')
+    await wb(runner,o,'deliver',{},404)
+    assert.equal((await call(customer,path(o))).state,'delivered')
+    assert.equal(sent('delivered','wechat_subscribe').length,count)
+  }
+})
+
+test('customer pages have no workbench entry and use shared orders',()=>{
+  const fs = require('node:fs')
+  const pages = __dirname+'/../pages'
+  for (const file of fs.readdirSync(pages,{recursive:true}).filter(f=>/\.(js|wxml)$/.test(f)))
+    assert.doesNotMatch(fs.readFileSync(pages+'/'+file,'utf8'),/工作台|workbench|demo\/hub|goHub/i)
+  assert.match(fs.readFileSync(pages+'/orders/orders.js','utf8'),/\/orders/)
+})
+
+test('workbench script against handler with simulated DOM, reconnect and revoked link',async()=>{
+  const vm = require('node:vm')
+  class Element {
+    children = []
+    append(child) { this.children.push(child) }
+    replaceChildren() { this.children = [] }
+    get childElementCount() { return this.children.length }
+    querySelector(name) { return query(name) }
+    showModal() { this.open = true }
+    close() { this.open = false }
+    get content() { return [this.textContent,...this.children.map(c=>c.content)].join(' ') }
+  }
+  const nodes = new Map()
+  function query(name) {
+    if (!nodes.has(name)) nodes.set(name,new Element())
+    return nodes.get(name)
+  }
+  let disconnected = false
+  const context = vm.createContext({
+    document:{querySelector:query,createElement:()=>new Element()},
+    location:{search:''}, URLSearchParams, AbortSignal, setInterval(){},
+    fetch:(url,options)=>{
+      if (disconnected) throw Error('offline')
+      return request(base+url,options)
+    }
+  })
+  vm.runInContext(require('node:fs').readFileSync(__dirname+'/workbench/app.js','utf8'),context)
+  const run = code=>vm.runInContext(code,context)
+  const open = user=>run("token='"+user+"'; previous=''; cursor=0; refresh()")
+  await open(customer)
+  assert.match(query('main').content,/HTTP 403/)
+  await open('merchant1')
+  disconnected = true
+  await run('refresh()')
+  const order = await paid(chicken)
+  disconnected = false
+  await run('refresh()')
+  assert.match(query('#notice').textContent,/断线补单/)
+  assert.equal(query('#ring').hidden,false)
+  assert.equal(query('dialog').open,true)
+  await act('merchant1',order.parts[0],'accept')
+  await run('refresh()')
+  assert.equal(query('#ring').hidden,true)
+  assert.equal(query('dialog').open,false)
+  await open(admin)
+  assert.match(query('main').content,/派给骑手/)
+  await assign(order)
+  context.location.search = '?role=runner&id='+order.id
+  context.orderId = order.id
+  run('target=orderId')
+  await open(runner)
+  assert.match(query('main').content,/确认配送/)
+  await wb(admin,order,'reassign',{runner:'runner2',version:1})
+  await run('refresh()')
+  assert.match(query('main').content,/HTTP 404/)
+  assert.doesNotMatch(query('main').content,/秘密/)
+})

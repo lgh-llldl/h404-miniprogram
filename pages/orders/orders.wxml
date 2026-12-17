@@ -3,7 +3,7 @@
     <view class="subbar">{{hoursText}} · {{tasteLine}}</view>
     <view class="demo-bar">
       <view class="acct-row"><view class="acct-chip {{account===item.id?'on':''}}" wx:for="{{accounts}}" wx:key="id" data-id="{{item.id}}" bindtap="switchAccount">{{item.label}}</view></view>
-      <view class="hub-link" bindtap="goHub">{{online?'在线':'离线'}} · 工作台 ›</view>
+      <view class="hub-link">{{online?'在线':'离线'}}</view>
     </view>
     <view class="tabs">
       <view class="tab {{filter==='all'?'on':''}}" data-f="all" bindtap="setFilter"><view class="tab-t">全部</view><view class="tab-n">{{counts.all}}</view><view class="underline"></view></view>
