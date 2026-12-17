@@ -1,3 +1,11 @@
+const { findFood, foodImage } = require("../../data/menu");
+
+function orderArt(items) {
+  const id = items && items[0] && items[0].id;
+  if (id === "sauce-extra") return "/assets/nav-sauce.png";
+  return id && findFood(id) ? foodImage(id) : "";
+}
+
 const taste = require("../../utils/taste");
 const { statusText } = require("../../utils/hours");
 const { fmtTime } = require("../../utils/format");
@@ -16,12 +24,17 @@ Page({
     emptySub: "点一单，当面交到床位",
     counts: { all: 0, active: 0, done: 0 }
   },
+  onLoad() {
+    const capsule = wx.getMenuButtonBoundingClientRect();
+    this.setData({ titleTop: capsule.top, titleHeight: capsule.height });
+  },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 3 });
     }
     const orders = (wx.getStorageSync("h404_orders") || []).map((o) => ({
       ...o,
+      art: orderArt(o.items),
       summary: (o.items || []).map((i) => i.name).slice(0, 3).join(" · "),
       coupon: o.coupon || "",
       timeText: fmtTime(o.createdAt),

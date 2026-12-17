@@ -1,4 +1,5 @@
 {
+  "navigationStyle": "custom",
   "navigationBarTitleText": "订单",
   "navigationBarBackgroundColor": "#FFFFFF",
   "navigationBarTextStyle": "black",

@@ -327,15 +327,15 @@ assert.strictEqual(appJson.style, "v2");
 assert.strictEqual(appJson.tabBar.custom, true);
 assert.deepStrictEqual(appJson.tabBar.list.map((item) => item.pagePath), [
   "pages/index/index",
+  "pages/forum/forum",
   "pages/play/play",
-  "pages/member/member",
   "pages/orders/orders",
   "pages/profile/profile"
 ]);
 [
   ["pages/index/index.js", "selected: 0"],
-  ["pages/play/play.js", "selected: 1"],
-  ["pages/member/member.js", "selected: 2"],
+  ["pages/forum/forum.js", "selected: 1"],
+  ["pages/play/play.js", "selected: 2"],
   ["pages/orders/orders.js", "selected: 3"],
   ["pages/profile/profile.js", "selected: 4"]
 ].forEach(([rel, needle]) => {
@@ -344,7 +344,7 @@ assert.deepStrictEqual(appJson.tabBar.list.map((item) => item.pagePath), [
   assert.ok(src.includes(needle), rel);
 });
 const tabWxml = read("custom-tab-bar/index.wxml");
-["/pages/index/index", "/pages/play/play", "/pages/member/member", "/pages/orders/orders", "/pages/profile/profile"].forEach((p) => {
+["/pages/index/index", "/pages/forum/forum", "/pages/play/play", "/pages/orders/orders", "/pages/profile/profile"].forEach((p) => {
   assert.ok(tabWxml.includes(p), p);
 });
 assert.ok(tabWxml.includes("switchTab"));
@@ -361,9 +361,12 @@ surfaces.forEach((rel) => {
 });
 assert.strictEqual((read("pages/member/member.wxml").match(/<button/g) || []).length, 1);
 assert.ok(read("pages/member/member.wxml").includes('open-type="share"'));
-["pages/play/play.wxml", "pages/orders/orders.wxml", "pages/profile/profile.wxml", "custom-tab-bar/index.wxml"].forEach((rel) => {
+["pages/play/play.wxml", "pages/orders/orders.wxml", "custom-tab-bar/index.wxml"].forEach((rel) => {
   assert.strictEqual((read(rel).match(/<button/g) || []).length, 0, rel);
 });
+const profileMarkup = read("pages/profile/profile.wxml");
+assert.strictEqual((profileMarkup.match(/<button/g) || []).length, 1);
+assert.ok(profileMarkup.includes('open-type="contact"'));
 const theme = require("../utils/theme");
 const tokenWxss = fs.readFileSync(require("path").join(__dirname, "../styles/tokens.wxss"), "utf8");
 const patternWxss = fs.readFileSync(require("path").join(__dirname, "../styles/patterns.wxss"), "utf8");

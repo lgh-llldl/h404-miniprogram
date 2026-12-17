@@ -1,81 +1,36 @@
 @import "../../styles/food-tab.wxss";
-
-.top {
-  background: #fff;
-  box-shadow: 0 8rpx 20rpx rgba(80, 32, 24, 0.04);
+page { background: #fcf5f1; color: #080706; }
+.heading { display:flex; align-items:center; padding-left:36rpx; transform:translateY(12rpx); }
+.logo { font:italic 900 58rpx/1 Arial; letter-spacing:-3rpx; }
+.logo::after { content:""; display:inline-block; width:17rpx; height:17rpx; margin:0 30rpx 26rpx 15rpx; background:red; border-radius:50%; }
+.title { border-left:2rpx solid #e7ded6; padding-left:27rpx; font-size:42rpx; font-weight:800; line-height:40rpx; }
+.delivery {
+  display:flex;
+  align-items:center;
+  height:166rpx;
+  padding-left:34rpx;
+  background:radial-gradient(ellipse 65% 35% at 83% 100%,#ffdfb6,transparent);
 }
-.subbar {
-  padding: 16rpx 32rpx 0;
-  color: var(--muted);
-  font-size: 22rpx;
-  line-height: 1.4;
-}
-.tabs { display: flex; padding: 0 8rpx; }
-.tab { flex: 1; text-align: center; padding: 18rpx 0 12rpx; color: var(--muted); }
-.tab-t { font-size: 28rpx; font-weight: 800; }
-.tab-n { font-size: 22rpx; margin-top: 2rpx; }
-.underline {
-  width: 40rpx;
-  height: 6rpx;
-  border-radius: 6rpx;
-  margin: 10rpx auto 0;
-  background: transparent;
-}
-.tab.on { color: var(--red); }
-.tab.on .underline { background: var(--red); }
-
-.panel.empty { margin-top: 20rpx; padding: 56rpx 36rpx 40rpx; }
-.order {
-  margin-top: 16rpx;
-  padding: 0;
-  overflow: hidden;
-}
-.order.active { border-left: 8rpx solid var(--red); }
-.oh {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
-  padding: 22rpx 24rpx;
-  border-bottom: 1rpx solid var(--line);
-}
-.shop {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  font-weight: 900;
-  font-size: 28rpx;
-  min-width: 0;
-}
-.shop-dot {
-  width: 14rpx;
-  height: 14rpx;
-  border-radius: 50%;
-  background: var(--red);
-  flex-shrink: 0;
-}
-.status { flex-shrink: 0; font-size: 24rpx; font-weight: 800; color: var(--red); }
-.status.done { color: var(--muted); font-weight: 700; }
-.ob { padding: 18rpx 24rpx 4rpx; }
-.cred { font-size: 22rpx; color: var(--muted); }
-.summary { margin-top: 6rpx; font-size: 30rpx; font-weight: 800; line-height: 1.35; }
-.ob .quiet { margin-top: 6rpx; }
-.ofoot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
-  padding: 16rpx 24rpx 22rpx;
-}
-.time { font-size: 22rpx; color: var(--muted); }
-.yen { color: var(--red); font-size: 36rpx; font-weight: 900; line-height: 1.15; }
-.reorder {
-  border: 2rpx solid var(--red);
-  color: var(--red);
-  background: #fff;
-  border-radius: 999rpx;
-  padding: 12rpx 28rpx;
-  font-size: 24rpx;
-  font-weight: 800;
-  flex-shrink: 0;
-}
+.ride { position:absolute; right:42rpx; width:226rpx; height:126rpx; }
+.subbar { width:408rpx; font-size:23rpx; }
+.tabs { display:flex; margin:0 26rpx 26rpx; gap:10rpx; }
+.tab { flex:1; padding:12rpx 0; text-align:center; border-radius:32rpx; background:#fffaf8; color:#715f56; font-size:24rpx; }
+.tab-t { font-size:30rpx; font-weight:600; line-height:40rpx; }
+.tab.on { background:linear-gradient(#ffecea,#ffdbd6); color:#ed0900; }
+.order { padding:0; overflow:hidden; margin-bottom:24rpx; background:#fffafa; }
+.oh,.shop,.ofoot,.summary { display:flex; align-items:center; }
+.oh,.ofoot { justify-content:space-between; }
+.oh { padding:20rpx 22rpx 14rpx 30rpx; background:linear-gradient(155deg,#fffaf6,#ffe5c6); border-top:4rpx solid white; }
+.shop { font-size:31rpx; font-style:italic; font-weight:800; }
+.small { width:88rpx; height:51rpx; margin-right:10rpx; }
+.status { padding:8rpx 22rpx; font-weight:bold; font-size:22rpx; color:#e70900; background:#ffedec; border-radius:32rpx; }
+.ob { padding:19rpx 28rpx 0; }
+.cred,.time,.quiet { color:#705f59; font-size:24rpx; }
+.summary { position:relative; font-size:36rpx; line-height:52rpx; font-weight:700; margin:5rpx 0 12rpx; }
+.food { flex:none; width:144rpx; height:98rpx; margin:-23rpx 0 -23rpx 20rpx; }
+.ofoot { padding:18rpx 22rpx 28rpx 28rpx; align-items:flex-end; }
+.yen { color:#ed0900; font:bold 46rpx/56rpx Arial; }
+.reorder { background:linear-gradient(#fa221c,#ce0005); color:white; font-weight:bold; font-size:30rpx; padding:9rpx 32rpx; border-radius:40rpx; }
+.empty { text-align:center; }
+.empty-mark { color:var(--red); font-size:52rpx; }
+.empty-title { font-size:32rpx; font-weight:bold; margin-bottom:10rpx; }

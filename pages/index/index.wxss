@@ -342,10 +342,10 @@ page {
   transition: transform 140ms ease;
 }
 .entry {
-  width: 222rpx;
-  height: 190rpx;
+  width: 220rpx;
+  height: 188rpx;
   border-radius: 44rpx;
-  background: radial-gradient(ellipse at 55% 44%, #ffebdc, #fdf5ec 85%);
+  background: #fdf2e6;
   font-size: 30rpx;
   line-height: 46rpx;
 }
@@ -373,6 +373,7 @@ page {
   display: flex;
   align-items: center;
 }
+.v2-ad + .member { margin-top: 108rpx; }
 .member-main { height: 100%; }
 .member-icon {
   flex: none;

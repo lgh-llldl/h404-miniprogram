@@ -2,6 +2,7 @@
   "description": "H404 宿舍专送小程序（对标公开点餐 IA，无第三方商标）",
   "packOptions": {
     "ignore": [
+      { "type": "file", "value": "codex-run.log" },
       {
         "type": "folder",
         "value": "scripts"

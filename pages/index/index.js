@@ -316,7 +316,7 @@ Page({
   },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
   goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
-  goMember() { wx.switchTab({ url: "/pages/member/member" }); },
+  goMember() { wx.navigateTo({ url: "/pages/member/member" }); },
   goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
   goPackaging() { wx.navigateTo({ url: "/pages/packaging/packaging" }); },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },

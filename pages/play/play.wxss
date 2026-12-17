@@ -1,7 +1,7 @@
 @import "../../styles/food-tab.wxss";
 
 .hero {
-  background: linear-gradient(180deg, #e10613 0%, #9d0812 100%);
+  background: linear-gradient(180deg, #e10613 0%, #dc0711 42%, #b6050e 100%);
   color: #fff;
   padding: 12rpx 36rpx 84rpx;
 }
@@ -59,9 +59,9 @@
   border-radius: 16rpx;
   background: var(--red-soft);
   color: var(--red-deep);
-  font-weight: 800;
+  font-weight: 500;
 }
-.banner.wed { background: #2a1816; color: #f6d7a8; }
+.banner.wed { font-size: 29rpx; line-height: 42rpx; background: #361e16; color: #fff1ce; }
 
 .task {
   display: flex;
@@ -69,7 +69,8 @@
   gap: 16rpx;
   padding: 22rpx 0;
 }
-.task + .task { border-top: 1rpx solid var(--line); }
+page { --ink: #090807; --muted: #655853; --cream: #f8f3ec; }
+.quiet { font-size: 22rpx; }
 .num {
   width: 48rpx;
   height: 48rpx;
@@ -95,4 +96,17 @@
   border-radius: 8rpx;
   font-weight: 800;
   vertical-align: 2rpx;
+}
+
+/* Keep scrolling task text clear of the raised gift. */
+.stack::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(85rpx + max(30rpx, env(safe-area-inset-bottom)));
+  height: 50rpx;
+  background: var(--cream);
+  pointer-events: none;
+  z-index: 2;
 }

@@ -19,9 +19,6 @@ Page({
     qrImage: ""
   },
   onShow() {
-    if (typeof this.getTabBar === "function" && this.getTabBar()) {
-      this.getTabBar().setData({ selected: 2 });
-    }
     const address = getApp().globalData.address;
     let codeId = wx.getStorageSync("h404_bed_code");
     if (!codeId) {

@@ -1,21 +1,24 @@
 <view class="page">
   <view class="top">
-    <view class="subbar">{{hoursText}} · {{tasteLine}}</view>
+    <view class="heading" style="padding-top:{{titleTop}}px;height:{{titleHeight}}px">
+      <text class="logo">H404</text><text class="title">订单</text>
+    </view>
+    <view class="delivery">
+      <image class="ride" mode="aspectFit" src="/assets/home/v2/scooter.png"/>
+      <view class="subbar">{{hoursText}} · {{tasteLine}}</view>
+    </view>
     <view class="tabs">
       <view class="tab {{filter==='all'?'on':''}}" data-f="all" bindtap="setFilter">
         <view class="tab-t">全部</view>
         <view class="tab-n">{{counts.all}}</view>
-        <view class="underline"></view>
       </view>
       <view class="tab {{filter==='active'?'on':''}}" data-f="active" bindtap="setFilter">
         <view class="tab-t">进行中</view>
         <view class="tab-n">{{counts.active}}</view>
-        <view class="underline"></view>
       </view>
       <view class="tab {{filter==='done'?'on':''}}" data-f="done" bindtap="setFilter">
         <view class="tab-t">已送达</view>
         <view class="tab-n">{{counts.done}}</view>
-        <view class="underline"></view>
       </view>
     </view>
   </view>
@@ -30,14 +33,17 @@
   <view class="panel order {{item.tagClass}}" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
     <view class="oh">
       <view class="shop">
-        <view class="shop-dot"></view>
+        <image class="small" mode="aspectFit" src="/assets/home/v2/scooter.png"/>
         <text>H404 宿舍专送</text>
       </view>
       <text class="status {{item.tagClass}}">{{item.phrase}}</text>
     </view>
     <view class="ob">
       <view class="cred">{{item.cred || item.id}}</view>
-      <view class="summary" wx:if="{{item.summary}}">{{item.summary}}</view>
+      <view class="summary" wx:if="{{item.summary}}">
+        <text>{{item.summary}}</text>
+        <image wx:if="{{item.art}}" class="food" mode="aspectFit" src="{{item.art}}"/>
+      </view>
       <view class="quiet" wx:if="{{item.bedText}}">送到 {{item.bedText}} · 当面交</view>
       <view class="quiet" wx:if="{{item.coupon}}">券：{{item.coupon}}</view>
     </view>
