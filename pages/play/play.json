@@ -3,5 +3,11 @@
   "navigationStyle": "custom",
   "navigationBarTextStyle": "black",
   "backgroundColor": "#e3ebfb",
-  "enableShareAppMessage": true
+  "enableShareAppMessage": true,
+  "usingComponents": {
+    "prize-tree": "/pages/help/tree"
+  },
+  "componentPlaceholder": {
+    "prize-tree": "view"
+  }
 }

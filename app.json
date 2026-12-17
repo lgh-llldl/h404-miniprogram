@@ -15,7 +15,6 @@
     "pages/error404/error404",
     "pages/remark/remark",
     "pages/captain/captain",
-    "pages/help/help",
     "pages/packaging/packaging",
     "pages/forum/forum"
   ],
@@ -55,5 +54,13 @@
     ]
   },
   "style": "v2",
-  "sitemapLocation": "sitemap.json"
+  "sitemapLocation": "sitemap.json",
+  "subPackages": [
+    {
+      "root": "pages/help",
+      "pages": [
+        "help"
+      ]
+    }
+  ]
 }

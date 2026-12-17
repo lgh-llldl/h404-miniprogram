@@ -1,23 +1,28 @@
 <view class="page">
-  <view class="winter">
-    <image class="scene" src="/assets/winter.jpg" aria-label="雪景圣诞树，荣耀智能手表、REDMI显示器 A27Q 2026"/>
+  <view class="winter" style="height:{{stage}}px">
+    <image class="sky" mode="scaleToFill" src="/assets/play/sky.jpg" style="height:{{start + width * 205 / 850}}px"/>
     <view class="brand" style="top:{{titleTop}}px;height:{{titleHeight}}px"><text>H404</text>抽奖</view>
-    <view class="headline" style="margin-top:{{titleTop + titleHeight}}px">
+    <view class="canvas" style="top:{{start}}px;width:{{width}}px;font-size:{{width / 85}}px">
+    <image class="hat" mode="widthFix" src="/assets/play/hat.png"/>
+    <view class="headline">
       <view class="festival">崩溃星期三<text>抽奖</text></view>
       满足活动要求即可获得抽奖机会
     </view>
+    <view class="forest"><view class="mirror left"><prize-tree/></view><view class="mirror right"><prize-tree/></view><prize-tree/></view>
+    <image class="snow" src="/assets/play/snow.jpg"/>
     <view class="links">
       <view bindtap="showPrize"><view class="present"></view>我的奖品 〉</view>
       <view bindtap="showRules"><view class="paper"></view>活动规则 〉</view>
     </view>
     <view class="action">
-      <view class="draw" aria-role="button" bindtap="drawLot" hover-class="pressed">立即抽奖</view>
+      <view class="draw {{drawing ? 'busy' : ''}}" aria-role="button" bindtap="drawLot" hover-class="pressed">{{drawing ? '抽奖中…' : '立即抽奖'}}</view>
       今日剩余 <text>{{drawnToday ? 0 : 1}}</text> 次
       <view class="hint">中奖后按活动规则领取奖品</view>
-      <view class="result" wx:if="{{lotResult}}">{{lotResult}}</view>
+    </view>
     </view>
   </view>
   <view class="stack">
+      <view class="result" wx:if="{{lotResult}}">{{lotResult}}</view>
     <view class="ghost" bindtap="goWed">去点{{hook}}四人桶 39.9</view>
     <view class="sec">
       <view class="sec-title"><view class="accent"></view>楼栋任务</view>

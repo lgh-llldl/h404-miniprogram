@@ -538,3 +538,10 @@ assert.strictEqual(reorder.reorderMode(1, 0), "empty");
   assert.ok(!/肯德基|KFC|kfc/.test(String(s)));
 });
 console.log("smoke ok");
+
+const playView = read("pages/play/play.wxml");
+assert.match(playView, /<prize-tree/);
+assert.match(read("pages/help/tree.wxml"), /mode="widthFix"/);
+assert.match(playView, /drawnToday \? 0 : 1/);
+assert.match(playView, /bindtap="doTask"/);
+assert.match(read("pages/play/play.js"), /if \(this.data.drawing\) return/);
