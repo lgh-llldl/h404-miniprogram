@@ -543,5 +543,7 @@ const playView = read("pages/play/play.wxml");
 assert.match(playView, /<prize-tree/);
 assert.match(read("pages/help/tree.wxml"), /mode="widthFix"/);
 assert.match(playView, /drawnToday \? 0 : 1/);
-assert.match(playView, /bindtap="doTask"/);
+assert.doesNotMatch(playView, /doTask|goWed|toastJoin|tasks|dorms|steps|lotResult|四人桶|楼栋|福利群|骑手/);
+assert.match(read("pages/play/play.js"), /doTask\(e\)[\s\S]*h404_tasks/);
+assert.match(read("pages/play/play.js"), /goWed\(\).*cat=wed/);
 assert.match(read("pages/play/play.js"), /if \(this.data.drawing\) return/);

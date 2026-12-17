@@ -53,16 +53,8 @@ Page({
     this.resizeScene();
   },
   resizeScene() {
-    const { windowWidth: w, windowHeight: h, screenHeight, safeArea } = wx.getWindowInfo();
     const capsule = wx.getMenuButtonBoundingClientRect();
-    const bottom = w * 90 / 750 + Math.max(w * .04, safeArea ? screenHeight - safeArea.bottom : 0);
-    const available = h - bottom - capsule.bottom;
-    // Leave room for the raised tab icon and the button below the artwork.
-    const width = Math.min(w, (available - w * .068) * 850 / 1490);
-    this.setData({
-      titleTop: capsule.top, titleHeight: capsule.height, stage: h - bottom,
-      width, start: capsule.bottom + (available - width * 1490 / 850 - w * .065) / 2
-    });
+    this.setData({ titleTop: capsule.top, titleHeight: capsule.height });
   },
   showPrize() {
     wx.navigateTo({ url: "/pages/coupons/coupons" });
