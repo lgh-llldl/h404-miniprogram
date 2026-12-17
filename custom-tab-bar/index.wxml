@@ -7,8 +7,8 @@
     <view class="slot"><view class="icon i1"></view></view>
     <view class="label">论坛</view>
   </view>
-  <view class="item {{selected===2?'on':''}}" data-path="/pages/play/play" data-index="2" bindtap="switchTab">
-    <view class="slot"><view class="icon i2"></view></view>
+  <view class="item always {{selected===2?'on':''}}" data-path="/pages/play/play" data-index="2" bindtap="switchTab">
+    <view class="slot"><image class="icon i2" src="/assets/home/v2/gift.png"/></view>
     <view class="label">抽奖</view>
   </view>
   <view class="item {{selected===3?'on':''}}" data-path="/pages/orders/orders" data-index="3" bindtap="switchTab">
