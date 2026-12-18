@@ -7,6 +7,49 @@ const { toMenu, toGoods } = require("../../utils/nav");
 const { normalizeRoom } = require("../../utils/place");
 const { startReorder } = require("../../utils/reorder");
 const bg = require("../../data/homeBackground");
+const { findFood } = require("../../data/menu");
+const preferenceKey = "h404_home_partner";
+
+function recommendation(item) {
+  const food = findFood(item.foodId);
+  const [x, y] = item.focus;
+  return Object.assign({}, item, {
+    foodId: food ? food.id : "",
+    targetName: food ? food.name : "",
+    // Overscan the repaired outer edges slightly. The focus controls the crop in both axes.
+    crop: "left:" + (-0.02 * x) + "%;top:" + (-0.02 * y) + "%;"
+  });
+}
+
+// The body stage is widened by STAGE_PAD on the left and right so hair beside the old
+// 380rpx stage is not clipped; its bottom stays on the food-card top.
+const STAGE_PAD = 40;
+
+function placeCharacter(item) {
+  const { left, right } = item.anchors;
+  const [x, y, width, height] = item.canvasRect;
+  const unit = 380 / 432 * item.scale;
+  const center = (left[0] + right[0]) / 2;
+  const edge = (left[1] + right[1]) / 2;
+  function box(l, t, w, h, pad) {
+    return "left:" + (181 + pad + (l - center) * unit) + "rpx;top:" + ((t - edge) * unit) +
+      "rpx;width:" + w * unit + "rpx;height:" + h * unit + "rpx;";
+  }
+  return Object.assign({}, item, {
+    bodyStyle: box(x, y, width, height, STAGE_PAD),
+    handsStyle: box(x, y, width, height, 0)
+  });
+}
+
+const slides = (bg.preview ? bg.promos : [bg.original]).map(recommendation);
+const dwellMs = 4000;
+const bounceMs = 420;
+const transitionMs = 500;
+
+const characters = bg.characters.filter(c => bg.preview || !c.placeholder).map(placeCharacter);
+
+const initialPromo = Math.max(0, slides.findIndex(item => item.key === "burger"));
+const initialPartner = characters.find(item => item.id === "doubao") || characters[0];
 
 function readChrome() {
   let statusBar = 20;
@@ -29,7 +72,19 @@ function readChrome() {
 
 Page({
   data: {
-    bg,
+    slides,
+    promo: slides[initialPromo],
+    promoIndex: initialPromo,
+    transitionMs,
+    ad: bg.preview && bg.ad.enabled && bg.ad.src ? bg.ad : null,
+    characters,
+    partner: initialPartner,
+    switchMode: bg.switchMode,
+    ready: {},
+    canSwitch: false,
+    pickerOpen: false,
+    bouncing: false,
+    navSolid: false,
     statusBar: 20,
     navBar: 44,
     capsulePad: 96,
@@ -52,12 +107,159 @@ Page({
     orderShort: "—"
   },
   onLoad() {
+    this._loaded = {};
+    this._promoLoaded = {};
     this.setData(readChrome());
+    // Automator previews never read or overwrite the user's local choice.
+    if (!bg.preview && bg.switchMode !== "off") {
+      try { this._preferred = wx.getStorageSync(preferenceKey); } catch (e) {}
+    }
+  },
+  onPageScroll(e) {
+    const navSolid = e.scrollTop > 2;
+    if (navSolid !== this.data.navSolid) this.setData({ navSolid });
+  },
+  onHide() {
+    this._visible = false;
+    this._touching = false;
+    this.stopPromoTimer();
+  },
+  onUnload() {
+    this.onHide();
+    clearTimeout(this._swapTimer);
+  },
+  stopPromoTimer() {
+    clearTimeout(this._promoTimer);
+    this._promoTimer = null;
+  },
+  nextPromoIndex() {
+    return (this.data.promoIndex + 1) % slides.length;
+  },
+  schedulePromo(extraMs = 0) {
+    this.stopPromoTimer();
+    if (!this._visible || this._paused || this._touching || slides.length < 2) return;
+    // All local slides stay mounted. Never auto-advance into an undecoded neighbour.
+    if (!this._promoLoaded[this.data.promoIndex] || !this._promoLoaded[this.nextPromoIndex()]) return;
+    this._promoTimer = setTimeout(() => this.selectPromo(this.nextPromoIndex()), dwellMs + extraMs);
+  },
+  onPromoLoad(e) {
+    this._promoLoaded[e.currentTarget.dataset.index] = true;
+    if (this._promoTimer == null) this.schedulePromo();
+  },
+  selectPromo(index) {
+    if (index === this.data.promoIndex) return;
+    this.setData({ promoIndex: index, promo: slides[index] });
+    // Fallback for hosts that omit animationfinish. Normally the event starts the full dwell.
+    this.schedulePromo(transitionMs);
+  },
+  onPromoChange(e) {
+    const { current, source } = e.detail;
+    if (source === "touch" && slides[current]) this.selectPromo(current);
+  },
+  onPromoFinish(e) {
+    if (e.detail.current === this.data.promoIndex) this.schedulePromo();
+  },
+  onPromoTouchStart() {
+    this._touching = true;
+    this.stopPromoTimer();
+  },
+  onPromoTouchEnd() {
+    this._touching = false;
+    this.schedulePromo();
+  },
+  v2PreviewSetPromo(index) {
+    if (!bg.preview || !Number.isInteger(index) || !slides[index]) return false;
+    this.selectPromo(index);
+    return true;
+  },
+  v2PreviewCarouselPause() {
+    if (!bg.preview) return false;
+    this._paused = true;
+    this.stopPromoTimer();
+    return true;
+  },
+  v2PreviewCarouselResume() {
+    if (!bg.preview) return false;
+    this._paused = false;
+    this.schedulePromo();
+    return true;
+  },
+  v2PreviewSetSwitchMode(mode) {
+    if (!bg.preview || ["off", "A", "B"].indexOf(mode) < 0) return false;
+    clearTimeout(this._swapTimer);
+    this._busy = false;
+    this.setData({ switchMode: mode, pickerOpen: false, bouncing: false, partner: initialPartner });
+    return true;
+  },
+  onArtLoad(e) { this.updateArt(e, true); },
+  onArtError(e) { this.updateArt(e, false); },
+  updateArt(e, loaded) {
+    const { id, part } = e.currentTarget.dataset;
+    const state = this._loaded[id] || (this._loaded[id] = {});
+    state[part] = loaded;
+    const available = !!(state.body && state.hands);
+    if (available === !!this.data.ready[id]) return;
+    const ready = Object.assign({}, this.data.ready, { [id]: available });
+    const patch = { ready, canSwitch: characters.filter(c => ready[c.id]).length > 1 };
+    if (available && this._preferred === id) patch.partner = characters.find(c => c.id === id);
+    if (!available && this.data.partner.id === id) patch.partner = characters[0];
+    if (!patch.canSwitch) patch.pickerOpen = false;
+    this.setData(patch);
+  },
+  tapCharacter() {
+    const { switchMode, partner, ready } = this.data;
+    if (this._busy || switchMode === "off" || !ready[partner.id]) return;
+    if (switchMode === "B") {
+      if (characters.filter(c => ready[c.id]).length > 1) this.setData({ pickerOpen: true });
+      return;
+    }
+    // Cycle forward through the list, looping back to the first character.
+    const start = characters.indexOf(characters.find(c => c.id === partner.id));
+    for (let step = 1; step < characters.length; step++) {
+      const next = characters[(start + step) % characters.length];
+      if (ready[next.id]) {
+        this.swapPartner(next);
+        return;
+      }
+    }
+  },
+  closePicker() {
+    this.setData({ pickerOpen: false });
+  },
+  pickPartner(e) {
+    if (!this.data.pickerOpen || this.data.switchMode !== "B") return;
+    this.closePicker();
+    this.swapPartner(characters.find(c => c.id === e.currentTarget.dataset.id));
+  },
+  swapPartner(next) {
+    if (!next || this._busy || !this.data.ready[next.id] || next.id === this.data.partner.id) return;
+    this._busy = true;
+    this._preferred = "";
+    // Swap instantly (no fade, no slide) and bounce the new character upward once.
+    this.setData({ partner: next, bouncing: true });
+    if (!bg.preview && bg.switchMode !== "off") {
+      try { wx.setStorageSync(preferenceKey, next.id); } catch (e) {}
+    }
+    this._swapTimer = setTimeout(() => {
+      this.setData({ bouncing: false });
+      this._busy = false;
+    }, bounceMs);
+  },
+  openPromo(e) {
+    // During a transition the tapped slide can differ from swiper.current.
+    const index = e ? e.currentTarget.dataset.index : this.data.promoIndex;
+    const slide = slides[index];
+    if (slide && slide.foodId && findFood(slide.foodId)) toGoods(slide.foodId);
+  },
+  hideAd() {
+    this.setData({ ad: null });
   },
   onResize() {
     this.setData(readChrome());
   },
   onShow() {
+    this._visible = true;
+    this.schedulePromo();
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0 });
     }
@@ -90,6 +292,22 @@ Page({
   },
   goMenu() { toMenu(); },
   goWed() { toMenu("wed"); },
+  showChatOptions() {
+    wx.showModal({
+      title: "群聊暂未开放",
+      content: "要查看寝室拼单吗？",
+      confirmText: "去拼单",
+      success: res => { if (res.confirm) this.goCombo(); }
+    });
+  },
+  showRechargeOptions() {
+    wx.showModal({
+      title: "充值暂未开放",
+      content: "要前往个人中心吗？",
+      confirmText: "我的",
+      success: res => { if (res.confirm) this.goProfile(); }
+    });
+  },
   goCombo() { toMenu("combo"); },
   goFood(e) {
     const id = e.currentTarget.dataset.id;

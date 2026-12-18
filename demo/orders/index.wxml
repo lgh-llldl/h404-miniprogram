@@ -1,0 +1,26 @@
+<view class="warm-root">
+  <view class="demo-bar">
+    <text class="demo-acct">当前账号：{{account}}</text>
+  </view>
+  <view class="card">
+    <view class="title">{{account==='simulator'?'可模拟跨店':'单店下单'}} · 每种一份</view>
+    <checkbox-group bindchange="choose">
+      <view wx:for="{{menu}}" wx:key="id"><label><checkbox value="{{item.id}}" checked="{{false}}"/>{{item.shop}} · {{item.name}} ¥{{item.price / 100}}</label></view>
+    </checkbox-group>
+    <button loading="{{busy}}" bindtap="buy">模拟支付并下单</button>
+  </view>
+  <view wx:if="{{error}}">{{error}}</view>
+  <view wx:elif="{{!orders.length}}">暂无演示订单</view>
+  <view class="card" wx:for="{{orders}}" wx:key="id" wx:for-item="order">
+    <view class="title">{{labels[order.state]}} · ¥{{order.payment.amount / 100}}</view>
+    <view wx:for="{{order.parts}}" wx:key="id" wx:for-item="part">
+      {{part.name}} · {{part.picked ? '已取餐' : labels[part.state]}}
+      <view wx:for="{{part.items}}" wx:key="index">{{item.name}} × {{item.qty}}</view>
+    </view>
+    <view wx:for="{{order.tickets}}" wx:key="id">
+      {{item.kind === 'wrong' ? '错餐' : item.kind === 'missing' ? '漏餐' : '超时'}}
+      {{item.state === 'open' ? '处理中' : '已处理'}} {{item.reply}}
+    </view>
+    <button wx:if="{{order.state !== 'unpaid'}}" size="mini" data-id="{{order.id}}" bindtap="report">申请售后</button>
+  </view>
+</view>

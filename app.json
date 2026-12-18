@@ -1,4 +1,5 @@
 {
+  "subPackages": [{"root":"demo","pages":["orders/index","hub/index","merchant/index","admin/index","runner/index","finance/index"]}],
   "pages": [
     "pages/index/index",
     "pages/play/play",

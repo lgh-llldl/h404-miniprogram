@@ -1,0 +1,25 @@
+@import "../styles/workbench.wxss";
+
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14rpx;
+  margin-top: 18rpx;
+}
+.hub-item {
+  background: var(--h404-cream-top);
+  border: 2rpx solid var(--h404-blush);
+  border-radius: 20rpx;
+  padding: 22rpx 18rpx;
+}
+.hub-name {
+  font-size: 29rpx;
+  font-weight: 900;
+  color: var(--h404-red);
+}
+.hub-desc {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: var(--h404-muted-warm);
+  line-height: 1.4;
+}
