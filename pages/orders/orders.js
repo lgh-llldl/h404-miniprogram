@@ -2,6 +2,7 @@ const { findFood, foodImage } = require("../../data/menu");
 
 function orderArt({ id }) {
   if (id === "confess") return "/pages/orders/envelope-love.png";
+  if (id === "drink-tea") return "/pages/orders/iced-tea.png";
   if (id === "sauce-extra") return "/assets/nav-sauce.png";
   return id && findFood(id) ? foodImage(id) : "";
 }
