@@ -1,3 +1,4 @@
+<import src="./order-card.wxml"/>
 <view class="page">
   <view class="top">
     <view class="heading" style="padding-top:{{titleTop}}px;height:{{titleHeight}}px">
@@ -30,29 +31,7 @@
     <view class="go" bindtap="goMenu">去点餐</view>
   </view>
 
-  <view class="panel order {{item.tagClass}}" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
-    <view class="oh">
-      <view class="shop">
-        <image class="small" mode="aspectFit" src="/assets/home/v2/scooter.png"/>
-        <text>H404 宿舍专送</text>
-      </view>
-      <text class="status {{item.tagClass}}">{{item.phrase}}</text>
-    </view>
-    <view class="ob">
-      <view class="cred">{{item.cred || item.id}}</view>
-      <view class="summary" wx:if="{{item.summary}}">
-        <text>{{item.summary}}</text>
-        <image wx:if="{{item.art}}" class="food" mode="aspectFit" src="{{item.art}}"/>
-      </view>
-      <view class="quiet" wx:if="{{item.bedText}}">送到 {{item.bedText}} · 当面交</view>
-      <view class="quiet" wx:if="{{item.coupon}}">券：{{item.coupon}}</view>
-    </view>
-    <view class="ofoot">
-      <view class="opay">
-        <view class="time">{{item.timeText}}</view>
-        <view class="yen">¥{{item.total}}</view>
-      </view>
-      <view class="reorder" catchtap="reorder" data-id="{{item.id}}">再来一单</view>
-    </view>
-  </view>
+  <block wx:for="{{list}}" wx:key="id">
+    <template is="OrderCard" data="{{order:item}}"/>
+  </block>
 </view>

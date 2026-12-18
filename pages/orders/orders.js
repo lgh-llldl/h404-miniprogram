@@ -1,7 +1,7 @@
 const { findFood, foodImage } = require("../../data/menu");
 
-function orderArt(items) {
-  const id = items && items[0] && items[0].id;
+function orderArt({ id }) {
+  if (id === "confess") return "/pages/orders/envelope-love.png";
   if (id === "sauce-extra") return "/assets/nav-sauce.png";
   return id && findFood(id) ? foodImage(id) : "";
 }
@@ -34,7 +34,7 @@ Page({
     }
     const orders = (wx.getStorageSync("h404_orders") || []).map((o) => ({
       ...o,
-      art: orderArt(o.items),
+      art: [...new Set((o.items || []).slice(0, 3).map(orderArt).filter(Boolean))],
       summary: (o.items || []).map((i) => i.name).slice(0, 3).join(" · "),
       coupon: o.coupon || "",
       timeText: fmtTime(o.createdAt),
