@@ -281,10 +281,12 @@ page {
 }
 .promo-title {
   margin-top: 3rpx;
-  font-size: 38rpx;
-  font-weight: 500;
+  font-size: 37rpx;
+  font-weight: 600;
   line-height: 52rpx;
-  letter-spacing: 2rpx;
+  letter-spacing: 1rpx;
+  white-space: nowrap;
+  text-shadow: 0 2rpx 7rpx rgba(45,13,0,.6);
   color: #FCF9F6;
 }
 .flourish-promo {
@@ -342,16 +344,16 @@ page {
   transition: transform 140ms ease;
 }
 .entry {
-  width: 220rpx;
-  height: 188rpx;
-  border-radius: 44rpx;
-  background: #fdf2e6;
+  justify-content: center;
+  width: 347rpx;
+  height: 182rpx;
+  border-radius: 36rpx;
+  background: #fdf4e8;
   font-size: 30rpx;
-  line-height: 46rpx;
+  letter-spacing: 2rpx;
+  line-height: 42rpx;
 }
-.entry image { width: 126rpx; height: 96rpx; margin: 18rpx 0 6rpx; }
-.entry .bed-icon { width: 114rpx; height: 82rpx; margin-top: 32rpx; }
-.entry .scooter-icon { width: 146rpx; height: 86rpx; margin-top: 28rpx; }
+.entry image { width: 154rpx; height: 112rpx; margin: 0 0 5rpx; }
 .features { margin: 12rpx 18rpx 42rpx; }
 .feature { flex: 1; font-size: 20rpx; line-height: 34rpx; }
 .feature image { width: 94rpx; height: 76rpx; margin: 16rpx 0 3rpx; }
@@ -412,8 +414,8 @@ page {
   margin: -6rpx 0;
 }
 .stat + .stat {
-  margin-left: 20rpx;
-  padding-left: 20rpx;
+  margin-left: 12rpx;
+  padding-left: 12rpx;
   flex-shrink: 0;
 }
 .stat + .stat::before {

@@ -5,7 +5,7 @@ const popSrc = "/assets/home/promo-chicken-pop.png";
 
 const promos = [
   { key: "bacon", title: "美式淋酱薯条", cardSrc: base + "bacon-fries.jpg", focus: [66, 52], foodId: "fries-l" },
-  { key: "burger", title: "香脆鸡腿堡", cardSrc: base + "chicken-burger.jpg", focus: [70, 50], foodId: null },
+  { key: "cheese-noodles", title: "芝士火鸡面薯条盒", cardSrc: base + "cheese-noodles.jpg", focus: [50, 50], foodId: null, menuCat: "hot" },
   { key: "golden", title: "金黄脆薯条", cardSrc: base + "golden-fries.jpg", focus: [64, 56], foodId: "fries-l" },
   { key: "crispy", title: "酱香脆脆鸡", cardSrc: base + "crispy-chicken.jpg", focus: [74, 50], foodId: "nuggets" },
   { key: "meat", title: "美式淋酱薯条", cardSrc: base + "meat-fries.jpg", focus: [62, 54], foodId: "fries-l" }

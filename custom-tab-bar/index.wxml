@@ -1,11 +1,11 @@
 <view class="bar">
   <view class="item {{selected===0?'on':''}}" data-path="/pages/index/index" data-index="0" bindtap="switchTab">
-    <view class="slot"><view class="house"></view></view>
+    <view class="slot"><view class="icon house"></view></view>
     <view class="label">首页</view>
   </view>
   <view class="item {{selected===1?'on':''}}" data-path="/pages/forum/forum" data-index="1" bindtap="switchTab">
     <view class="slot"><view class="icon i1"></view></view>
-    <view class="label">论坛</view>
+    <view class="label">公告</view>
   </view>
   <view class="item always {{selected===2?'on':''}}" data-path="/pages/play/play" data-index="2" bindtap="switchTab">
     <view class="slot"><image class="icon i2" src="/assets/home/v2/gift.png"/></view>
