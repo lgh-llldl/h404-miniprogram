@@ -96,7 +96,7 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     p.goMember();
     p.goPlay();
     assert.deepStrictEqual(routes.splice(0), [
-      "/pages/menu/menu", "/pages/menu/menu?cat=addon", "/pages/profile/profile",
+      "/pages/menu/menu", "/pages/store/store", "/pages/profile/profile",
       "/pages/member/member", "/pages/play/play"
     ]);
     assert.strictEqual(p.data.promo.key, "cheese-noodles");

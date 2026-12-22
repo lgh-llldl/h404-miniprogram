@@ -1,3 +1,4 @@
+const { isStoreLine } = require("../../utils/cart");
 const { findFood, foodImage } = require("../../data/menu");
 
 function orderArt({ id }) {
@@ -36,7 +37,7 @@ Page({
     const orders = (wx.getStorageSync("h404_orders") || []).map((o) => ({
       ...o,
       art: [...new Set((o.items || []).slice(0, 3).map(orderArt).filter(Boolean))],
-      summary: (o.items || []).map((i) => i.name).slice(0, 3).join(" · "),
+      summary: (o.items || []).map((i) => isStoreLine(i) ? [i.name, ...(i.packs || [])].join(" ") : i.name).slice(0, 3).join(" · "),
       coupon: o.coupon || "",
       timeText: fmtTime(o.createdAt),
       bedText: placeLine(o.address),

@@ -1,3 +1,4 @@
+const { isStoreLine } = require("../../utils/cart");
 const { randomTip } = require("../../data/tips");
 const taste = require("../../utils/taste");
 const { fmtTime } = require("../../utils/format");
@@ -35,6 +36,7 @@ Page({
     }
     const timeline = progressSteps(order.status);
     const items = (order.items || []).map((item, index) => Object.assign({}, item, {
+      storeSpec: isStoreLine(item) ? (item.packs || []).join(" · ") : "",
       lineKey: (item.cartKey || item.id || "line") + "#" + index
     }));
     this._order = order;

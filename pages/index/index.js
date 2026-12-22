@@ -292,7 +292,7 @@ Page({
     });
   },
   goMenu() { toMenu(); },
-  goStore() { toMenu("addon"); },
+  goStore() { wx.navigateTo({ url: "/pages/store/store" }); },
   goWed() { toMenu("wed"); },
   showChatOptions() {
     wx.showModal({

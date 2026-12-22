@@ -1,5 +1,5 @@
 const taste = require("../../utils/taste");
-const { calcTotal, calcCount, changeQty } = require("../../utils/cart");
+const { storeOnly, calcTotal, calcCount, changeQty } = require("../../utils/cart");
 const { isOpen, closedNotice, emptyCartGuide } = require("../../utils/hours");
 const { toMenu } = require("../../utils/nav");
 
@@ -27,6 +27,7 @@ Page({
     const notice = closedNotice();
     this.setData({
       cart,
+      storeOnly: storeOnly(cart),
       total: calcTotal(cart).toFixed(2),
       count: calcCount(cart),
       guideTitle: guide.title,
@@ -66,6 +67,7 @@ Page({
     });
   },
   goMenu() {
+    if (this.data.storeOnly) return wx.navigateTo({ url: "/pages/store/store" });
     toMenu();
   },
   goBed() {

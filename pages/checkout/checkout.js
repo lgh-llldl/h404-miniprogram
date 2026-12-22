@@ -1,4 +1,4 @@
-const { calcTotal, calcCount, cloneLines } = require("../../utils/cart");
+const { storeOnly, calcTotal, calcCount, cloneLines } = require("../../utils/cart");
 const { maskPhone } = require("../../utils/format");
 const { packagingOptions } = require("../../data/menu");
 const { getSelected, couponLabel } = require("../../data/coupons");
@@ -65,7 +65,7 @@ Page({
       return;
     }
     const savedPacks = wx.getStorageSync("h404_pack_opts");
-    const packOpts = packagingOptions.map((p) => ({
+    const packOpts = storeOnly(raw) ? [] : packagingOptions.map((p) => ({
       ...p,
       on: savedPacks && typeof savedPacks[p.id] === "boolean" ? savedPacks[p.id] : !!p.default
     }));
@@ -73,6 +73,7 @@ Page({
     const phone = normalizePhone(a.phone);
     this.setData({
       cart,
+      storeOnly: storeOnly(cart),
       total: quoted.bill.subtotal,
       payTotal: quoted.bill.pay,
       addressText: placeLine(a) + (phone ? " · " + maskPhone(phone) : ""),
@@ -114,7 +115,7 @@ Page({
     wx.setStorageSync("h404_pack_opts", map);
     this.setData({ packOpts });
   },
-  goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); },
+  goPackaging(){ if (this.data.storeOnly) return; wx.navigateTo({ url: "/pages/packaging/packaging" }); },
   goCart() { toCart(); },
   goAddress() { wx.navigateTo({ url: "/pages/address/address?next=checkout" }); },
   goReady() {

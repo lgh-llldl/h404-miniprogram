@@ -14,7 +14,7 @@
         <text class="sep">›</text>
         <text class="step">当面交</text>
       </view>
-      <view class="promo-s">{{tasteLine}} · 说明 ›</view>
+      <view class="promo-s">{{storeOnly ? '当面交 · 不进柜' : tasteLine + ' · 说明 ›'}}</view>
     </view>
     <view class="closed" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
 
@@ -29,7 +29,7 @@
       <view class="eta">{{etaText}}</view>
     </view>
 
-    <view class="card">
+    <view class="card" wx:if="{{!storeOnly}}">
       <pack-bar title="履约与分装" tip="可按单改；默认当面交/分装保脆" options="{{packOpts}}" bind:toggle="onPackToggle" />
     </view>
 

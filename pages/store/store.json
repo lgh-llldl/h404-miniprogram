@@ -1,0 +1,10 @@
+{
+  "navigationBarTitleText": "点餐",
+  "navigationBarBackgroundColor": "#df0614",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#ffffff",
+  "disableScroll": true,
+  "usingComponents": {
+    "cart-drawer": "/components/cart-drawer/cart-drawer"
+  }
+}
