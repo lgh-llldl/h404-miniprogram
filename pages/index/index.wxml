@@ -40,13 +40,6 @@
               aria-role="{{slide.targetName ? 'button' : 'img'}}" aria-label="{{slide.title}}，{{slide.targetName || '仅预览'}}">
               <image class="promo-photo" src="{{slide.cardSrc}}" mode="aspectFill" style="{{slide.crop}}"
                 data-index="{{index}}" lazy-load="{{false}}" bindload="onPromoLoad" aria-hidden="true" />
-              <view class="promo-shade" aria-hidden="true"></view>
-              <view class="promo-copy">
-                <view class="promo-label">本周推荐</view>
-                <view class="promo-title">{{slide.title}}</view>
-                <view class="flourish-promo" aria-hidden="true"></view>
-              </view>
-              <view class="open" wx:if="{{slide.targetName}}" aria-hidden="true"><view class="arrow"></view></view>
             </view>
           </swiper-item>
         </swiper>
