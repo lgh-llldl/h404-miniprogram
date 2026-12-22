@@ -9,9 +9,32 @@ const { getSelected, couponLabel } = require("../../data/coupons");
 const { fitToast } = require("../../utils/toast");
 const { toCart, toGoods } = require("../../utils/nav");
 
+// Menu thumbnails are independent of the original detail and order illustrations.
+const photos = {
+  "bucket-4": "/assets/menu/bucket-4.jpg",
+  couple: "/assets/menu/couple.jpg",
+  "wed-solo": "/assets/menu/wed-solo.jpg",
+  solo: "/assets/menu/solo.jpg",
+  wedges: "/assets/menu/wedges.jpg",
+  "fries-l": "/assets/menu/fries-l.jpg",
+  nuggets: "/assets/menu/nuggets.jpg",
+  "floor-party": "/assets/menu/floor-party.jpg",
+  "night-fix": "/assets/menu/night-fix.jpg",
+  confess: "/pages/orders/envelope-love.png",
+  "sauce-extra": "/assets/menu/sauce-extra.jpg",
+  "drink-tea": "/assets/menu/drink-tea.jpg",
+  "drink-cola": "/assets/menu/drink-cola.jpg"
+};
+
+function offer(foodId, title, sub, action) {
+  const food = findFood(foodId);
+  return food && { foodId, title, sub, action, price: food.price };
+}
+
 Page({
   data: {
     categories,
+    photos,
     viewCats: categories,
     keyword: "",
     active: 0,
@@ -23,10 +46,10 @@ Page({
     foodCounts: {},
     catCounts: {},
     banners: [
-      { title: taste.hook, sub: "四人桶 39.9 · " + taste.delivery },
-      { title: taste.pack, sub: "热食到床 · 封口贴防丢" },
-      { title: "表白加购 1.99", sub: "可送到任意宿舍床位 · " + taste.priceHook }
-    ],
+      offer("bucket-4", taste.hook, "崩溃四人桶 · 寝室分享餐", "立即加购"),
+      { title: taste.pack, sub: "热食到床 · 封口贴防丢", action: "查看包装" },
+      offer("confess", "表白加购", "附纸条备注 · 送到宿舍床位", "去加购")
+    ].filter(Boolean),
     drawer: false,
     sheet: false,
     sheetFood: null,
@@ -56,6 +79,28 @@ Page({
       }
     }
   },
+  onReady() {
+    this.measureSections();
+  },
+  onResize() {
+    this.measureSections();
+  },
+  measureSections() {
+    // Relative offsets are stable even if the list is already scrolled.
+    const query = wx.createSelectorQuery().in(this);
+    query.select(".list").boundingClientRect();
+    query.selectAll(".block").boundingClientRect();
+    query.exec(([list, blocks]) => {
+      if (!list || !blocks || !blocks.length) return;
+      this._viewHeight = list.height;
+      this._starts = blocks.map(block => block.top - blocks[0].top);
+    });
+  },
+  tapBanner(e) {
+    const id = e.currentTarget.dataset.id;
+    if (id) this.openSheet(e);
+    else wx.navigateTo({ url: "/pages/packaging/packaging" });
+  },
   onShow() {
     const a = getApp().globalData.address;
     const notice = closedNotice();
@@ -72,7 +117,10 @@ Page({
   },
   onNav(e) {
     const index = Number(e.currentTarget.dataset.index);
-    this.setData({ active: index, intoView: "foodtype" + index });
+    if (!this.data.viewCats[index]) return;
+    this.setData({ active: index, intoView: "" }, () => {
+      this.setData({ intoView: "foodtype" + index });
+    });
   },
   refreshCart() {
     const cart = (getApp().globalData.cart || []).map((i) => ({
@@ -242,6 +290,10 @@ Page({
   },
   goCheckout() {
     if (this.blockIfClosed()) return;
+    if (!this.data.count) {
+      wx.showToast({ title: "请先选择餐品", icon: "none" });
+      return;
+    }
     const a = getApp().globalData.address;
     if (!a) {
       wx.navigateTo({ url: "/pages/address/address?next=checkout" });
@@ -261,15 +313,16 @@ Page({
   },
   applyKeyword(raw) {
     const keyword = normalizeKeyword(raw);
-    if (!keyword) {
-      this.setData({ keyword: "", viewCats: categories, active: 0, intoView: "foodtype0" });
-      return;
-    }
+    this._starts = null;
     this.setData({
-      keyword: keyword,
+      keyword,
       viewCats: filterCategories(categories, keyword),
       active: 0,
-      intoView: "foodtype0"
+      intoView: ""
+    }, () => {
+      if (this.data.viewCats.length) this.setData({ intoView: "foodtype0" });
+      this.refreshCart();
+      this.measureSections();
     });
   },
   onSearch(e) {
@@ -286,12 +339,16 @@ Page({
     this.setData({ searchHistory: hist });
   },
   onListScroll(e) {
-    // lightweight sticky active: based on scrollTop thresholds per block approx 280px
-    const top = e.detail.scrollTop || 0;
-    const approx = Math.min(this.data.viewCats.length - 1, Math.floor(top / 280));
-    if (approx !== this.data.active && approx >= 0) {
-      this.setData({ active: approx });
+    const starts = this._starts;
+    if (!starts || starts.length !== this.data.viewCats.length) return;
+    const { scrollTop, scrollHeight } = e.detail;
+    let index = 0;
+    if (scrollTop > 1 && scrollTop + this._viewHeight >= scrollHeight - 2) {
+      index = starts.length - 1;
+    } else {
+      while (index + 1 < starts.length && starts[index + 1] <= scrollTop + 2) index++;
     }
+    if (index !== this.data.active) this.setData({ active: index });
   },
   goGoods(e) {
     const id = e.currentTarget.dataset.id;
