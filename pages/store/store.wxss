@@ -59,7 +59,7 @@ page { background: white; overflow: hidden; }
 }
 .product { display: flex; padding: 16rpx 18rpx 16rpx 14rpx; transition: background-color .25s; }
 .flash { background: #fff1d3; }
-.photo { width: 192rpx; height: 154rpx; border-radius: 16rpx; }
+.photo { width: 192rpx; height: 192rpx; display: block; }
 .info { flex: 1; min-width: 0; margin-left: 14rpx; display: flex; flex-direction: column; align-items: flex-start; }
 .food-name { font-size: 27rpx; font-weight: 700; }
 .description { margin: 3rpx 0; color: #717171; font-size: 21rpx; }
@@ -108,13 +108,13 @@ page { background: white; overflow: hidden; }
 .section-title { line-height:76rpx; padding-left:14rpx; font-size:28rpx; font-weight:bold; }
 
 .product { height:200rpx; box-sizing:border-box; }
-.picture { position:relative; }
-.badge { position:absolute; left:0; top:0; color:white; background:#ec2025; border-radius:14rpx 0; padding:3rpx 10rpx; font-size:20rpx; }
+.picture { flex: none; align-self: center; }
+.badge { margin-left:10rpx; color:white; background:#ec2025; border-radius:14rpx 0; padding:3rpx 10rpx; font-size:20rpx; }
 .empty { padding:48rpx; font-size:24rpx; color:#888; }
 .shade,.sheet { position:fixed; inset:0; z-index:100; background:rgba(0,0,0,.46); }
 .sheet { top:auto; background:white; border-radius:32rpx 32rpx 0 0; padding:36rpx 32rpx calc(30rpx + env(safe-area-inset-bottom)); max-height:78vh; overflow:auto; }
 .close { position:absolute; right:12rpx; top:0; padding:16rpx; font-size:44rpx; color:#777; }
-.hero { float:left; width:192rpx; height:144rpx; margin:0 22rpx 28rpx 0; border-radius:16rpx; }
+.hero { float:left; width:192rpx; height:192rpx; margin:0 22rpx 28rpx 0; }
 .group,.sheet .purchase { clear:both; padding-top:24rpx; font-size:26rpx; font-weight:bold; }
 .option { display:inline-block; margin:14rpx 12rpx 0 0; padding:16rpx 18rpx; font-size:23rpx; background:#f6f6f6; border-radius:12rpx; }
 .chosen { color:#dc111b; background:#fff1ef; box-shadow:inset 0 0 0 2rpx #ef3333; }

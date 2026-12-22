@@ -26,11 +26,10 @@
           <view wx:if="{{section.index}}" class="section-title">{{section.title}}</view>
           <view wx:for="{{section.rows}}" wx:key="id" class="product" data-id="{{item.id}}" bindtap="detail">
             <view class="picture">
-              <image class="photo" src="{{item.image}}" mode="aspectFill"/>
-              <text wx:if="{{item.badge}}" class="badge">{{item.badge}}</text>
+              <image class="photo" src="{{item.image}}" mode="aspectFit"/>
             </view>
             <view class="info">
-              <view class="food-name">{{item.name}}</view>
+              <view class="food-name">{{item.name}}<text wx:if="{{item.badge}}" class="badge">{{item.badge}}</text></view>
               <view class="description">{{item.desc}}</view>
               <view class="label">{{item.tag}}</view>
               <view class="purchase">
@@ -65,7 +64,7 @@
   <view class="shade" bindtap="dismiss"/>
   <view class="sheet">
     <view class="close" bindtap="dismiss">×</view>
-    <image class="hero" mode="aspectFill" src="{{food.image}}"/>
+    <image class="hero" mode="aspectFit" src="{{food.image}}"/>
     <view class="food-name">{{food.name}}</view>
     <view class="description">{{food.desc}}</view>
     <text class="label">{{food.tag}}</text>
