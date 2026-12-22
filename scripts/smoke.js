@@ -451,19 +451,16 @@ assert.deepStrictEqual(hist, ["薯条", "四人桶"]);
 assert.deepStrictEqual(search.rememberSearch(hist, "  "), hist);
 assert.strictEqual(search.rememberSearch(["a", "b", "c", "d", "e", "f"], "g").length, 6);
 assert.strictEqual(search.filterCategories(categories, "没有这道菜xyz").length, 0);
-const menuJs = read("pages/menu/menu.js");
-const menuWxml = read("pages/menu/menu.wxml");
-function sliceFn(src, name, next) {
-  const start = src.indexOf(name);
-  const end = src.indexOf(next, start + name.length);
-  assert.ok(start >= 0 && end > start, name);
-  return src.slice(start, end);
-}
-assert.ok(!sliceFn(menuJs, "tapHist(e)", "clearSearch(").includes("setStorageSync"));
-assert.ok(!sliceFn(menuJs, "onSearch(e)", "onSearchConfirm(e)").includes("setStorageSync"));
-assert.ok(sliceFn(menuJs, "onSearchConfirm(e)", "onListScroll(").includes("h404_search"));
-assert.ok(menuWxml.includes('bindinput="onSearch"'));
-assert.ok(menuWxml.includes('bindconfirm="onSearchConfirm"'));
+const menuPage = read("pages/menu/menu.js") + read("pages/menu/menu.wxml");
+const { takeoutMenu } = require("../data/menu");
+assert.deepStrictEqual(takeoutMenu[0].foods.map(f => [f.name, f.price]), [
+  ["芝士火鸡面薯条盒", 16.9], ["纯素套餐", 9.9], ["潮汕肉卷盖饭", 13.9],
+  ["什么都有炸鸡套餐", 33.9], ["猪脚饭", 15], ["双人拼饭", 28], ["盲盒套餐（卤味盲盒）", 9.9]
+]);
+assert.strictEqual(takeoutMenu[0].name, "爆款推荐");
+for (const label of ["外卖", "崩溃星期三", "点击抢购", "去结算", "加购"]) assert.ok(menuPage.includes(label));
+assert.ok(!/崩溃四人桶|对对盒|onSearch/.test(menuPage + JSON.stringify(takeoutMenu)));
+for (const id of ["fries-l", "nuggets", "night-fix", "bucket-4"]) assert.strictEqual(findFood(id).id, id);
 const { MAX_QTY, cloneLines } = require("../utils/cart");
 let capped = upsert([], { id: "solo", name: "独行盒", price: 10.99, num: 200 });
 assert.strictEqual(qtyOf(capped, "solo"), MAX_QTY);

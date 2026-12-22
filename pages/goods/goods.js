@@ -1,4 +1,4 @@
-const { findFood, packagingOptions } = require("../../data/menu");
+const { findFood, foodImage, packagingOptions } = require("../../data/menu");
 const { MAX_QTY, upsert } = require("../../utils/cart");
 const { closedNotice } = require("../../utils/hours");
 const { pushRecentFood } = require("../../utils/recent");
@@ -37,6 +37,7 @@ Page({
     const packOpts = packagingOptions.map((p) => ({ ...p, on: !!p.default }));
     this.setData({
       food,
+      imageSrc: foodImage(food.id),
       packOpts,
       line: Number(food.price).toFixed(2)
     });

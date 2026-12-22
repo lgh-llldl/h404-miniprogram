@@ -1,119 +1,46 @@
-<view class="page">
-  <view class="top">
-    <view class="loc" bindtap="goAddress">
-      <view class="loc-mark">床</view>
-      <view class="loc-copy">
-        <view class="loc-main">{{dormText}}</view>
-        <view class="loc-sub">{{hoursText}} · {{tasteLine}}</view>
-      </view>
-      <view class="loc-go">改</view>
-    </view>
-    <view class="closed-note" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
-    <view class="search-wrap">
-      <input class="search" placeholder="搜餐品，如四人桶 / 薯条" value="{{keyword}}" bindinput="onSearch" bindconfirm="onSearchConfirm" confirm-type="search"/>
-    </view>
-    <scroll-view scroll-x class="hist" enhanced show-scrollbar="{{false}}" wx:if="{{!keyword && searchHistory.length}}">
-      <view class="hist-row">
-        <text class="hist-item" wx:for="{{searchHistory}}" wx:key="*this" data-k="{{item}}" bindtap="tapHist">{{item}}</text>
-        <text class="hist-item clear" bindtap="clearHist">清除</text>
-      </view>
+<view class="takeout">
+  <view class="heading">外卖</view>
+  <view class="columns">
+    <scroll-view scroll-y class="sidebar">
+      <view wx:for="{{tabs}}" wx:key="id" class="category {{active === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="tapTab">{{item.name}}</view>
     </scroll-view>
-  </view>
-
-  <view class="layout">
-    <scroll-view scroll-y class="nav" enhanced show-scrollbar="{{false}}">
-      <view
-        wx:for="{{viewCats}}"
-        wx:key="id"
-        class="nav-item {{active==index?'on':''}}"
-        data-index="{{index}}"
-        bindtap="onNav"
-      >
-        <view class="nav-emoji">{{item.navEmoji || '·'}}</view>
-        <view class="nav-name">{{item.name}}</view>
-        <view class="dot" wx:if="{{catCounts[item.id]}}">{{catCounts[item.id]}}</view>
+    <scroll-view scroll-y class="products" scroll-into-view="{{anchor}}">
+      <view id="listTop" class="promo" bindtap="promote">
+        <view>
+          <view class="headline">崩溃星期三 <text>12.9元特价</text></view>
+          <view class="terms">限周三 裸价特惠不含饮品</view>
+        </view>
+        <view class="rush">点击抢购</view>
       </view>
-    </scroll-view>
-
-    <scroll-view scroll-y class="list" scroll-into-view="{{intoView}}" enhanced bindscroll="onListScroll">
-      <swiper class="ads" autoplay circular interval="3200" indicator-dots indicator-color="rgba(255,246,241,.4)" indicator-active-color="#ffffff">
-        <swiper-item wx:for="{{banners}}" wx:key="title">
-          <view class="ad ad-{{index}}">
-            <view class="ad-k">H404</view>
-            <view class="ad-t">{{item.title}}</view>
-            <view class="ad-s">{{item.sub}}</view>
-          </view>
-        </swiper-item>
-      </swiper>
-      <view wx:for="{{viewCats}}" wx:key="id" id="foodtype{{index}}" class="block">
-        <view class="cat">{{item.name}}</view>
-        <view class="food" wx:for="{{item.foods}}" wx:for-item="food" wx:key="id">
-          <view class="pic" data-id="{{food.id}}" bindtap="goGoods">
-            <image wx:if="{{!imgErr[food.id]}}" class="pic-img" src="/assets/foods/{{food.id}}.png" mode="aspectFill" data-id="{{food.id}}" binderror="onImgErr"/>
-            <text wx:else class="pic-fallback">{{food.emoji || '🍗'}}</text>
-          </view>
-          <view class="meta" data-id="{{food.id}}" bindtap="goGoods">
-            <view class="name-row">
-              <text class="name">{{food.name}}</text>
-              <text class="tag" wx:if="{{food.tag}}">{{food.tag}}</text>
-            </view>
-            <view class="desc">{{food.desc}}</view>
-            <view class="pack" wx:if="{{food.packHint}}">{{food.packHint}}</view>
-            <view class="bar">
-              <text class="price">¥{{food.price}}</text>
-              <view class="ops">
-                <block wx:if="{{foodCounts[food.id]}}">
-                  <view class="op minus" data-id="{{food.id}}" data-delta="-1" catchtap="changeLine">−</view>
-                  <text class="n">{{foodCounts[food.id]}}</text>
-                </block>
-                <view class="op plus" data-id="{{food.id}}" catchtap="openSheet">+</view>
-              </view>
+      <view wx:for="{{foods}}" wx:key="id" class="product {{highlight && index === 0 ? 'flash' : ''}}" data-id="{{item.id}}" bindtap="detail">
+        <image class="photo" src="{{item.image}}" mode="aspectFill"/>
+        <view class="info">
+          <view class="food-name">{{item.name}}</view>
+          <view class="description">{{item.desc}}</view>
+          <view class="label">{{item.tag}}</view>
+          <view class="purchase">
+            <view class="amount"><text class="unit">¥</text>{{item.price}}<text class="unit" wx:if="{{item.suffix}}">{{item.suffix}}</text><text class="original" wx:if="{{item.originalPrice}}">¥{{item.originalPrice}}</text></view>
+            <view wx:if="{{!counts[item.id]}}" class="add" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+ 加购</view>
+            <view wx:else class="stepper">
+              <view class="step minus" data-id="{{item.id}}" data-delta="-1" catchtap="adjust">−</view>
+              <text>{{counts[item.id]}}</text>
+              <view class="step" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+</view>
             </view>
           </view>
         </view>
       </view>
-      <view class="empty-search" wx:if="{{viewCats.length===0}}">
-        <view>没搜到「{{keyword}}」</view>
-        <view class="muted">试试四人桶 / 薯条</view>
-        <view class="btn-ghost" bindtap="clearSearch">清除搜索</view>
-      </view>
-      <view class="list-pad"></view>
     </scroll-view>
   </view>
-
-  <view class="cart-bar" wx:if="{{count>0}}">
-    <view class="cart-left" bindtap="toggleDrawer">
-      <view class="cart-ico">袋<view class="badge">{{count}}</view></view>
-      <view class="cart-sum">
-        <view class="sum">¥{{total}}</view>
-        <view class="tiny">{{couponHint}} · 点此看已选</view>
-      </view>
+  <view class="checkout-bar">
+    <view class="basket {{count ? 'filled' : ''}}" bindtap="toggleDrawer" aria-label="购物车">
+      <view class="handle"></view><view class="tray"></view><view class="wheel"></view>
+      <view class="counter" wx:if="{{count}}">{{count}}</view>
     </view>
-    <view class="go" catchtap="goCheckout">选好了</view>
-  </view>
-
-  <cart-drawer open="{{drawer}}" items="{{cart}}" count="{{count}}" tip="{{tasteLine}}" bind:close="toggleDrawer" bind:clear="clearCart" bind:change="onDrawerChange" bind:bag="goCartPage" />
-
-  <view class="mask" wx:if="{{sheet}}" bindtap="closeSheet"></view>
-  <view class="sheet {{sheet?'show':''}}">
-    <view class="sheet-hd" wx:if="{{sheetFood}}">
-      <view class="pic lg">
-        <image wx:if="{{!imgErr[sheetFood.id]}}" class="pic-img" src="/assets/foods/{{sheetFood.id}}.png" mode="aspectFill" data-id="{{sheetFood.id}}" binderror="onImgErr"/>
-        <text wx:else class="pic-fallback">{{sheetFood.emoji || 'H'}}</text>
-      </view>
-      <view class="sheet-meta">
-        <view class="name">{{sheetFood.name}}</view>
-        <view class="price">¥{{sheetFood.price}}</view>
-        <view class="pack" wx:if="{{sheetFood.packHint}}">{{sheetFood.packHint}}</view>
-      </view>
+    <view class="summary" bindtap="toggleDrawer">
+      <view class="total" wx:if="{{count}}">¥{{total}}</view>
+      <view class="{{count ? 'small' : ''}}">配送费¥0.9–1.5 | 拼单5单立减</view>
     </view>
-    <pack-bar title="履约与分装（默认全开）" tip="{{tasteLine}}" options="{{packOpts}}" bind:toggle="onPackToggle" />
-    <view class="sheet-sec">数量</view>
-    <view class="ops sheet-ops">
-      <view class="op minus" bindtap="sheetMinus">−</view>
-      <text class="n">{{sheetNum}}</text>
-      <view class="op plus" bindtap="sheetPlus">+</view>
-    </view>
-    <view class="btn-order sheet-btn" bindtap="confirmSheet">加入购物袋 · ¥{{sheetLine}}</view>
+    <view class="pay" bindtap="checkout">去结算</view>
   </view>
 </view>
+<cart-drawer open="{{drawer}}" items="{{cart}}" count="{{count}}" bind:close="toggleDrawer" bind:clear="clearCart" bind:change="drawerChange" bind:bag="goCart"/>
