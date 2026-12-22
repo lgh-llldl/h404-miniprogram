@@ -2,62 +2,65 @@
   "description": "H404 宿舍专送小程序（对标公开点餐 IA，无第三方商标）",
   "packOptions": {
     "ignore": [
-      { "type": "file", "value": "codex-run.log" },
       {
-        "type": "folder",
-        "value": "scripts"
+        "value": "codex-run.log",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "README.md"
+        "value": "scripts",
+        "type": "folder"
       },
       {
-        "type": "file",
-        "value": "CODEX-TASK.md"
+        "value": "README.md",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "codex-meta.txt"
+        "value": "CODEX-TASK.md",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "codex-output.md"
+        "value": "codex-meta.txt",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/home/v2/orange.png"
+        "value": "codex-output.md",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/home/v2/blue-placeholder.png"
+        "value": "assets/home/v2/orange.png",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/home/v2/hands.png"
+        "value": "assets/home/v2/blue-placeholder.png",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/home/hero-bg.jpg"
+        "value": "assets/home/v2/hands.png",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/home/ico-bed.png"
+        "value": "assets/home/hero-bg.jpg",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/home/ico-coupon.png"
+        "value": "assets/home/ico-bed.png",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/home/ico-help.png"
+        "value": "assets/home/ico-coupon.png",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/home/ico-lottery.png"
+        "value": "assets/home/ico-help.png",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/home/ico-pack.png"
+        "value": "assets/home/ico-lottery.png",
+        "type": "file"
+      },
+      {
+        "value": "assets/home/ico-pack.png",
+        "type": "file"
       }
     ],
     "include": []
@@ -69,11 +72,29 @@
     "minified": true,
     "urlCheck": false,
     "coverView": true,
-    "enhance": true
+    "enhance": true,
+    "compileWorklet": false,
+    "uglifyFileName": false,
+    "uploadWithSourceMap": true,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "useCompilerPlugins": false,
+    "condition": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
   },
   "compileType": "miniprogram",
   "libVersion": "3.5.5",
   "appid": "wx77bc99a39c5cb675",
   "projectname": "h404-miniprogram",
-  "condition": {}
+  "condition": {},
+  "simulatorPluginLibVersion": {},
+  "editorSetting": {}
 }
