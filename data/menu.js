@@ -181,12 +181,17 @@ const takeoutFoods = [
 ].map(food => ({ ...food, image: "/assets/menu/" + food.id + ".jpg" }));
 
 const [noodles, vegan, roll, chicken, pork, combo, blind] = takeoutFoods;
+const plum = {
+  id: "hot-suanmeitang", name: "冰镇酸梅汤", desc: "桂花清香 × 酸甜清爽",
+  tag: "冰镇解腻", price: 2.5, image: "/pages/menu/suanmeitang.png", single: true
+};
 const takeoutMenu = [
   { id: "hot", name: "爆款推荐", foods: takeoutFoods },
   { id: "late", name: "深夜单人盒", foods: [noodles, blind] },
   { id: "rice", name: "超值正餐饭", foods: [roll, pork] },
   { id: "group", name: "多人拼餐", foods: [chicken, combo] },
-  { id: "light", name: "轻食素食", foods: [vegan] }
+  { id: "light", name: "轻食素食", foods: [vegan] },
+  { id: "iced", name: "冰镇饮料", foods: [plum] }
 ];
 
 const packagingOptions = [
@@ -201,10 +206,12 @@ function findFood(id) {
     const f = c.foods.find((x) => x.id === id);
     if (f) return f;
   }
+  if (id === plum.id) return plum;
   return takeoutFoods.find(food => food.id === id) || null;
 }
 
 function foodImage(id) {
+  if (id === plum.id) return plum.image;
   const food = takeoutFoods.find(item => item.id === id);
   if (food) return food.image;
   return "/assets/foods/" + id + ".png";

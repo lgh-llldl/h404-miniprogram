@@ -1,26 +1,37 @@
 <view class="takeout">
-  <view class="heading">外卖</view>
+  <view class="bed-wrap" bindtap="addressEdit">
+    <view class="bed-line">
+      <view class="bed-icon">床</view>
+      <view class="bed-text">{{address}}<view class="bed-note">宿舍专送 · 当面交 · 不进柜</view></view>
+      <view class="edit">改</view>
+    </view>
+  </view>
+  <view class="search-row">
+    <view class="heading">外卖</view>
+    <view class="search-box"><view class="glass"></view><input value="{{query}}" bindinput="search" placeholder="搜餐品，如火鸡面 / 猪脚饭" confirm-type="search"/></view>
+  </view>
   <view class="columns">
     <scroll-view scroll-y class="sidebar">
       <view wx:for="{{tabs}}" wx:key="id" class="category {{active === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="tapTab">{{item.name}}</view>
     </scroll-view>
-    <scroll-view scroll-y class="products" scroll-into-view="{{anchor}}">
-      <view id="listTop" class="promo" bindtap="promote">
+    <scroll-view scroll-y class="products" bindscroll="scroll" scroll-into-view="{{anchor}}">
+      <view wx:for="{{sections}}" wx:for-item="section" wx:key="id" class="section" id="sec-{{section.id}}" style="{{section.id === 'iced' ? lastHeight : ''}}">
+      <view wx:if="{{section.id === 'hot'}}" class="promo" bindtap="promote">
         <view>
-          <view class="headline">崩溃星期三 <text>12.9元特价</text></view>
+          <view class="headline">崩溃星期三<text>12.9元特价</text></view>
           <view class="terms">限周三 裸价特惠不含饮品</view>
         </view>
         <view class="rush">点击抢购</view>
       </view>
-      <view wx:for="{{foods}}" wx:key="id" class="product {{highlight && index === 0 ? 'flash' : ''}}" data-id="{{item.id}}" bindtap="detail">
-        <image class="photo" src="{{item.image}}" mode="aspectFill"/>
+      <view wx:for="{{section.foods}}" wx:key="id" class="product {{highlight && section.id === 'hot' && index === 0 ? 'flash' : ''}}" data-id="{{item.id}}" bindtap="detail">
+        <image class="photo" src="{{item.image}}" mode="aspectFit"/>
         <view class="info">
           <view class="food-name">{{item.name}}</view>
           <view class="description">{{item.desc}}</view>
           <view class="label">{{item.tag}}</view>
           <view class="purchase">
             <view class="amount"><text class="unit">¥</text>{{item.price}}<text class="unit" wx:if="{{item.suffix}}">{{item.suffix}}</text><text class="original" wx:if="{{item.originalPrice}}">¥{{item.originalPrice}}</text></view>
-            <view wx:if="{{!counts[item.id]}}" class="add" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+ 加购</view>
+            <view wx:if="{{!counts[item.id]}}" class="add" data-id="{{item.id}}" data-delta="1" catchtap="adjust">＋ 加购</view>
             <view wx:else class="stepper">
               <view class="step minus" data-id="{{item.id}}" data-delta="-1" catchtap="adjust">−</view>
               <text>{{counts[item.id]}}</text>
@@ -28,6 +39,7 @@
             </view>
           </view>
         </view>
+      </view>
       </view>
     </scroll-view>
   </view>

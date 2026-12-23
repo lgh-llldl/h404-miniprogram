@@ -34,7 +34,7 @@ Page({
       wx.setNavigationBarTitle({ title: "菜单里没有" });
       return;
     }
-    const packOpts = packagingOptions.map((p) => ({ ...p, on: !!p.default }));
+    const packOpts = food.single ? [] : packagingOptions.map((p) => ({ ...p, on: !!p.default }));
     this.setData({
       food,
       imageSrc: foodImage(food.id),

@@ -2,7 +2,6 @@
   "pages": [
     "pages/index/index",
     "pages/play/play",
-    "pages/menu/menu",
     "pages/goods/goods",
     "pages/member/member",
     "pages/orders/orders",
@@ -56,6 +55,7 @@
   "style": "v2",
   "sitemapLocation": "sitemap.json",
   "subPackages": [
+    { "root": "pages/menu", "pages": ["menu"] },
     { "root": "pages/store", "pages": ["store"] },
     {
       "root": "pages/help",

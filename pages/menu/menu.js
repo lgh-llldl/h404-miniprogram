@@ -2,20 +2,52 @@ const { takeoutMenu, packagingOptions } = require("../../data/menu");
 const { calcCount, calcTotal, qtyOf, changeQty, upsert } = require("../../utils/cart");
 const { toCart } = require("../../utils/nav");
 
+const { placeLine } = require("../../utils/place");
+const foods = takeoutMenu[0].foods.concat(takeoutMenu[5].foods);
 const packs = packagingOptions.filter(p => p.default).map(p => p.label);
 
 Page({
   data: {
     tabs: takeoutMenu.map(({ id, name }) => ({ id, name })),
     active: "hot",
-    foods: takeoutMenu[0].foods,
+    sections: takeoutMenu, query: "",
     counts: {}, cart: [], count: 0, drawer: false, highlight: false, anchor: ""
   },
   onLoad(query) {
     this.select(query && query.cat);
   },
   onShow() {
+    this.setData({ address: placeLine(getApp().globalData.address) || "请选择宿舍床位" });
     this.refreshCart();
+  },
+  addressEdit() { wx.navigateTo({ url: "/pages/address/address" }); },
+  onReady() { this.measure(); },
+  onResize() { this.measure(); },
+  measure() {
+    const q = wx.createSelectorQuery().in(this);
+    q.select(".products").boundingClientRect();
+    q.selectAll(".section").boundingClientRect();
+    q.exec(([box, rows]) => {
+      if (!box || !rows.length || this.data.query) return;
+      this.offsets = rows.map(row => row.top - rows[0].top);
+      this.setData({ lastHeight: "min-height:" + box.height + "px" });
+    });
+  },
+  scroll(e) {
+    if (!this.offsets || this.data.query) return;
+    let active = "hot";
+    this.offsets.forEach((top, i) => {
+      if (e.detail.scrollTop + 3 >= top) active = takeoutMenu[i].id;
+    });
+    if (active !== this.data.active) this.setData({ active });
+  },
+  search(e) {
+    const query = e.detail.value;
+    const term = query.trim().toLowerCase();
+    if (!term) return this.select("hot");
+    const matches = foods.filter(f => [f.name, f.desc, f.tag].join(" ").toLowerCase().includes(term));
+    this.setData({ query, active: matches.length && matches[0].single ? "iced" : "hot",
+      sections: [{ id: "results", foods: matches }], anchor: "sec-results", highlight: false });
   },
   onUnload() {
     clearTimeout(this.flashTimer);
@@ -23,8 +55,8 @@ Page({
   select(id, highlight = false) {
     const category = takeoutMenu.find(c => c.id === id) || takeoutMenu[0];
     clearTimeout(this.flashTimer);
-    this.setData({ active: category.id, foods: category.foods, anchor: "", highlight: false }, () => {
-      this.setData({ anchor: "listTop", highlight });
+    this.setData({ active: category.id, sections: takeoutMenu, query: "", anchor: "", highlight: false }, () => {
+      this.setData({ anchor: "sec-" + category.id, highlight });
       if (highlight) this.flashTimer = setTimeout(() => this.setData({ highlight: false }), 1100);
     });
   },
@@ -42,7 +74,7 @@ Page({
       ...line, cartKey: line.cartKey || line.id, packsText: (line.packs || []).join(" · ")
     }));
     const counts = {};
-    takeoutMenu[0].foods.forEach(food => { counts[food.id] = qtyOf(cart, food.id); });
+    foods.forEach(food => { counts[food.id] = qtyOf(cart, food.id); });
     const total = calcTotal(cart).toFixed(2);
     this.setData({
       cart, counts, count: calcCount(cart), total: total.replace(/0$/, ""),
@@ -56,10 +88,11 @@ Page({
   adjust(e) {
     const { id, delta } = e.currentTarget.dataset;
     const cart = getApp().globalData.cart.slice();
-    const food = this.data.foods.find(item => item.id === id);
-    const cartKey = id + "::" + packs.join("|");
+    const food = foods.find(item => item.id === id);
+    const options = food.single ? [] : packs;
+    const cartKey = id + "::" + options.join("|");
     if (Number(delta) > 0) {
-      this.save(upsert(cart, { ...food, packs, cartKey }));
+      this.save(upsert(cart, { ...food, packs: options, cartKey }));
     } else {
       const line = cart.find(x => x.cartKey === cartKey) || cart.find(x => x.id === id);
       if (line) this.save(changeQty(cart, line.cartKey || id, -1));
