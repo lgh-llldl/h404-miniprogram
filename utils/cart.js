@@ -5,7 +5,19 @@ function finiteNum(value) {
   return Number.isFinite(n) ? n : null;
 }
 
+function isStoreLine(item) {
+  return String(item.id).startsWith("shop-");
+}
+
+function storeOnly(list) {
+  return list.length > 0 && list.every(isStoreLine);
+}
+
 function calcTotal(list) {
+  if ((list || []).some(isStoreLine)) {
+    return list.reduce((sum, item) =>
+      sum + Math.round(finiteNum(item.price) * 100) * finiteNum(item.num), 0) / 100;
+  }
   return (list || []).reduce((sum, item) => {
     const price = finiteNum(item.price);
     const num = finiteNum(item.num);
@@ -72,4 +84,4 @@ function qtyOf(list, id) {
   return list.filter((x) => x.id === id).reduce((n, x) => n + x.num, 0);
 }
 
-module.exports = { MAX_QTY, calcTotal, calcCount, upsert, changeQty, qtyOf, cloneLines };
+module.exports = { isStoreLine, storeOnly, MAX_QTY, calcTotal, calcCount, upsert, changeQty, qtyOf, cloneLines };

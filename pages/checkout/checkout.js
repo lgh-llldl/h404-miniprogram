@@ -1,4 +1,4 @@
-const { calcTotal, calcCount } = require("../../utils/cart");
+const { storeOnly, calcTotal, calcCount, cloneLines } = require("../../utils/cart");
 const { maskPhone } = require("../../utils/format");
 const { packagingOptions } = require("../../data/menu");
 const { getSelected, couponLabel } = require("../../data/coupons");
@@ -65,7 +65,7 @@ Page({
       return;
     }
     const savedPacks = wx.getStorageSync("h404_pack_opts");
-    const packOpts = packagingOptions.map((p) => ({
+    const packOpts = storeOnly(raw) ? [] : packagingOptions.map((p) => ({
       ...p,
       on: savedPacks && typeof savedPacks[p.id] === "boolean" ? savedPacks[p.id] : !!p.default
     }));
@@ -73,6 +73,7 @@ Page({
     const phone = normalizePhone(a.phone);
     this.setData({
       cart,
+      storeOnly: storeOnly(cart),
       total: quoted.bill.subtotal,
       payTotal: quoted.bill.pay,
       addressText: placeLine(a) + (phone ? " · " + maskPhone(phone) : ""),
@@ -114,7 +115,7 @@ Page({
     wx.setStorageSync("h404_pack_opts", map);
     this.setData({ packOpts });
   },
-  goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); },
+  goPackaging(){ if (this.data.storeOnly) return; wx.navigateTo({ url: "/pages/packaging/packaging" }); },
   goCart() { toCart(); },
   goAddress() { wx.navigateTo({ url: "/pages/address/address?next=checkout" }); },
   goReady() {
@@ -180,29 +181,28 @@ Page({
       this.setData({ paying: false });
       return;
     }
-    this._paid = true; this.setData({ paying: true });
-    const a = app.globalData.address || {}, items = raw.map((i) => ({ id: i.id, price: Math.round(Number(i.price) * 100), qty: Number(i.num) || 1 }));
-    const q = this.quote(raw), amount = Math.round(q.bill.pay * 100), area = (a.dorm === "3号楼" || a.dorm === "4号楼") ? "西区" : "东区", dorm = String(a.dorm || "1号楼") + (a.room ? " " + a.room + "室" : "");
-    let base = "http://127.0.0.1:4040", token = "customer";
-    try { base = (wx.getStorageSync("h404_api_base") || "").replace(/\/+$/, "") || base; token = wx.getStorageSync("h404_customer_token") || token; } catch (e) {}
-    const hdr = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
-    const fail = () => {
-      this._paid = this._payLock = false;
-      this.setData({ paying: false });
-      wx.showModal({title:"请求未确认",content:"请先到订单页核对状态，避免重复下单",showCancel:false});
+    this._paid = true;
+    this.setData({ paying: true });
+    const quoted = this.quote(raw);
+    const packs = this.data.packOpts.filter((p) => p.on).map((p) => p.label);
+    const order = {
+      id: "H" + Date.now(),
+      items: cloneLines(raw),
+      address: app.globalData.address,
+      note: this.data.note || taste.delivery,
+      packs,
+      coupon: quoted.selected ? quoted.selected.title : "",
+      couponOff: quoted.bill.couponOff,
+      total: quoted.bill.pay,
+      status: "paid",
+      statusText: "已支付",
+      createdAt: Date.now(),
+      cred: "D" + String(Date.now()).slice(-6)
     };
-    wx.request({
-      url: base + "/orders", method: "POST", header: hdr, data: { items, amount, coupon: q.selected ? q.selected.id : "", note: this.data.note.trim(), packs: this.data.packOpts.filter(p => p.on).map(p => p.label), address: { area, dorm, bed: a.bed || "上铺A", phone: normalizePhone(a.phone) } },
-      success: (res) => {
-        if (res.statusCode !== 200 || !res.data || !res.data.id) {
-          this._paid = false; this._payLock = false; this.setData({ paying: false });
-          return wx.showModal({ title: "下单失败", content: "门店已打烊或参数异常（" + res.statusCode + "）", showCancel: false });
-        }
-        const o = res.data;
-        wx.request({ url: base + "/orders/" + o.id + "/notify", method: "POST", header: hdr, data: o.payment,
-          fail, success: r => { if (r.statusCode !== 200 || r.data.payment.state !== "paid") return fail(); app.saveCart([]); wx.redirectTo({ url: "/pages/order-detail/order-detail?id=" + o.id + "&token=" + token }); } });
-      },
-      fail
-    });
+    const orders = wx.getStorageSync("h404_orders") || [];
+    orders.unshift(order);
+    wx.setStorageSync("h404_orders", orders);
+    app.saveCart([]);
+    wx.redirectTo({ url: "/pages/order-detail/order-detail?id=" + order.id });
   }
 });

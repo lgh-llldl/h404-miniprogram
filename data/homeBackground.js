@@ -4,11 +4,13 @@ const cardSrc = "/assets/home/promo-food.jpg";
 const popSrc = "/assets/home/promo-chicken-pop.png";
 
 const promos = [
-  { key: "bacon", title: "美式淋酱薯条", cardSrc: base + "bacon-fries.jpg", focus: [66, 52], foodId: "fries-l" },
-  { key: "burger", title: "香脆鸡腿堡", cardSrc: base + "chicken-burger.jpg", focus: [70, 50], foodId: null },
-  { key: "golden", title: "金黄脆薯条", cardSrc: base + "golden-fries.jpg", focus: [64, 56], foodId: "fries-l" },
-  { key: "crispy", title: "酱香脆脆鸡", cardSrc: base + "crispy-chicken.jpg", focus: [74, 50], foodId: "nuggets" },
-  { key: "meat", title: "美式淋酱薯条", cardSrc: base + "meat-fries.jpg", focus: [62, 54], foodId: "fries-l" }
+  { key: "cheese-noodles", title: "芝士火鸡面薯条盒", cardSrc: base + "cheese-noodles.jpg", focus: [50, 50], foodId: "cheese-fire-noodle-box" },
+  { key: "vegan-set", title: "纯素套餐", cardSrc: base + "vegan-set.jpg", focus: [50, 50], foodId: "vegan-set" },
+  { key: "chaoshan-meat-roll-rice", title: "潮汕肉卷盖饭", cardSrc: base + "chaoshan-meat-roll-rice.jpg", focus: [50, 50], foodId: "chaoshan-meat-roll-rice" },
+  { key: "fried-chicken-feast", title: "什么都有炸鸡套餐", cardSrc: base + "fried-chicken-feast.jpg", focus: [50, 50], foodId: "fried-chicken-feast" },
+  { key: "pork-trotter-rice", title: "猪脚饭", cardSrc: base + "pork-trotter-rice.jpg", focus: [50, 50], foodId: "pork-trotter-rice" },
+  { key: "double-rice-combo", title: "双人拼饭", cardSrc: base + "double-rice-combo.jpg", focus: [50, 50], foodId: "double-rice-combo" },
+  { key: "braised-blind-box", title: "盲盒套餐（卤味盲盒）", cardSrc: base + "braised-blind-box.jpg", focus: [50, 50], foodId: "braised-blind-box" }
 ];
 
 // Every character is drawn on the same 496 x 400 canvas whose pixel (32, 40) is the old

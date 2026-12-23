@@ -1,9 +1,7 @@
 {
-  "subPackages": [{"root":"demo","pages":["orders/index","hub/index","merchant/index","admin/index","runner/index","finance/index"]}],
   "pages": [
     "pages/index/index",
     "pages/play/play",
-    "pages/menu/menu",
     "pages/goods/goods",
     "pages/member/member",
     "pages/orders/orders",
@@ -16,8 +14,8 @@
     "pages/error404/error404",
     "pages/remark/remark",
     "pages/captain/captain",
-    "pages/help/help",
-    "pages/packaging/packaging"
+    "pages/packaging/packaging",
+    "pages/forum/forum"
   ],
   "window": {
     "navigationBarTitleText": "H404",
@@ -34,36 +32,36 @@
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "首页",
-        "iconPath": "assets/tab-home.png",
-        "selectedIconPath": "assets/tab-home-on.png"
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/forum/forum",
+        "text": "公告"
       },
       {
         "pagePath": "pages/play/play",
-        "text": "轻玩法",
-        "iconPath": "assets/tab-play.png",
-        "selectedIconPath": "assets/tab-play-on.png"
-      },
-      {
-        "pagePath": "pages/member/member",
-        "text": "床位码",
-        "iconPath": "assets/tab-code.png",
-        "selectedIconPath": "assets/tab-code-on.png"
+        "text": "抽奖"
       },
       {
         "pagePath": "pages/orders/orders",
-        "text": "订单",
-        "iconPath": "assets/tab-order.png",
-        "selectedIconPath": "assets/tab-order-on.png"
+        "text": "订单"
       },
       {
         "pagePath": "pages/profile/profile",
-        "text": "我的",
-        "iconPath": "assets/tab-me.png",
-        "selectedIconPath": "assets/tab-me-on.png"
+        "text": "我的"
       }
     ]
   },
   "style": "v2",
-  "sitemapLocation": "sitemap.json"
+  "sitemapLocation": "sitemap.json",
+  "subPackages": [
+    { "root": "pages/menu", "pages": ["menu"] },
+    { "root": "pages/store", "pages": ["store"] },
+    {
+      "root": "pages/help",
+      "pages": [
+        "help"
+      ]
+    }
+  ]
 }

@@ -1,8 +1,13 @@
 {
-  "navigationBarTitleText": "轻玩法",
-  "navigationBarBackgroundColor": "#e10613",
-  "navigationBarTextStyle": "white",
-  "backgroundColor": "#e10613",
-  "backgroundTextStyle": "light",
-  "enableShareAppMessage": true
+  "navigationBarTitleText": "抽奖",
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#e3ebfb",
+  "enableShareAppMessage": true,
+  "usingComponents": {
+    "prize-tree": "/pages/help/tree"
+  },
+  "componentPlaceholder": {
+    "prize-tree": "view"
+  }
 }

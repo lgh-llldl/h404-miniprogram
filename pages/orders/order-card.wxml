@@ -1,0 +1,29 @@
+<template name="OrderCard">
+  <view class="panel order" data-id="{{order.id}}" bindtap="open">
+    <view class="oh">
+      <view class="shop">
+        <image class="small" mode="aspectFit" src="/assets/home/v2/scooter.png"/>
+        H404 宿舍专送
+      </view>
+      <text class="status {{order.tagClass}}">{{order.phrase}}</text>
+    </view>
+    <view class="ob">
+      <view class="meta">
+        <text class="cred">{{order.cred || order.id}}</text>
+        <text class="time">{{order.timeText}}</text>
+      </view>
+      <view wx:if="{{order.bedText}}">送到 {{order.bedText}} · 当面交</view>
+      <view wx:if="{{order.coupon}}">券：{{order.coupon}}</view>
+    </view>
+    <view class="products">
+      <view class="art count-{{order.art.length}}" wx:if="{{order.art.length}}">
+        <image wx:for="{{order.art}}" wx:key="*this" class="food slot-{{index}}" mode="aspectFit" src="{{item}}"/>
+      </view>
+      <view class="summary">{{order.summary}}</view>
+      <view class="amount">
+        <view>合计： <text class="yen">¥<text class="price">{{order.total}}</text></text></view>
+        <view class="reorder" catchtap="reorder" data-id="{{order.id}}">再来一单</view>
+      </view>
+    </view>
+  </view>
+</template>

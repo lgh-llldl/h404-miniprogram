@@ -1,6 +1,6 @@
 page { background: #fdf8f4; }
 .mine-page {
-  padding: 20rpx 28rpx calc(168rpx + env(safe-area-inset-bottom));
+  padding: 26rpx 29rpx calc(168rpx + env(safe-area-inset-bottom));
   color: #100c0b;
   background: radial-gradient(ellipse 64% 100rpx at 82% 252rpx, #ffeada, transparent),
               linear-gradient(#fff 148rpx, #fdf8f4 262rpx);

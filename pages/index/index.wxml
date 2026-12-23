@@ -37,16 +37,9 @@
           bindtouchstart="onPromoTouchStart" bindtouchend="onPromoTouchEnd" bindtouchcancel="onPromoTouchEnd">
           <swiper-item wx:for="{{slides}}" wx:for-item="slide" wx:key="key">
             <view class="promo-slide" data-index="{{index}}" bindtap="openPromo"
-              aria-role="{{slide.foodId ? 'button' : 'img'}}" aria-label="{{slide.title}}，{{slide.targetName || '仅预览'}}">
+              aria-role="{{slide.targetName ? 'button' : 'img'}}" aria-label="{{slide.title}}，{{slide.targetName || '仅预览'}}">
               <image class="promo-photo" src="{{slide.cardSrc}}" mode="aspectFill" style="{{slide.crop}}"
                 data-index="{{index}}" lazy-load="{{false}}" bindload="onPromoLoad" aria-hidden="true" />
-              <view class="promo-shade" aria-hidden="true"></view>
-              <view class="promo-copy">
-                <view class="promo-label">本周推荐</view>
-                <view class="promo-title">{{slide.title}}</view>
-                <view class="flourish-promo" aria-hidden="true"></view>
-              </view>
-              <view class="open" wx:if="{{slide.foodId}}" aria-hidden="true"><view class="arrow"></view></view>
             </view>
           </swiper-item>
         </swiper>
@@ -56,16 +49,12 @@
 
     <view class="fulfill">
       <view class="entry" hover-class="pressed" bindtap="goMenu" aria-role="button">
-        <image class="scooter-icon" src="/assets/home/v2/scooter.png" mode="aspectFit" />
-        <text>点餐到床</text>
+        <image class="hot-box-icon" src="/assets/home/v2/hot-box.png" mode="aspectFit" />
+        <text>热食直达</text>
       </view>
-      <view class="entry" hover-class="pressed" bindtap="goPlay" aria-role="button">
-        <image class="gift-icon" src="/assets/home/v2/gift.png" mode="aspectFit" />
-        <text>抽奖</text>
-      </view>
-      <view class="entry" hover-class="pressed" bindtap="goMember" aria-role="button">
-        <image class="bed-icon" src="/assets/home/v2/bed.png" mode="aspectFit" />
-        <text>取餐码</text>
+      <view class="entry" hover-class="pressed" bindtap="goStore" aria-role="button">
+        <image class="store-icon" src="/assets/home/v2/store.png" mode="aspectFit" />
+        <text>小卖部</text>
       </view>
     </view>
     <view class="features">
@@ -73,9 +62,9 @@
         <image class="chat-icon" src="/assets/home/v2/chat.png" mode="aspectFit" />
         <text>群聊</text>
       </view>
-      <view class="feature" hover-class="pressed" bindtap="showRechargeOptions" aria-role="button">
-        <image class="wallet-icon" src="/assets/home/v2/wallet.png" mode="aspectFit" />
-        <text>充值</text>
+      <view class="feature" hover-class="pressed" bindtap="goProfile" aria-role="button">
+        <image class="crown-icon" src="/assets/home/v2/crown.png" mode="aspectFit" />
+        <text>会员</text>
       </view>
       <view class="feature" hover-class="pressed" bindtap="goPackaging" aria-role="button">
         <image class="pack-icon" src="/assets/home/v2/pack.png" mode="aspectFit" />
@@ -106,6 +95,8 @@
             <view class="stat" hover-class="dim" catchtap="goAddress">床位 <text>{{bedShort}}</text></view>
             <view class="stat" hover-class="dim" catchtap="goCoupons">卡券 <text>{{couponText}}</text></view>
             <view class="stat" hover-class="dim" catchtap="reorderOrOrders">订单 <text>{{orderShort}}</text></view>
+            <view class="stat" hover-class="dim" catchtap="goMember">取餐码</view>
+            <view class="stat" hover-class="dim" catchtap="showRechargeOptions">充值</view>
           </view>
         </view>
         <view class="arrow"></view>

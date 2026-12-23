@@ -3,12 +3,8 @@
   "packOptions": {
     "ignore": [
       {
-        "value": "backend",
-        "type": "folder"
-      },
-      {
-        "value": "docs",
-        "type": "folder"
+        "value": "codex-run.log",
+        "type": "file"
       },
       {
         "value": "scripts",

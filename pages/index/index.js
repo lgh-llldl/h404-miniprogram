@@ -15,7 +15,7 @@ function recommendation(item) {
   const [x, y] = item.focus;
   return Object.assign({}, item, {
     foodId: food ? food.id : "",
-    targetName: food ? food.name : "",
+    targetName: food ? food.name : (item.menuCat ? "查看人气热卖" : ""),
     // Overscan the repaired outer edges slightly. The focus controls the crop in both axes.
     crop: "left:" + (-0.02 * x) + "%;top:" + (-0.02 * y) + "%;"
   });
@@ -48,8 +48,8 @@ const transitionMs = 500;
 
 const characters = bg.characters.filter(c => bg.preview || !c.placeholder).map(placeCharacter);
 
-const initialPromo = Math.max(0, slides.findIndex(item => item.key === "burger"));
-const initialPartner = characters.find(item => item.id === "doubao") || characters[0];
+const initialPromo = Math.max(0, slides.findIndex(item => item.key === "cheese-noodles"));
+const initialPartner = characters.find(item => item.id === (bg.preview ? "blue-maid" : "doubao")) || characters[0];
 
 function readChrome() {
   let statusBar = 20;
@@ -250,6 +250,7 @@ Page({
     const index = e ? e.currentTarget.dataset.index : this.data.promoIndex;
     const slide = slides[index];
     if (slide && slide.foodId && findFood(slide.foodId)) toGoods(slide.foodId);
+    else if (slide && slide.menuCat) toMenu(slide.menuCat);
   },
   hideAd() {
     this.setData({ ad: null });
@@ -291,6 +292,7 @@ Page({
     });
   },
   goMenu() { toMenu(); },
+  goStore() { wx.navigateTo({ url: "/pages/store/store" }); },
   goWed() { toMenu("wed"); },
   showChatOptions() {
     wx.showModal({
@@ -316,7 +318,7 @@ Page({
   },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
   goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
-  goMember() { wx.switchTab({ url: "/pages/member/member" }); },
+  goMember() { wx.navigateTo({ url: "/pages/member/member" }); },
   goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
   goPackaging() { wx.navigateTo({ url: "/pages/packaging/packaging" }); },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },

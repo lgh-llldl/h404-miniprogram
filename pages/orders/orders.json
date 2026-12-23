@@ -1,9 +1,9 @@
 {
+  "navigationStyle": "custom",
   "navigationBarTitleText": "订单",
   "navigationBarBackgroundColor": "#FFFFFF",
   "navigationBarTextStyle": "black",
   "backgroundColor": "#F7F2EE",
   "backgroundTextStyle": "dark",
-  "enablePullDownRefresh": true,
   "usingComponents": {}
 }

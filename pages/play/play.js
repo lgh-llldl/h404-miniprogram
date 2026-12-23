@@ -29,7 +29,7 @@ Page({
   },
   onShow() {
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
-      this.getTabBar().setData({ selected: 1 });
+      this.getTabBar().setData({ selected: 2 });
     }
     const doneMap = wx.getStorageSync("h404_tasks") || {};
     const tasks = TASKS.map((t) => ({ ...t, done: !!doneMap[t.id] }));
@@ -46,17 +46,53 @@ Page({
       wedHint: lotteryHint(isWed)
     });
   },
+  onLoad() {
+    this.resizeScene();
+  },
+  onResize() {
+    this.resizeScene();
+  },
+  resizeScene() {
+    const capsule = wx.getMenuButtonBoundingClientRect();
+    this.setData({ titleTop: capsule.top, titleHeight: capsule.height });
+  },
+  showPrize() {
+    wx.navigateTo({ url: "/pages/coupons/coupons" });
+  },
+  showRules() {
+    wx.showModal({
+      title: "活动规则",
+      content: "每天可抽 1 次，不扣钱。图中手表和显示器仅为画面装饰，实际奖品为餐饮券，由班长核销。\n" + this.data.wedHint,
+      showCancel: false
+    });
+  },
   drawLot() {
+    if (this.data.drawing) return;
+    this.setData({ drawing: true });
+    try {
+      this.resolveDraw();
+    } finally {
+      this.unlock = setTimeout(() => this.setData({ drawing: false }), 550);
+    }
+  },
+  onUnload() {
+    clearTimeout(this.unlock);
+  },
+  showExhausted(lot) {
+    this.setData({ lotResult: lot.result || "", drawnToday: true });
+    wx.showToast({ title: "今天已经抽过", icon: "none" });
+  },
+  resolveDraw() {
     const day = dayKey(new Date());
     const lot = wx.getStorageSync("h404_lot") || {};
     if (alreadyDrawn(lot, day)) {
-      this.setData({ lotResult: lot.result || "", drawnToday: true });
-      wx.showToast({ title: "今天已经抽过", icon: "none" });
+      this.showExhausted(lot);
       return;
     }
     const prize = drawPrize(Math.random());
     wx.setStorageSync("h404_lot", { day, result: prize.text, prizeId: prize.id });
     this.setData({ lotResult: prize.text, drawnToday: true });
+    wx.showModal({ title: "抽奖结果", content: prize.text, showCancel: false });
   },
   doTask(e) {
     const id = e.currentTarget.dataset.id;

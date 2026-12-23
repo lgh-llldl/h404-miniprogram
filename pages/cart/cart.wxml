@@ -11,7 +11,8 @@
     <view class="promo">
       <view class="promo-k">H404 · 购物袋</view>
       <view class="promo-t">已选 {{count}} 件</view>
-      <view class="promo-s">当面交 · 封口贴 · 分装保脆 · 楼栋内配送 ¥0</view>
+      <view class="promo-s" wx:if="{{storeOnly}}">宿舍专送 · 当面交 · 不进柜</view>
+      <view class="promo-s" wx:else>当面交 · 封口贴 · 分装保脆 · 楼栋内配送 ¥0</view>
       <view class="promo-row">
         <text bindtap="goMenu">再去加点</text>
         <text class="promo-clear" bindtap="clearCart">清空</text>
