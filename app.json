@@ -2,7 +2,6 @@
   "pages": [
     "pages/index/index",
     "pages/play/play",
-    "pages/menu/menu",
     "pages/goods/goods",
     "pages/member/member",
     "pages/orders/orders",
@@ -37,7 +36,7 @@
       },
       {
         "pagePath": "pages/forum/forum",
-        "text": "论坛"
+        "text": "公告"
       },
       {
         "pagePath": "pages/play/play",
@@ -56,6 +55,8 @@
   "style": "v2",
   "sitemapLocation": "sitemap.json",
   "subPackages": [
+    { "root": "pages/menu", "pages": ["menu"] },
+    { "root": "pages/store", "pages": ["store"] },
     {
       "root": "pages/help",
       "pages": [

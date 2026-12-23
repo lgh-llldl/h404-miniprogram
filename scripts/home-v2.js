@@ -10,10 +10,15 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
   assert.deepStrictEqual(bg.characters.map(c => c.id), ["cat", "blue-maid", "orange", "dragon", "doubao"]);
   assert.strictEqual(bg.preview, true);
   assert.deepStrictEqual(bg.promos.map(p => [p.title, p.foodId]), [
-    ["美式淋酱薯条", "fries-l"], ["香脆鸡腿堡", null], ["金黄脆薯条", "fries-l"],
-    ["酱香脆脆鸡", "nuggets"], ["美式淋酱薯条", "fries-l"]
+    ["芝士火鸡面薯条盒", "cheese-fire-noodle-box"],
+    ["纯素套餐", "vegan-set"],
+    ["潮汕肉卷盖饭", "chaoshan-meat-roll-rice"],
+    ["什么都有炸鸡套餐", "fried-chicken-feast"],
+    ["猪脚饭", "pork-trotter-rice"],
+    ["双人拼饭", "double-rice-combo"],
+    ["盲盒套餐（卤味盲盒）", "braised-blind-box"]
   ]);
-  assert.strictEqual(new Set(bg.promos.map(p => p.cardSrc)).size, 5);
+  assert.strictEqual(new Set(bg.promos.map(p => p.cardSrc)).size, 7);
   function asset(src) {
     assert.ok(src.startsWith("/assets/home/v2/"));
     const bytes = fs.readFileSync(path.join(homeDir, "../..", src));
@@ -26,6 +31,13 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     if (p.foodId) assert.ok(findFood(p.foodId));
   });
   asset(bg.ad.src);
+  for (const icon of ["hot-box", "store", "crown"]) {
+    const src = "/assets/home/v2/" + icon + ".png";
+    asset(src);
+    assert.ok(homeWxml.includes(src));
+  }
+  assert.match(homeRule(".entry"), /width:\s*347rpx/);
+  assert.match(homeRule(".entry"), /height:\s*182rpx/);
   for (const c of bg.characters) {
     asset(c.src);
     asset(c.handsSrc);
@@ -35,7 +47,7 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
   assert.match(homeWxml, /class="headline"[^>]+bindtap="goMenu"/);
   assert.match(homeWxml, /第一顿<text class="hot">热食/);
   const hits = [...homeWxml.matchAll(/class="(?:entry|feature)\b[^"]*"[^>]*bindtap="(\w+)"/g)];
-  assert.deepStrictEqual(hits.map(m => m[1]), ["goMenu", "goPlay", "goMember", "showChatOptions", "showRechargeOptions", "goPackaging", "goWed"]);
+  assert.deepStrictEqual(hits.map(m => m[1]), ["goMenu", "goStore", "showChatOptions", "goProfile", "goPackaging", "goWed"]);
   const ad = homeWxml.slice(homeWxml.indexOf('class="v2-ad"'), homeWxml.indexOf('class="member"'));
   assert.match(ad, /wx:if="{{ad}}"/);
   assert.match(ad, /binderror="hideAd"/);
@@ -61,6 +73,7 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     getStorageSync: k => storage[k],
     setStorageSync(k, value) { writes.push(k); storage[k] = value; },
     navigateTo({ url }) { routes.push(url); },
+    switchTab({ url }) { routes.push(url); },
     getWindowInfo: () => ({ windowWidth: 320, statusBarHeight: 20 }),
     getMenuButtonBoundingClientRect: () => ({ top: 24, height: 32, width: 88, left: 224 })
   };
@@ -82,6 +95,17 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
   global.wx = wx; // Existing nav, coupon and recent helpers resolve wx in Node's global scope.
   try {
     const p = mount(bg);
+    p.goMenu();
+    p.goStore();
+    p.goProfile();
+    p.goMember();
+    p.goPlay();
+    assert.deepStrictEqual(routes.splice(0), [
+      "/pages/menu/menu", "/pages/store/store", "/pages/profile/profile",
+      "/pages/member/member", "/pages/play/play"
+    ]);
+    assert.strictEqual(p.data.promo.key, "cheese-noodles");
+    assert.strictEqual(p.data.promo.targetName, "芝士火鸡面薯条盒");
     const current = index => ({ detail: { current: index, source: "touch" } });
     const tap = index => ({ currentTarget: { dataset: { index } } });
     const fire = ms => {
@@ -97,15 +121,15 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
       assert.strictEqual(p.data.slides[i].title, item.title);
       assert.strictEqual(p.data.slides[i].cardSrc, item.cardSrc);
       p.openPromo(tap(i));
-      assert.deepStrictEqual(routes.splice(0), item.foodId ? ["/pages/goods/goods?id=" + item.foodId] : []);
+      assert.deepStrictEqual(routes.splice(0), item.foodId ? ["/pages/goods/goods?id=" + item.foodId] : ["/pages/menu/menu?cat=hot"]);
     };
     assert.strictEqual(p.data.transitionMs, 500);
-    assert.strictEqual(p.data.slides.length, 5);
+    assert.strictEqual(p.data.slides.length, 7);
     p.onPromoLoad(tap(0));
     idle(); // Neighbour is still decoding.
-    for (let i = 1; i < 5; ++i) p.onPromoLoad(tap(i));
-    checkSlide(1);
-    for (const i of [2, 3, 4, 0, 1, 2, 3, 4, 0, 1]) {
+    for (let i = 1; i < 7; ++i) p.onPromoLoad(tap(i));
+    checkSlide(0);
+    for (const i of [1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0, 1]) {
       fire(4000);
       checkSlide(i);
       p.onPromoChange({ detail: { current: i, source: "" } });
@@ -134,19 +158,19 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     checkSlide(2);
     fire(4500); // Missing animationfinish must not permanently stop autoplay.
     checkSlide(3);
-    p.openPromo(tap(1)); // Preview-only slide still visible during a transition.
-    assert.deepStrictEqual(routes, []);
+    p.openPromo(tap(1)); // The tapped slide, not the destination, determines the route.
+    assert.deepStrictEqual(routes.splice(0), ["/pages/goods/goods?id=vegan-set"]);
     p.v2PreviewCarouselPause();
     p.onHide();
     p.onShow();
-    p.v2PreviewSetPromo(4);
-    p.onPromoFinish(current(4));
+    p.v2PreviewSetPromo(6);
+    p.onPromoFinish(current(6));
     idle();
     p.v2PreviewCarouselResume();
     fire(4000);
     checkSlide(0);
     for (let round = 0; round < 10; round++) {
-      for (const i of [4, 0, 1, 2, 3, 4, 0, 4, 3, 2, 1, 0]) {
+      for (const i of [6, 0, 1, 2, 3, 4, 5, 6, 0, 6, 5, 4, 3, 2, 1, 0]) {
         p.onPromoTouchStart();
         idle();
         p.onPromoChange(current(i));
@@ -162,14 +186,14 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     p.v2PreviewSetPromo(0);
     idle();
     const unloaded = mount(bg);
-    unloaded.onPromoLoad(tap(2));
+    unloaded.onPromoLoad(tap(0));
     unloaded.onPromoLoad(tap(1));
     assert.strictEqual(timers.length, 1);
     unloaded.onUnload();
     idle();
     const d = p.data;
-    assert.strictEqual(d.promo.key, "bacon");
-    assert.strictEqual(d.partner.id, "doubao");
+    assert.strictEqual(d.promo.key, "cheese-noodles");
+    assert.strictEqual(d.partner.id, "blue-maid");
     assert.strictEqual(d.switchMode, "A");
     assert.strictEqual(d.capsulePad, 104);
     assert.ok(!d.bound && !d.recentFood && d.shopOpen && !d.nightHint && d.ad);
@@ -190,7 +214,7 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
       assert.strictEqual(d.promo.title, item.title);
       assert.strictEqual(d.promo.cardSrc, item.cardSrc);
       p.openPromo();
-      assert.deepStrictEqual(routes.splice(0), item.foodId ? ["/pages/goods/goods?id=" + item.foodId] : []);
+      assert.deepStrictEqual(routes.splice(0), item.foodId ? ["/pages/goods/goods?id=" + item.foodId] : ["/pages/menu/menu?cat=hot"]);
     });
     const before = JSON.stringify([d.promo, d.bedShort, d.recentFood, state]);
     const event = (id, part) => ({ currentTarget: { dataset: { id, part } } });
@@ -200,10 +224,10 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
       timers.shift().fn();
       assert.ok(!d.bouncing);
     };
-    const order = ["doubao", "cat", "blue-maid", "orange", "dragon"];
+    const order = ["blue-maid", "orange", "dragon", "doubao", "cat"];
     // Nothing switches before the art is decoded, and never on a timer.
     p.tapCharacter();
-    assert.strictEqual(d.partner.id, "doubao");
+    assert.strictEqual(d.partner.id, "blue-maid");
     assert.strictEqual(timers.length, 0);
     for (const c of bg.characters) {
       p.onArtLoad(event(c.id, "body"));
@@ -219,39 +243,39 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
       assert.strictEqual(d.partner.id, order[k % 5]);
       finish();
     }
-    assert.strictEqual(d.partner.id, "doubao");
+    assert.strictEqual(d.partner.id, "blue-maid");
     // A character whose art failed is skipped; with none left nothing moves.
     p.tapCharacter();
     finish();
-    p.onArtError(event("blue-maid", "body"));
+    p.onArtError(event("dragon", "body"));
     p.tapCharacter();
-    assert.strictEqual(d.partner.id, "orange");
-    finish();
-    p.onArtLoad(event("blue-maid", "body"));
-    p.tapCharacter();
-    assert.strictEqual(d.partner.id, "dragon");
-    finish();
-    p.tapCharacter();
-    finish();
     assert.strictEqual(d.partner.id, "doubao");
+    finish();
+    p.onArtLoad(event("dragon", "body"));
+    p.tapCharacter();
+    assert.strictEqual(d.partner.id, "cat");
+    finish();
+    p.tapCharacter();
+    finish();
+    assert.strictEqual(d.partner.id, "blue-maid");
     p.v2PreviewSetSwitchMode("B");
     p.tapCharacter();
     assert.ok(d.pickerOpen);
     p.closePicker();
-    assert.ok(!d.pickerOpen && d.partner.id === "doubao");
+    assert.ok(!d.pickerOpen && d.partner.id === "blue-maid");
     p.tapCharacter();
     p.pickPartner(event("dragon", "body"));
     assert.ok(!d.pickerOpen && d.partner.id === "dragon");
     finish();
     p.v2PreviewSetSwitchMode("off");
     p.tapCharacter();
-    assert.strictEqual(d.partner.id, "doubao");
+    assert.strictEqual(d.partner.id, "blue-maid");
     assert.strictEqual(timers.length, 0);
     p.v2PreviewSetSwitchMode("A");
     assert.strictEqual(JSON.stringify([d.promo, d.bedShort, d.recentFood, state]), before);
     assert.deepStrictEqual(routes, []);
     assert.deepStrictEqual(writes, []);
-    assert.strictEqual(mount(bg).data.partner.id, "doubao");
+    assert.strictEqual(mount(bg).data.partner.id, "blue-maid");
     p.hideAd();
     assert.strictEqual(d.ad, null);
     const live = mount({ ...bg, preview: false });
@@ -277,7 +301,7 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     assert.deepStrictEqual(writes, ["h404_home_partner"]);
     timers.length = 0;
     assert.strictEqual(loadPartners().data.partner.id, "cat");
-    assert.strictEqual(mount(bg).data.partner.id, "doubao");
+    assert.strictEqual(mount(bg).data.partner.id, "blue-maid");
     storage.h404_home_partner = "retired";
     assert.strictEqual(loadPartners().data.partner.id, "doubao");
   } finally {

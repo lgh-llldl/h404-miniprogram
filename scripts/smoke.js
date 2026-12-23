@@ -234,13 +234,14 @@ const homeWxss = fs.readFileSync(require("path").join(homeDir, "index.wxss"), "u
 const homeJs = fs.readFileSync(require("path").join(homeDir, "index.js"), "utf8");
 const homeBlob = homeWxml + "\n" + homeWxss + "\n" + homeJs;
 assert.ok(!/肯德基|KFC|kfc|Colonel|桑德斯|肯悦|肯律/.test(homeBlob));
-assert.ok(homeWxml.indexOf("点餐到床") > 0);
+assert.ok(homeWxml.indexOf("热食直达") > 0);
 assert.ok(homeWxml.indexOf("当面交") > 0);
 assert.ok(homeWxml.indexOf("取餐码") > 0);
-assert.ok(homeWxml.indexOf("抽奖") > 0);
+assert.ok(homeWxml.indexOf("小卖部") > 0);
 assert.ok(!homeWxml.includes("产品广告"));
 assert.ok(homeWxml.indexOf("群聊") > 0);
-assert.ok(homeWxml.indexOf("goPlay") > 0);
+assert.ok(homeWxml.includes('catchtap="goMember">取餐码'));
+assert.ok(homeWxml.includes('catchtap="showRechargeOptions">充值'));
 const sections = ["hero", "promo", "fulfill", "features", "member"];
 const offsets = sections.map((name) => homeWxml.indexOf('<view class="' + name + '"'));
 offsets.forEach((start, i) => {
@@ -254,8 +255,8 @@ const bg = require("../data/homeBackground");
 assert.strictEqual(bg.cardSrc, "/assets/home/promo-food.jpg");
 assert.strictEqual(bg.popSrc, "/assets/home/promo-chicken-pop.png");
 assert.ok(homeJs.includes('require("../../data/homeBackground")'));
-const photoLayers = promo.slice(promo.indexOf(promoTag) + promoTag.length, promo.indexOf('<view class="promo-copy">'));
-assert.match(photoLayers, /^\s*<image class="promo-photo"[^>]*\/>\s*<view class="promo-shade"[^>]*><\/view>\s*$/);
+const photoLayers = promo.slice(promo.indexOf(promoTag) + promoTag.length, promo.indexOf('</view>'));
+assert.match(photoLayers, /^\s*<image class="promo-photo"[^>]*\/>\s*$/);
 assert.ok(photoLayers.includes('class="promo-photo" src="{{slide.cardSrc}}" mode="aspectFill"'));
 assert.match(photoLayers, /lazy-load="{{false}}" bindload="onPromoLoad"/);
 assert.match(promo, /<\/swiper>\s*<\/view>\s*<image class="chicken-pop" wx:if="{{promo.popSrc}}" src="{{promo.popSrc}}"[^>]*\/>\s*<\/view>\s*$/,
@@ -348,6 +349,15 @@ const tabWxml = read("custom-tab-bar/index.wxml");
   assert.ok(tabWxml.includes(p), p);
 });
 assert.ok(tabWxml.includes("switchTab"));
+const tabLabels = ["首页", "公告", "抽奖", "订单", "我的"];
+assert.deepStrictEqual(appJson.tabBar.list.map(t => t.text), tabLabels);
+assert.deepStrictEqual([...tabWxml.matchAll(/class="label">([^<]+)/g)].map(m => m[1]), tabLabels);
+assert.ok(tabWxml.includes('class="icon house"'));
+const tabCss = read("custom-tab-bar/index.wxss");
+assert.match(tabCss, /\.house \{ -webkit-mask-image: url\("data:image\/png;base64,/);
+assert.match(tabCss, /\.i1 \{ -webkit-mask-image: url\("data:image\/png;base64,/);
+assert.ok(tabWxml.includes('/assets/home/v2/gift.png'));
+
 assert.ok(appJson.pages.includes("pages/forum/forum"));
 const forum = read("pages/forum/forum.js");
 assert.ok(forum.includes("论坛即将开放"));
@@ -393,18 +403,18 @@ assert.ok(appWxss.indexOf(".btn-order") >= 0);
 assert.ok(appWxss.indexOf(".promo-dark") >= 0);
 const slots = theme.homeSlots();
 assert.strictEqual(slots.swipe, false);
-["点餐到床","抽奖","取餐码"].forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
-["群聊","充值","定制包装","星期三"].forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
+["热食直达","小卖部","取餐码"].forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
+["群聊","会员","定制包装","星期三"].forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
 assert.strictEqual(slots.promoKicker, "本周推荐");
 assert.strictEqual(slots.promoTitle, "酱香脆脆鸡");
-assert.ok(promo.includes('<view class="promo-label">' + slots.promoKicker + '</view>'));
+assert.ok(!promo.includes('<view class="promo-label">' + slots.promoKicker + '</view>'));
 assert.strictEqual(bg.original.title, slots.promoTitle);
 assert.strictEqual(bg.original.cardSrc, bg.cardSrc);
 assert.strictEqual(bg.original.popSrc, bg.popSrc);
 assert.strictEqual(bg.original.foodId, "nuggets");
-assert.ok(promo.includes('<view class="promo-title">{{slide.title}}</view>'));
+assert.ok(!promo.includes('<view class="promo-title">{{slide.title}}</view>'));
 assert.ok(promoTag.includes('data-index="{{index}}" bindtap="openPromo"'));
-assert.ok(promo.includes('class="open" wx:if="{{slide.foodId}}"'));
+assert.ok(!promo.includes('class="open" wx:if="{{slide.targetName}}"'));
 require("./home-v2")({ bg, homeJs, homeWxml, homeRule, homeDir });
 assert.ok(homeJs.includes(slots.member) && homeWxml.includes("{{memberTitle}}"));
 assert.deepStrictEqual(slots.motion, ["approach"]);
@@ -451,19 +461,16 @@ assert.deepStrictEqual(hist, ["薯条", "四人桶"]);
 assert.deepStrictEqual(search.rememberSearch(hist, "  "), hist);
 assert.strictEqual(search.rememberSearch(["a", "b", "c", "d", "e", "f"], "g").length, 6);
 assert.strictEqual(search.filterCategories(categories, "没有这道菜xyz").length, 0);
-const menuJs = read("pages/menu/menu.js");
-const menuWxml = read("pages/menu/menu.wxml");
-function sliceFn(src, name, next) {
-  const start = src.indexOf(name);
-  const end = src.indexOf(next, start + name.length);
-  assert.ok(start >= 0 && end > start, name);
-  return src.slice(start, end);
-}
-assert.ok(!sliceFn(menuJs, "tapHist(e)", "clearSearch(").includes("setStorageSync"));
-assert.ok(!sliceFn(menuJs, "onSearch(e)", "onSearchConfirm(e)").includes("setStorageSync"));
-assert.ok(sliceFn(menuJs, "onSearchConfirm(e)", "onListScroll(").includes("h404_search"));
-assert.ok(menuWxml.includes('bindinput="onSearch"'));
-assert.ok(menuWxml.includes('bindconfirm="onSearchConfirm"'));
+const menuPage = read("pages/menu/menu.js") + read("pages/menu/menu.wxml");
+const { takeoutMenu } = require("../data/menu");
+assert.deepStrictEqual(takeoutMenu[0].foods.map(f => [f.name, f.price]), [
+  ["芝士火鸡面薯条盒", 16.9], ["纯素套餐", 9.9], ["潮汕肉卷盖饭", 13.9],
+  ["什么都有炸鸡套餐", 33.9], ["猪脚饭", 15], ["双人拼饭", 28], ["盲盒套餐（卤味盲盒）", 9.9]
+]);
+assert.strictEqual(takeoutMenu[0].name, "爆款推荐");
+for (const label of ["外卖", "崩溃星期三", "点击抢购", "去结算", "加购"]) assert.ok(menuPage.includes(label));
+assert.ok(!/崩溃四人桶|对对盒|onSearch/.test(menuPage + JSON.stringify(takeoutMenu)));
+for (const id of ["fries-l", "nuggets", "night-fix", "bucket-4"]) assert.strictEqual(findFood(id).id, id);
 const { MAX_QTY, cloneLines } = require("../utils/cart");
 let capped = upsert([], { id: "solo", name: "独行盒", price: 10.99, num: 200 });
 assert.strictEqual(qtyOf(capped, "solo"), MAX_QTY);

@@ -1,0 +1,79 @@
+<view class="takeout">
+  <view class="address" bindtap="addressEdit">
+    <view class="bed">床</view>
+    <view class="destination">{{address}}<view class="description">宿舍专送 · 当面交 · 不进柜</view></view>
+    <text>改</text>
+  </view>
+  <view class="tools">
+    <view class="heading">小卖部</view>
+    <view class="search"><view class="lens"/><input value="{{query}}" bindinput="search" placeholder="搜商品，如薯片 / 泡面"/></view>
+  </view>
+  <view class="columns">
+    <scroll-view scroll-y class="sidebar">
+      <view wx:for="{{tabs}}" wx:key="*this" class="category {{active === index ? 'selected' : ''}}" data-id="{{index}}" bindtap="tapTab">{{item}}</view>
+    </scroll-view>
+    <view class="right">
+      <view id="listTop" class="promo" bindtap="promote">
+        <view>
+          <view class="headline">H404 深夜食堂</view>
+          <view class="terms">零食 · 泡面 · 冰饮</view>
+        </view>
+        <view class="rush">去选购</view>
+      </view>
+      <scroll-view scroll-y class="products" scroll-into-view="{{anchor}}" bindscroll="scroll">
+        <view wx:if="{{!sections.length}}" class="empty">没有找到相关商品</view>
+        <view wx:for="{{sections}}" wx:for-item="section" wx:key="index" id="section{{section.index}}" class="section" style="{{section.index === 3 ? lastHeight : ''}}">
+          <view wx:if="{{section.index}}" class="section-title">{{section.title}}</view>
+          <view wx:for="{{section.rows}}" wx:key="id" class="product" data-id="{{item.id}}" bindtap="detail">
+            <view class="picture">
+              <image class="photo" src="{{item.image}}" mode="aspectFit"/>
+            </view>
+            <view class="info">
+              <view class="food-name">{{item.name}}<text wx:if="{{item.badge}}" class="badge">{{item.badge}}</text></view>
+              <view class="description">{{item.desc}}</view>
+              <view class="label">{{item.tag}}</view>
+              <view class="purchase">
+                <view class="amount"><text class="unit">¥</text>{{item.price}}<text class="unit" wx:if="{{item.suffix}}">{{item.suffix}}</text><text class="original" wx:if="{{item.originalPrice}}">¥{{item.originalPrice}}</text></view>
+                <view wx:if="{{!counts[item.id]}}" class="add" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+ {{item.group ? '选规格' : '加购'}}</view>
+                <view wx:else class="stepper">
+                  <view class="step minus" data-id="{{item.id}}" data-delta="-1" catchtap="adjust">−</view>
+                  <text>{{counts[item.id]}}</text>
+                  <view class="step" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+</view>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+  <view class="checkout-bar">
+    <view class="basket {{count ? 'filled' : ''}}" bindtap="toggleDrawer" aria-label="购物车">
+      <view class="handle"></view><view class="tray"></view><view class="wheel"></view>
+      <view class="counter" wx:if="{{count}}">{{count}}</view>
+    </view>
+    <view class="summary" bindtap="toggleDrawer">
+      <view class="total" wx:if="{{count}}">¥{{total}}</view>
+      <view class="{{count ? 'small' : ''}}">宿舍专送 ｜ 当面交，不进柜</view>
+    </view>
+    <view class="pay" bindtap="checkout">去结算</view>
+  </view>
+  <cart-drawer open="{{drawer}}" items="{{cart}}" count="{{count}}" bind:close="toggleDrawer" bind:clear="clearCart" bind:change="drawerChange" bind:bag="goCart"/>
+</view>
+<block wx:if="{{food}}">
+  <view class="shade" bindtap="dismiss"/>
+  <view class="sheet">
+    <view class="close" bindtap="dismiss">×</view>
+    <image class="hero" mode="aspectFit" src="{{food.image}}"/>
+    <view class="food-name">{{food.name}}</view>
+    <view class="description">{{food.desc}}</view>
+    <text class="label">{{food.tag}}</text>
+    <block wx:if="{{food.group}}">
+      <view class="group">{{food.group}}</view>
+      <view class="option {{size===index?'chosen':''}}" wx:for="{{food.sizes}}" wx:key="*this" data-group="size" data-index="{{index}}" bindtap="choose">{{item}}</view>
+      <view class="group">口味</view>
+      <view class="option {{flavor===index?'chosen':''}}" wx:for="{{food.flavors}}" wx:key="*this" data-group="flavor" data-index="{{index}}" bindtap="choose">{{item}}</view>
+    </block>
+    <view class="purchase"><text class="amount">¥{{choice.price}}</text><view class="pay" bindtap="confirm">加入购物车</view></view>
+  </view>
+</block>

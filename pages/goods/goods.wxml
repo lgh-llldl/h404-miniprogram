@@ -1,7 +1,7 @@
 <view class="page has-bar" wx:if="{{food}}">
   <view class="closed" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
-  <view class="stage">
-    <image wx:if="{{!imgErr}}" class="stage-img" src="/assets/foods/{{food.id}}.png" mode="aspectFill" binderror="onImgErr"/>
+  <view class="stage {{food.image ? 'square' : ''}}">
+    <image wx:if="{{!imgErr}}" class="stage-img" src="{{imageSrc}}" mode="{{food.single ? 'aspectFit' : 'aspectFill'}}" binderror="onImgErr"/>
     <text wx:else class="stage-emoji">{{food.emoji || '🍗'}}</text>
   </view>
   <view class="info">
@@ -22,7 +22,7 @@
     <view class="ribbon-t">宿舍专送</view>
     <view class="ribbon-s">当面交 · 不进柜 · 热食到床</view>
   </view>
-  <view class="card">
+  <view class="card" wx:if="{{!food.single}}">
     <pack-bar title="履约与分装" tip="宿舍专送 · 当面交 · 不进柜" options="{{packOpts}}" bind:toggle="onPackToggle" />
   </view>
   <view class="card">
