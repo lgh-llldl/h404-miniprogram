@@ -57,6 +57,7 @@ page { background: white; overflow: hidden; }
   font-size: 22rpx;
   font-weight: 700;
 }
+.section-title { line-height:76rpx; padding-left:20rpx; font-size:28rpx; font-weight:bold; background:white; }
 .product { display: flex; padding: 9rpx 14rpx 9rpx 20rpx; transition: background-color .25s; }
 .flash { background: #fff1d3; }
 .photo { flex: none; width: 188rpx; height: 188rpx; border-radius: 9rpx; }

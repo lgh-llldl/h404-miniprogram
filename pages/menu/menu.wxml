@@ -23,6 +23,7 @@
         </view>
         <view class="rush">点击抢购</view>
       </view>
+      <view wx:if="{{section.name}}" class="section-title">{{section.name}}</view>
       <view wx:for="{{section.foods}}" wx:key="id" class="product {{highlight && section.id === 'hot' && index === 0 ? 'flash' : ''}}" data-id="{{item.id}}" bindtap="detail">
         <image class="photo" src="{{item.image}}" mode="aspectFit"/>
         <view class="info">

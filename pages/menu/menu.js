@@ -1,9 +1,8 @@
-const { takeoutMenu, packagingOptions } = require("../../data/menu");
+const { takeoutMenu, hotFoods: foods, packagingOptions } = require("../../data/menu");
 const { calcCount, calcTotal, qtyOf, changeQty, upsert } = require("../../utils/cart");
 const { toCart } = require("../../utils/nav");
 
 const { placeLine } = require("../../utils/place");
-const foods = takeoutMenu[0].foods.concat(takeoutMenu[5].foods);
 const packs = packagingOptions.filter(p => p.default).map(p => p.label);
 
 Page({
@@ -28,7 +27,7 @@ Page({
     q.select(".products").boundingClientRect();
     q.selectAll(".section").boundingClientRect();
     q.exec(([box, rows]) => {
-      if (!box || !rows.length || this.data.query) return;
+      if (!box || rows.length !== takeoutMenu.length || this.data.query) return;
       this.offsets = rows.map(row => row.top - rows[0].top);
       this.setData({ lastHeight: "min-height:" + box.height + "px" });
     });
@@ -55,7 +54,10 @@ Page({
   select(id, highlight = false) {
     const category = takeoutMenu.find(c => c.id === id) || takeoutMenu[0];
     clearTimeout(this.flashTimer);
-    this.setData({ active: category.id, sections: takeoutMenu, query: "", anchor: "", highlight: false }, () => {
+    const restore = !!this.data.query;
+    const patch = restore ? { sections: takeoutMenu, query: "" } : {};
+    this.setData({ ...patch, active: category.id, anchor: "", highlight: false }, () => {
+      if (restore) this.measure();
       this.setData({ anchor: "sec-" + category.id, highlight });
       if (highlight) this.flashTimer = setTimeout(() => this.setData({ highlight: false }), 1100);
     });

@@ -180,19 +180,28 @@ const takeoutFoods = [
   { id: "braised-blind-box", name: "盲盒套餐（卤味盲盒）", tag: "惊喜盲盒", desc: "随机招牌卤味 × 麻辣鲜香", price: 9.9 }
 ].map(food => ({ ...food, image: "/assets/menu/" + food.id + ".jpg" }));
 
-const [noodles, vegan, roll, chicken, pork, combo, blind] = takeoutFoods;
+const [noodles, vegan, roll, chicken, pork, combo] = takeoutFoods;
 const plum = {
   id: "hot-suanmeitang", name: "冰镇酸梅汤", desc: "桂花清香 × 酸甜清爽",
   tag: "冰镇解腻", price: 2.5, image: "/pages/menu/suanmeitang.png", single: true
 };
+function uniqueFoods(foods) {
+  const byId = new Map();
+  foods.forEach(food => {
+    if (!byId.has(food.id)) byId.set(food.id, food);
+  });
+  return Array.from(byId.values());
+}
+
+const hotFoods = uniqueFoods([...takeoutFoods, plum]);
 const takeoutMenu = [
   { id: "hot", name: "爆款推荐", foods: takeoutFoods },
-  { id: "late", name: "深夜单人盒", foods: [noodles, blind] },
+  { id: "late", name: "深夜单人盒", foods: [noodles, vegan] },
   { id: "rice", name: "超值正餐饭", foods: [roll, pork] },
-  { id: "group", name: "多人拼餐", foods: [chicken, combo] },
+  { id: "group", name: "多人拼饭", foods: [chicken, combo] },
   { id: "light", name: "轻食素食", foods: [vegan] },
   { id: "iced", name: "冰镇饮料", foods: [plum] }
-];
+].map(section => ({ ...section, foods: uniqueFoods(section.foods) }));
 
 const packagingOptions = [
   { id: "face", label: "当面交 · 不进柜", default: true },
@@ -217,5 +226,5 @@ function foodImage(id) {
   return "/assets/foods/" + id + ".png";
 }
 
-module.exports = { categories, takeoutMenu, takeoutFoods, packagingOptions, findFood, foodImage };
+module.exports = { categories, hotFoods, takeoutMenu, takeoutFoods, packagingOptions, findFood, foodImage };
 
