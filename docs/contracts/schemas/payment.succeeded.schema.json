@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://h404.local/contracts/payment.succeeded.schema.json",
+  "title": "payment.succeeded",
+  "type": "object",
+  "required": ["payChannel", "amountFen", "mock"],
+  "properties": {
+    "orderId": { "type": "string" },
+    "membershipPurchaseId": { "type": "string" },
+    "channel": { "type": "string", "enum": ["hot_food", "convenience"] },
+    "payChannel": { "type": "string", "enum": ["wechat_mock", "alipay_mock"] },
+    "amountFen": { "type": "integer", "minimum": 0 },
+    "mock": { "type": "boolean", "const": true }
+  }
+}

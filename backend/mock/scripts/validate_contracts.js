@@ -1,0 +1,63 @@
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const { spawnSync } = require("child_process");
+const { validate } = require("../lib/schema");
+
+const ROOT = path.resolve(__dirname, "../../..");
+
+function fail(message) {
+  console.error("CONTRACT CHECK FAIL:", message);
+  process.exitCode = 1;
+}
+
+function loadJson(rel) {
+  return JSON.parse(fs.readFileSync(path.join(ROOT, rel), "utf8"));
+}
+
+function main() {
+  const openapiPath = path.join(ROOT, "docs/contracts/openapi.yaml");
+  const yaml = fs.readFileSync(openapiPath, "utf8");
+  if (!yaml.includes("openapi: 3.1.0")) fail("OpenAPI version must be 3.1.0");
+  [
+    "/api/v1/auth/wechat",
+    "/api/v1/checkout/quote",
+    "/api/v1/orders",
+    "/api/v1/merchant/settings/accept-mode",
+    "/api/v1/deliveries/{id}/claim",
+    "/api/v1/admin/orders",
+    "/api/v1/events/outbox",
+    "Idempotency-Key",
+    "MIN_SUBTOTAL_NOT_MET",
+    "DELIVERY_ALREADY_CLAIMED",
+    "wechat_mock",
+    "alipay_mock"
+  ].forEach((needle) => {
+    if (!yaml.includes(needle)) fail("OpenAPI missing " + needle);
+  });
+
+  const py = spawnSync("python3", ["-c", "import yaml,sys; yaml.safe_load(open(sys.argv[1]))", openapiPath], { encoding: "utf8" });
+  if (py.status !== 0) {
+    fail("OpenAPI YAML parse failed: " + (py.stderr || py.stdout));
+  } else {
+    console.log("openapi yaml parse ok");
+  }
+
+  const envelope = loadJson("docs/contracts/schemas/event-envelope.schema.json");
+  const samplesDir = path.join(ROOT, "docs/contracts/samples");
+  fs.readdirSync(samplesDir).filter((name) => name.endsWith(".json")).forEach((name) => {
+    const sample = loadJson("docs/contracts/samples/" + name);
+    const errors = validate(envelope, sample);
+    if (errors.length) fail(name + " " + errors.join("; "));
+  });
+
+  const schemasDir = path.join(ROOT, "docs/contracts/schemas");
+  fs.readdirSync(schemasDir).filter((name) => name.endsWith(".json")).forEach((name) => {
+    loadJson("docs/contracts/schemas/" + name);
+  });
+
+  if (!process.exitCode) console.log("contract files ok");
+}
+
+main();

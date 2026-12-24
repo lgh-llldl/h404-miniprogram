@@ -1,0 +1,820 @@
+openapi: 3.1.0
+info:
+  title: H404 Core API
+  version: 1.4.0
+  summary: A 组顾客端、工作台与管理端契约。B 组只通过本 API 变更业务状态。
+  description: |
+    统一前缀 `/api/v1`。金额为整数分。频道枚举 `hot_food` / `convenience`。
+    当前支付、会员收费、打印、通知、外呼均为 Mock；真实支付与正式发布保持关闭。
+    写操作必须带 `Idempotency-Key`。响应信封为 `{code,message,data,requestId}`。
+servers:
+  - url: http://127.0.0.1:18080
+    description: 本地 Mock（隔离测试）
+tags:
+  - name: Auth
+  - name: Catalog
+  - name: Membership
+  - name: Checkout
+  - name: Orders
+  - name: Merchant
+  - name: Delivery
+  - name: Admin
+  - name: Events
+  - name: Mock
+paths:
+  /api/v1/health:
+    get:
+      tags: [Mock]
+      summary: 健康检查
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: 服务可用
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+              example:
+                code: OK
+                message: 成功
+                data: { status: ok, mock: true }
+                requestId: req_health
+  /api/v1/meta/capabilities:
+    get:
+      tags: [Mock]
+      summary: 当前能力开关（真实支付等保持关闭）
+      operationId: getCapabilities
+      security: []
+      responses:
+        "200":
+          description: 能力开关
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+  /api/v1/auth/wechat:
+    post:
+      tags: [Auth]
+      summary: 顾客授权登录（Mock）
+      operationId: authWechat
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, description: Mock 登录码，测试用 customer }
+            example: { code: customer }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/v1/auth/workbench:
+    post:
+      tags: [Auth]
+      summary: 工作台角色登录（Mock）
+      operationId: authWorkbench
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, actorId]
+              properties:
+                role: { type: string, enum: [merchant, runner, admin] }
+                actorId: { type: string }
+            examples:
+              merchant:
+                value: { role: merchant, actorId: mer_hot_a }
+              runner:
+                value: { role: runner, actorId: run_demo_001 }
+              admin:
+                value: { role: admin, actorId: adm_demo }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/products:
+    get:
+      tags: [Catalog]
+      summary: 查询营业中商品及分类
+      operationId: listProducts
+      security: []
+      parameters:
+        - in: query
+          name: channel
+          required: true
+          schema: { $ref: "#/components/schemas/Channel" }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/membership/plans:
+    get:
+      tags: [Membership]
+      summary: 查询两类会员、有效期及权益说明
+      operationId: listMembershipPlans
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/membership/me:
+    get:
+      tags: [Membership]
+      summary: 查询本人各业务会员及剩余泡面次数
+      operationId: getMyMembership
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/membership/purchases:
+    post:
+      tags: [Membership]
+      summary: 创建独立会员待支付单（模拟收费）
+      operationId: createMembershipPurchase
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel]
+              properties:
+                channel: { $ref: "#/components/schemas/Channel" }
+            example: { channel: convenience }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/checkout/quote:
+    post:
+      tags: [Checkout]
+      summary: 服务器校验起送、配送费、会员及泡面额度
+      operationId: createQuote
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteRequest"
+            example:
+              channel: hot_food
+              items:
+                - skuId: pork-trotter-rice
+                  quantity: 1
+              addressId: addr_demo_001
+              couponId: null
+      responses:
+        "200":
+          description: 报价成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+              example:
+                code: OK
+                message: 成功
+                data:
+                  quoteId: q_test
+                  channel: hot_food
+                  subtotalFen: 1500
+                  discountFen: 0
+                  deliveryFeeFen: 100
+                  noodleServiceFeeFen: 0
+                  totalFen: 1600
+                  minimumSubtotalFen: 1500
+                  memberActive: false
+                  merchantCount: 1
+                  pricingRevision: 1
+                  expiresAt: "2026-12-24T00:01:00Z"
+                requestId: req_test
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/v1/orders:
+    get:
+      tags: [Orders]
+      summary: 顾客查询自己的订单
+      operationId: listMyOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+    post:
+      tags: [Orders]
+      summary: 顾客创建待支付订单
+      operationId: createOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quoteId]
+              properties:
+                quoteId: { type: string }
+                remark: { type: string }
+            example: { quoteId: q_test, remark: 当面交 }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/orders/{id}:
+    get:
+      tags: [Orders]
+      summary: 顾客或授权角色查询范围内详情
+      operationId: getOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/orders/{id}/pay:
+    post:
+      tags: [Orders]
+      summary: 获取模拟支付参数
+      operationId: payOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [payChannel]
+              properties:
+                payChannel: { type: string, enum: [wechat_mock, alipay_mock] }
+            example: { payChannel: wechat_mock }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/orders/{id}/cancel:
+    post:
+      tags: [Orders]
+      summary: 顾客取消或发起售后
+      operationId: cancelOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/merchant/orders:
+    get:
+      tags: [Merchant]
+      summary: 本店工作台查询
+      operationId: listMerchantOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/merchant/settings:
+    get:
+      tags: [Merchant]
+      summary: 本店查看接单模式及相关设置
+      operationId: getMerchantSettings
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/merchant/settings/accept-mode:
+    patch:
+      tags: [Merchant]
+      summary: 授权人员切换自动/手动接单
+      operationId: patchMerchantAcceptMode
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [acceptMode]
+              properties:
+                acceptMode: { type: string, enum: [auto, manual] }
+            example: { acceptMode: manual }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/merchant/orders/{id}/accept:
+    post:
+      tags: [Merchant]
+      summary: 本店确认接单；自动接单走同一事务
+      operationId: acceptMerchantOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/merchant/orders/{id}/reject:
+    post:
+      tags: [Merchant]
+      summary: 本店拒绝，必填原因
+      operationId: rejectMerchantOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1 }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/merchant/orders/{id}/ready:
+    post:
+      tags: [Merchant]
+      summary: 本店标记出餐
+      operationId: readyMerchantOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/deliveries/available:
+    get:
+      tags: [Delivery]
+      summary: 已授权跑腿查询可领取任务（不含完整寝室与手机号）
+      operationId: listAvailableDeliveries
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: channel
+          schema: { $ref: "#/components/schemas/Channel" }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/deliveries/{id}/claim:
+    post:
+      tags: [Delivery]
+      summary: 跑腿原子抢单
+      operationId: claimDelivery
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "409":
+          description: 任务已被接走或容量/频道冲突
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              example:
+                code: DELIVERY_ALREADY_CLAIMED
+                message: 该配送任务已被接走
+                data: null
+                requestId: req_demo_002
+  /api/v1/deliveries/trips:
+    post:
+      tags: [Delivery]
+      summary: 同业务领取或追加 1–5 单并返回本趟总报酬
+      operationId: claimDeliveryTrip
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taskIds]
+              properties:
+                taskIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 5
+                  items: { type: string }
+                tripId: { type: string }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/deliveries/{id}/pickup:
+    post:
+      tags: [Delivery]
+      summary: 已领取者核验取餐
+      operationId: pickupDelivery
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [merchantOrderId, pickupCode]
+              properties:
+                merchantOrderId: { type: string }
+                pickupCode: { type: string }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/deliveries/{id}/items/{itemId}/complete:
+    post:
+      tags: [Delivery]
+      summary: 单份送达确认，须核验顾客送达码
+      operationId: completeDeliveryItem
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - in: path
+          name: itemId
+          required: true
+          schema: { type: string }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deliveryCode]
+              properties:
+                deliveryCode: { type: string }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/v1/admin/orders:
+    get:
+      tags: [Admin]
+      summary: 授权管理员查询全部订单
+      operationId: adminListOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/admin/config/{key}:
+    patch:
+      tags: [Admin]
+      summary: 管理员修改规则并写审计
+      operationId: adminPatchConfig
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: key
+          required: true
+          schema: { type: string }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value, reason]
+              properties:
+                value: {}
+                reason: { type: string }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/admin/refunds/{id}/approve:
+    post:
+      tags: [Admin]
+      summary: 授权人员批准模拟退款
+      operationId: adminApproveRefund
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/webhooks/wechatpay:
+    post:
+      tags: [Mock]
+      summary: 微信支付模拟回调（非正式渠道）
+      operationId: webhookWechatPayMock
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MockPayCallback"
+      responses:
+        "200":
+          description: 官方回调应答占位；Mock 返回统一信封
+  /api/v1/webhooks/alipay:
+    post:
+      tags: [Mock]
+      summary: 支付宝模拟回调（非正式渠道）
+      operationId: webhookAlipayMock
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MockPayCallback"
+      responses:
+        "200":
+          description: Mock 回调
+  /api/v1/webhooks/printer:
+    post:
+      tags: [Mock]
+      summary: 模拟打印机回执
+      operationId: webhookPrinterMock
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/events/outbox:
+    get:
+      tags: [Events]
+      summary: B 组拉取 outbox 事件
+      operationId: listOutboxEvents
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: afterEventId
+          schema: { type: string }
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/events/stream:
+    get:
+      tags: [Events]
+      summary: B 组模拟事件流（SSE）
+      operationId: streamOutboxEvents
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: text/event-stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+  /api/v1/mock/reset:
+    post:
+      tags: [Mock]
+      summary: 重置隔离 Mock 数据
+      operationId: mockReset
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/mock/payments/{id}/succeed:
+    post:
+      tags: [Mock]
+      summary: 将模拟支付标记为成功并释放履约
+      operationId: mockPaymentSucceed
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+  /api/v1/mock/membership/activate:
+    post:
+      tags: [Mock]
+      summary: 测试夹具：直接激活某频道模拟会员
+      operationId: mockActivateMembership
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel]
+              properties:
+                channel: { $ref: "#/components/schemas/Channel" }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: mock-token
+      description: |
+        Mock 令牌：`mock-customer-usr_customer_demo`、`mock-merchant-mer_hot_a`、
+        `mock-runner-run_demo_001`、`mock-runner-run_demo_002`、`mock-admin-adm_demo`。
+        正式环境改为服务端会话，前端提交的 role/merchantId 不能作为授权凭据。
+  parameters:
+    RequestId:
+      in: header
+      name: X-Request-Id
+      schema: { type: string }
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema: { type: string, minLength: 8 }
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: string }
+    PageSize:
+      in: query
+      name: pageSize
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+  schemas:
+    Channel:
+      type: string
+      enum: [hot_food, convenience]
+    Envelope:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        data: {}
+        requestId: { type: string }
+    ErrorEnvelope:
+      type: object
+      required: [code, message, data, requestId]
+      properties:
+        code:
+          type: string
+          enum:
+            - MIN_SUBTOTAL_NOT_MET
+            - CHANNEL_MISMATCH
+            - QUOTE_CHANGED
+            - QUOTE_EXPIRED
+            - OUT_OF_STOCK
+            - MERCHANT_CLOSED
+            - MEMBER_ALREADY_ACTIVE
+            - ENTITLEMENT_CHANGED
+            - PAYMENT_PENDING
+            - PAYMENT_AMOUNT_MISMATCH
+            - ORDER_STATE_CONFLICT
+            - DELIVERY_ALREADY_CLAIMED
+            - DELIVERY_CAPACITY_EXCEEDED
+            - DELIVERY_CHANNEL_MISMATCH
+            - DELIVERY_CODE_INVALID
+            - FORBIDDEN
+            - RATE_LIMITED
+            - UNAUTHORIZED
+            - NOT_FOUND
+            - VALIDATION_ERROR
+            - IDEMPOTENCY_CONFLICT
+        message: { type: string }
+        data: {}
+        requestId: { type: string }
+    QuoteRequest:
+      type: object
+      required: [channel, items, addressId]
+      properties:
+        channel: { $ref: "#/components/schemas/Channel" }
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [skuId, quantity]
+            properties:
+              skuId: { type: string }
+              quantity: { type: integer, minimum: 1 }
+        addressId: { type: string }
+        couponId: { type: ["string", "null"] }
+        noodleQty: { type: integer, minimum: 0 }
+    MockPayCallback:
+      type: object
+      required: [paymentId, amountFen, mock]
+      properties:
+        paymentId: { type: string }
+        channelTradeNo: { type: string }
+        amountFen: { type: integer }
+        mock: { type: boolean, const: true }
+  responses:
+    Ok:
+      description: 成功
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Envelope"
+          example:
+            code: OK
+            message: 成功
+            data: { orderId: ord_demo_001, paymentStatus: unpaid, totalFen: 1600 }
+            requestId: req_demo_001
+    BadRequest:
+      description: 参数或业务校验失败
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unauthorized:
+      description: 未登录
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Forbidden:
+      description: 无权限
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    NotFound:
+      description: 无记录
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Conflict:
+      description: 状态冲突
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"

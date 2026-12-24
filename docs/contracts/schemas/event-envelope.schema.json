@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://h404.local/contracts/event-envelope.schema.json",
+  "title": "H404OutboxEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "schemaVersion",
+    "occurredAt",
+    "aggregateType",
+    "aggregateId",
+    "aggregateVersion",
+    "requestId",
+    "dedupeKey",
+    "data"
+  ],
+  "properties": {
+    "eventId": { "type": "string", "minLength": 8 },
+    "eventType": {
+      "type": "string",
+      "enum": [
+        "payment.succeeded",
+        "merchant.order_created",
+        "merchant.accepted",
+        "merchant.rejected",
+        "merchant.ready",
+        "merchant.timeout",
+        "delivery.task_opened",
+        "delivery.claimed",
+        "delivery.picked_up",
+        "delivery.item_delivered",
+        "delivery.completed",
+        "delivery.timeout",
+        "delivery.task_updated",
+        "membership.activated",
+        "entitlement.updated",
+        "order.cancelled",
+        "refund.updated",
+        "print.requested",
+        "print.failed",
+        "notification.failed"
+      ]
+    },
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "aggregateType": { "type": "string", "minLength": 1 },
+    "aggregateId": { "type": "string", "minLength": 1 },
+    "aggregateVersion": { "type": "integer", "minimum": 1 },
+    "merchantId": { "type": "string", "minLength": 1 },
+    "requestId": { "type": "string", "minLength": 1 },
+    "dedupeKey": { "type": "string", "minLength": 8 },
+    "data": { "type": "object" }
+  }
+}
