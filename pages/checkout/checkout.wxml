@@ -1,130 +1,121 @@
-<view class="page {{readyKind==='ready' ? 'has-bar' : ''}}">
-  <view class="gate" wx:if="{{readyKind!=='ready'}}">
-    <view class="name">{{readyTitle}}</view>
-    <view class="muted">{{readySub}}</view>
-    <view class="btn-order gate-btn" bindtap="goReady">{{readyCta}}</view>
+<view class="checkout">
+  <view class="panel gate" wx:if="{{readyKind !== 'ready'}}">
+    <view class="title">{{readyTitle}}</view>
+    <view class="secondary">{{readySub}}</view>
+    <view class="btn-order" bindtap="goReady">{{readyCta}}</view>
   </view>
   <block wx:else>
-    <view class="promo" bindtap="goPackaging">
-      <view class="promo-k">H404 宿舍专送</view>
-      <view class="steps">
-        <text class="step done">选好了</text>
-        <text class="sep">›</text>
-        <text class="step on">确认</text>
-        <text class="sep">›</text>
-        <text class="step">当面交</text>
-      </view>
-      <view class="promo-s">{{storeOnly ? '当面交 · 不进柜' : tasteLine + ' · 说明 ›'}}</view>
-    </view>
     <view class="closed" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
-
-    <view class="card addr" bindtap="goAddress">
-      <view class="addr-top">
-        <view class="kicker">送到这张床</view>
-        <view class="link">改床位 ›</view>
-      </view>
-      <view class="addr-main">{{addressText}}</view>
-      <view class="muted">床位核对后当面交接 · 不进柜</view>
-      <view class="muted">骑手来电可能是隐私号，别挂</view>
-      <view class="eta">{{etaText}}</view>
-    </view>
-
-    <view class="card" wx:if="{{!storeOnly}}">
-      <pack-bar title="履约与分装" tip="可按单改；默认当面交/分装保脆" options="{{packOpts}}" bind:toggle="onPackToggle" />
-    </view>
-
-    <view class="card row" bindtap="goCoupons">
-      <view class="grow">
-        <view class="kicker">优惠</view>
-        <view class="muted">{{couponText}}</view>
-      </view>
-      <view class="link">选券 ›</view>
-    </view>
-
-    <view class="card">
-      <view class="row head">
-        <view class="kicker">餐品 · {{count}} 件</view>
-        <view class="link" catchtap="goCart">改餐品 ›</view>
-      </view>
-      <view class="line" wx:for="{{cart}}" wx:key="cartKey">
-        <view class="line-l">
-          <text class="line-name">{{item.emoji || ''}} {{item.name}} × {{item.num}}</text>
-          <view class="muted" wx:if="{{item.packsText}}">{{item.packsText}}</view>
+    <view class="panel destination">
+      <view class="address" bindtap="goAddress" aria-label="修改收货床位">
+        <view class="grow">
+          <view class="address-main">{{addressText}}</view>
+          <view class="contact" wx:if="{{contactText}}">{{contactText}}</view>
         </view>
-        <view class="price">¥{{item.line}}</view>
+        <view class="arrow"></view>
+      </view>
+      <view class="eta-row"><text class="label">预计送达时间</text><text class="eta-text">{{etaText}}</text></view>
+    </view>
+
+    <view class="panel">
+      <view class="row heading">
+        <text class="title">{{storeOnly ? '商品详情' : '餐品详情'}}</text>
+        <view class="more" bindtap="goCart">共{{count}}件 · 修改<view class="arrow"></view></view>
+      </view>
+      <view class="product" wx:for="{{cart}}" wx:key="cartKey">
+        <image wx:if="{{item.image}}" class="photo" src="{{item.image}}" mode="aspectFill"/>
+        <view wx:else class="photo missing">H404</view>
+        <view class="grow">
+          <view class="product-name">{{item.name}}</view>
+          <view wx:if="{{item.description}}" class="secondary">{{item.description}}</view>
+          <view wx:if="{{item.packsText}}" class="secondary">{{item.packsText}}</view>
+          <view wx:if="{{item.note}}" class="secondary">{{item.note}}</view>
+          <view class="quantity">×{{item.num}}</view>
+        </view>
+        <view class="amount"><text>¥</text>{{item.line}}</view>
       </view>
     </view>
 
-    <view class="card" bindtap="goRemark">
-      <view class="kicker">备注</view>
-      <view class="field">{{note || '当面交 · 不进柜'}}</view>
-      <view class="muted tip">点此编辑</view>
+    <view class="panel options">
+      <view class="row option" bindtap="goCoupons">
+        <text class="label">优惠券</text>
+        <view class="more">
+          <text class="ellipsis">{{couponText}}</text>
+          <text wx:if="{{quote.discountFen && !loading}}" class="saving">−¥{{bill.discount}}</text>
+          <view class="arrow"></view>
+        </view>
+      </view>
+      <view class="row option" bindtap="goRemark">
+        <text class="label">订单备注</text>
+        <view class="more"><text class="ellipsis">{{note || '填写备注'}}</text><view class="arrow"></view></view>
+      </view>
+      <block wx:if="{{!storeOnly}}">
+        <view class="row option" bindtap="togglePackaging">
+          <text class="label">配送与分装要求</text>
+          <view class="more">{{packExpanded ? '收起' : '展开'}}<view class="arrow {{packExpanded ? 'up' : 'down'}}"></view></view>
+        </view>
+        <view wx:if="{{packExpanded}}" class="packs">
+          <pack-bar title="分装选项" options="{{packOpts}}" bind:toggle="onPackToggle"/>
+          <view class="more" bindtap="goPackaging">查看分装说明<view class="arrow"></view></view>
+        </view>
+      </block>
+      <view wx:if="{{cups}}" class="row option noodles">
+        <view class="grow">
+          <view class="label">泡面服务</view>
+          <view class="secondary">每桶可选一次 · ¥{{plan.noodleServiceFeeFen / 100}}/次</view>
+          <view class="secondary" wx:if="{{noodleQty && quote && !loading}}">本单免费 {{quote.noodleFreeQty}} 次，付费 {{quote.noodlePaidQty}} 次</view>
+        </view>
+        <view class="stepper">
+          <view class="step" data-delta="-1" bindtap="changeNoodles" aria-label="减少冲泡">−</view>
+          <text>{{noodleQty}}</text>
+          <view class="step add" data-delta="1" bindtap="changeNoodles" aria-label="增加冲泡">+</view>
+        </view>
+      </view>
     </view>
 
-    <view class="card row" wx:if="{{cups}}">
-      <view class="grow">
-        <view class="name">泡面服务</view>
-        <view class="muted">每桶可选一次 · {{plan.noodleServiceFeeFen / 100}}元/次</view>
-        <view class="muted" wx:if="{{quote.noodleFreeQty && !loading}}">本单免费 {{quote.noodleFreeQty}} 次，付费 {{quote.noodlePaidQty}} 次</view>
-      </view>
-      <view class="row">
-        <view class="qty-step" data-delta="-1" bindtap="changeNoodles" aria-label="减少冲泡">−</view>
-        <text>{{noodleQty}}</text>
-        <view class="qty-step" data-delta="1" bindtap="changeNoodles" aria-label="增加冲泡">+</view>
-      </view>
-    </view>
-    <view wx:if="{{error}}" class="card link retry" bindtap="refreshQuote">{{error}} · 点击重试</view>
-    <view wx:elif="{{loading}}" class="card muted">正在核算费用…</view>
-    <view class="card bill" wx:elif="{{quote}}">
-      <view class="pay-row"><text>商品合计</text><text>¥{{total}}</text></view>
-      <view class="pay-row"><text>配送费</text><text>¥{{bill.deliveryFee}}</text></view>
-      <view class="pay-row cut" wx:if="{{quote.deliverySavingFen}}">已免配送费 ¥{{bill.deliverySaving}}</view>
-      <view class="pay-row" wx:if="{{noodleQty}}"><text>泡面服务费 × {{noodleQty}}</text><text>¥{{bill.noodleServiceFee}}</text></view>
-      <view class="pay-row cut" wx:if="{{quote.noodleSavingFen}}">已免泡面服务费 ¥{{bill.noodleSaving}}</view>
-      <view class="pay-row" wx:if="{{quote.buyPass}}"><text>{{plan.name}}</text><text>¥{{bill.pass}}</text></view>
-      <view class="pay-row cut" wx:if="{{quote.discountFen}}"><text>优惠券</text><text>−¥{{bill.discount}}</text></view>
-      <view class="pay-row final"><text>实付合计</text><text>¥{{payTotal}}</text></view>
-      <view class="muted" wx:if="{{quote.shortfallFen}}">距起送还差 ¥{{bill.shortfall}}，开通月卡后不限起送金额</view>
-    </view>
-
-    <view class="checkout-dock">
-      <view class="vip-strip" wx:if="{{quote && !error}}">
-        <view class="row" wx:if="{{quote.memberActive}}" bindtap="openVip">
-          <view class="grow">已享{{plan.name}} · 免起送、免配送
-            <view class="perk-line" wx:if="{{storeOnly}}">免费泡面剩余 {{quote.remainingFreeNoodleUses}}/{{plan.noodleFreeUsesPerPeriod}} 次</view>
+    <view wx:if="{{error}}" class="panel retry" bindtap="refreshQuote">{{error}} · 点击重试</view>
+    <view class="panel bill" wx:else>
+      <view class="heading title">价格明细</view>
+      <view wx:if="{{loading}}" class="row secondary">正在核算费用…</view>
+      <block wx:elif="{{quote}}">
+        <view class="row"><text>商品小计</text><text>¥{{bill.subtotal}}</text></view>
+        <view class="row">
+          <text>配送费</text>
+          <view><text wx:if="{{quote.deliverySavingFen}}" class="waived">月卡已免 ¥{{bill.deliverySaving}}</text>¥{{bill.deliveryFee}}</view>
+        </view>
+        <view class="row" wx:if="{{noodleQty}}">
+          <text>泡面服务费 × {{noodleQty}}</text>
+          <view><text wx:if="{{quote.noodleSavingFen}}" class="waived">已免 ¥{{bill.noodleSaving}}</text>¥{{bill.noodleServiceFee}}</view>
+        </view>
+        <view class="row pass-line" wx:if="{{quote.buyPass}}">
+          <text>{{plan.name}}</text>
+          <view class="pass-action"><text>¥{{bill.pass}}</text><text class="cancel-pass" bindtap="togglePass">取消加购</text></view>
+        </view>
+        <view class="row saving" wx:if="{{quote.discountFen}}"><text>优惠券抵扣</text><text>−¥{{bill.discount}}</text></view>
+        <view class="row sum"><text>合计</text><text>¥{{payTotal}}</text></view>
+        <view class="saving" wx:if="{{quote.shortfallFen}}">距起送还差 ¥{{bill.shortfall}}</view>
+        <view wx:if="{{quote.buyPass}}" id="agreement" class="agreement pass-agreement">
+          <view bindtap="consent" class="agree" aria-role="checkbox" aria-checked="{{agreed}}">
+            <view class="pass-tick {{agreed ? 'checked' : ''}}"></view>我已阅读并同意
           </view>
-          <text>详情 ›</text>
+          <text bindtap="openAgreement">《H404付费会员服务协议》</text>
         </view>
-        <view wx:elif="{{dismissed}}" class="row"><text bindtap="openVip">付费会员 ›</text><text bindtap="dismiss">展开加购</text></view>
-        <block wx:else>
-          <view class="row offer" bindtap="togglePass" aria-role="checkbox" aria-checked="{{buyPass}}">
-            <view class="vip-mini {{plan.channel}}">H404</view>
-            <view class="grow">
-              <view class="offer-title">加购{{plan.name}}</view>
-              <view class="perk-line">{{plan.summary}}</view>
-            </view>
-            <view class="offer-price">¥{{plan.price}}<text> / {{plan.days}}天</text></view>
-            <view class="tick {{buyPass?'chosen':''}}">{{buyPass?'✓':''}}</view>
-          </view>
-          <view class="row strip-links">
-            <view bindtap="openVip">权益详情 ›</view>
-            <view wx:if="{{buyPass}}" class="row agreement">
-              <view class="row agree" bindtap="consent"><view class="tick {{agreed?'chosen':''}}">{{agreed?'✓':''}}</view>同意</view>
-              <text bindtap="openAgreement">《H404付费会员服务协议》</text>
-            </view>
-            <view wx:if="{{buyPass}}" bindtap="togglePass">取消加购</view>
-            <view wx:else bindtap="dismiss">收起 ×</view>
-          </view>
-        </block>
+      </block>
+      <view wx:if="{{quote && quote.memberActive}}" class="row membership" bindtap="openVip">
+        <view class="grow">已享{{plan.name}}
+          <view class="secondary" wx:if="{{storeOnly}}">免费泡面剩余 {{quote.remainingFreeNoodleUses}}/{{plan.noodleFreeUsesPerPeriod}} 次</view>
+        </view>
+        <view class="more">权益详情<view class="arrow"></view></view>
       </view>
-      <view class="paybar">
-        <view class="pay-sum">
-          <view class="pay-label">{{quote.shortfallFen && !loading ? '还差 ¥' + bill.shortfall + ' 起送' : '应付'}}</view>
-          <view class="pay-num">{{payTotal ? '¥' + payTotal : '—'}}</view>
-        </view>
-        <view class="btn-order pay-go {{paying || loading || (!error && !pending && (!shopOpen || !quote.eligible || (buyPass && !agreed))) ? 'off' : ''}}" bindtap="pay">
-          {{paying ? '提交中…' : pending ? '查询付款结果' : error ? '重新报价' : loading ? '核价中…' : !shopOpen ? '厨房打烊' : !quote.eligible ? '未达起送金额' : '提交订单（模拟）'}}
-        </view>
+    </view>
+    <view class="dock">
+      <view class="pay-sum">
+        <view wx:if="{{quote.shortfallFen && !loading}}" class="short">还差 ¥{{bill.shortfall}} 起送</view>
+        合计<text class="total">{{payTotal ? '¥' + payTotal : '—'}}</text>
+      </view>
+      <view class="pay-go {{paying || loading || (!error && !pending && (!shopOpen || !quote.eligible)) ? 'off' : ''}}" bindtap="pay">
+        {{paying ? '提交中…' : pending ? '查询付款结果' : error ? '重新报价' : loading ? '核价中…' : !shopOpen ? '厨房打烊' : !quote.eligible ? '未达起送金额' : '提交订单'}}
+        <view class="simulation">模拟支付</view>
       </view>
     </view>
   </block>

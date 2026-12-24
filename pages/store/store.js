@@ -1,7 +1,7 @@
 const { tabs, foods, variant } = require("./catalog");
 const { placeLine } = require("../../utils/place");
-const { calcCount, calcTotal, qtyOf, changeQty, upsert } = require("../../utils/cart");
-const { toCart } = require("../../utils/nav");
+const { changeQty, upsert } = require("../../utils/cart");
+const { cartPage } = require("../../components/cart-drawer/cart-page");
 
 function sections(query) {
   const term = query.trim().toLowerCase();
@@ -13,6 +13,7 @@ function sections(query) {
 }
 
 Page({
+  ...cartPage("convenience", foods),
   data: {
     tabs, active: 0, sections: sections(""), query: "", anchor: "",
     counts: {}, cart: [], count: 0, drawer: false, food: null
@@ -20,9 +21,10 @@ Page({
   onShow() {
     getApp().selectCart("convenience");
     this.setData({ address: placeLine(getApp().globalData.address) || "请选择宿舍床位" });
-    this.refreshCart();
+    this._opening = false;
+    return this.refreshCart();
   },
-  onReady() { this.measure(); },
+  onReady() { this.measure(); this.syncDrawer(this.data.cart); },
   onResize() { this.measure(); },
   measure() {
     wx.createSelectorQuery().in(this).select(".products").boundingClientRect(rect => {
@@ -67,22 +69,6 @@ Page({
     this.save(upsert(getApp().globalData.cart.slice(), this.data.choice));
     this.dismiss();
   },
-  refreshCart() {
-    const cart = getApp().globalData.cart.map(line => ({
-      ...line, cartKey: line.cartKey || line.id, packsText: (line.packs || []).join(" · ")
-    }));
-    const counts = {};
-    foods.forEach(food => { counts[food.id] = qtyOf(cart, food.id); });
-    const total = calcTotal(cart).toFixed(2);
-    this.setData({
-      cart, counts, count: calcCount(cart), total,
-      drawer: cart.length > 0 && this.data.drawer
-    });
-  },
-  save(cart) {
-    getApp().saveCart(cart);
-    this.refreshCart();
-  },
   adjust(e) {
     const { id, delta } = e.currentTarget.dataset;
     const cart = getApp().globalData.cart.slice();
@@ -93,25 +79,7 @@ Page({
       return;
     }
     const lines = cart.filter(line => line.id === id);
-    if (lines.length > 1) return this.setData({ drawer: true });
+    if (lines.length > 1) return this.checkout();
     if (lines.length) this.save(changeQty(cart, lines[0].cartKey, -1));
-  },
-  drawerChange(e) {
-    this.save(changeQty(getApp().globalData.cart.slice(), e.detail.key, e.detail.delta));
-  },
-  clearCart() {
-    this.save([]);
-  },
-  toggleDrawer() {
-    this.setData({ drawer: !!this.data.count && !this.data.drawer });
-  },
-  goCart() {
-    this.setData({ drawer: false });
-    toCart();
-  },
-  checkout() {
-    if (!this.data.count) return wx.showToast({ title: "请先添加商品", icon: "none" });
-    this.setData({ drawer: false });
-    wx.navigateTo({ url: "/pages/checkout/checkout" });
   }
 });

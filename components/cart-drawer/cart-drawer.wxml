@@ -1,24 +1,43 @@
-<view class="mask" wx:if="{{open}}" bindtap="onClose" catchtouchmove="noop"></view>
-<view class="drawer {{open?'show':''}}">
-  <view class="hd">
-    <text>已选 {{count}} 件</text>
-    <text class="bag" bindtap="onBag">完整袋子</text>
-    <text class="clear" bindtap="onClear">清空</text>
+<view class="mask {{open ? 'visible' : ''}}" catchtap="onClose" catchtouchmove="noop"></view>
+<view class="drawer {{open ? 'show' : ''}}" aria-hidden="{{!open}}">
+  <view class="hd" catchtouchmove="noop">
+    <text>购物车</text>
+    <view class="clear" bindtap="onClear"><view class="trash"></view>清空购物车</view>
   </view>
   <scroll-view scroll-y class="bd">
-    <view class="item" wx:for="{{items}}" wx:key="cartKey">
-      <view class="emoji">{{item.emoji || '·'}}</view>
+    <view class="item" wx:for="{{lines}}" wx:key="cartKey">
+      <image wx:if="{{item.image}}" class="photo" src="{{item.image}}" mode="aspectFill"/>
+      <view wx:else class="photo missing">H404</view>
       <view class="meta">
         <view class="name">{{item.name}}</view>
-        <view class="muted" wx:if="{{item.packsText}}">{{item.packsText}}</view>
-        <view class="price">¥{{item.price}}</view>
-      </view>
-      <view class="ops">
-        <view class="op minus" data-key="{{item.cartKey}}" data-delta="-1" catchtap="onChange">−</view>
-        <text class="n">{{item.num}}</text>
-        <view class="op plus" data-key="{{item.cartKey}}" data-delta="1" catchtap="onChange">+</view>
+        <view class="spec" wx:if="{{item.description}}">{{item.description}}</view>
+        <view class="spec" wx:if="{{item.packsText}}">{{item.packsText}}</view>
+        <view class="spec" wx:if="{{item.note}}">{{item.note}}</view>
+        <view class="actions">
+          <view class="price"><text>¥</text>{{item.line}}</view>
+          <view class="ops">
+            <view class="op minus" data-key="{{item.cartKey}}" data-delta="-1" catchtap="onChange" aria-label="减少{{item.name}}">−</view>
+            <text class="n">{{item.num}}</text>
+            <view class="op plus" data-key="{{item.cartKey}}" data-delta="1" catchtap="onChange" aria-label="增加{{item.name}}">+</view>
+          </view>
+        </view>
       </view>
     </view>
-    <view class="empty muted" wx:if="{{!items.length}}">还没选餐 · {{tip}}</view>
+    <view class="offer-wrap" wx:if="{{quote && !quote.memberActive}}">
+      <include src="./pass.wxml"/>
+    </view>
   </scroll-view>
+  <view class="footer" catchtouchmove="noop">
+    <view class="summary">
+      <view class="sum">共{{count}}件<text class="total">{{quote && !loading ? '¥' + bill.total : '—'}}</text></view>
+      <view class="hint" wx:if="{{error}}">{{error}}</view>
+      <view class="hint" wx:elif="{{loading}}">正在核算费用…</view>
+      <view class="hint" wx:elif="{{quote}}">
+        {{quote.memberActive ? '月卡免配送费' : buyPass ? '含月卡 ¥' + bill.pass + ' · 免配送费' : '含配送费 ¥' + bill.deliveryFee}}{{quote.discountFen ? ' · 券减 ¥' + bill.discount : ''}}
+      </view>
+    </view>
+    <view class="confirm {{loading || (!error && !quote.eligible) ? 'off' : ''}}" bindtap="onConfirm">
+      {{error ? '重新报价' : loading ? '核价中…' : quote.shortfallFen ? '还差 ¥' + bill.shortfall + ' 起送' : '选好了'}}
+    </view>
+  </view>
 </view>

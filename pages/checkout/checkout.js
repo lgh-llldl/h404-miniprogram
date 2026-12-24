@@ -1,22 +1,31 @@
 const { storeOnly, calcTotal, calcCount, cloneLines, qtyOf } = require("../../utils/cart");
-const { maskPhone } = require("../../utils/format");
 const { packagingOptions } = require("../../data/menu");
-const { getSelected, couponLabel } = require("../../data/coupons");
+const { getSelected } = require("../../data/coupons");
 const taste = require("../../utils/taste");
 const { isOpen, closedNotice } = require("../../utils/hours");
 const { checkoutReady, confirmLines, payGate } = require("../../utils/checkoutReady");
-const { placeLine, normalizePhone } = require("../../utils/place");
+const { placeLine } = require("../../utils/place");
+const { addressLine, contactLine, deliveryEtaText } = require("../../utils/checkoutInfo");
 const { toMenu, toCart } = require("../../utils/nav");
 const { plans, yuan } = require("../../data/vip-config");
 const vip = require("../../utils/vip");
+const { displayCart, sameCart, refreshQuote: requestQuote, applyQuote } = require("../../utils/cartReview");
 
 Page({
   data: {
-    cart: [], total: "0.00", payTotal: "", addressText: "", note: taste.delivery,
-    packOpts: [], couponText: "暂未选券", paying: false, shopOpen: true, closedBanner: "",
-    readyKind: "ready", count: 0, tasteLine: taste.line,
+    cart: [], total: "0.00", payTotal: "", addressText: "", contactText: "", etaText: "等待确认", note: taste.delivery,
+    packOpts: [], packExpanded: false, couponText: "选券", paying: false, shopOpen: true, closedBanner: "",
+    readyKind: "ready", count: 0,
     plan: plans.hot_food, noodleQty: 0, buyPass: false, agreed: false, dismissed: false,
     loading: true, error: "", pending: false, quote: null, bill: {}
+  },
+  onLoad() {
+    const stack = typeof getCurrentPages === "function" ? getCurrentPages() : [];
+    const prev = stack[stack.length - 2];
+    if (prev && prev.takeReview) {
+      this._review = prev.takeReview();
+      this._fromDrawer = !!this._review;
+    }
   },
   onShow() {
     if (this._payLock || this._paid || this._attempt) return;
@@ -37,52 +46,40 @@ Page({
     const store = storeOnly(raw);
     const plan = store ? plans.convenience : plans.hot_food;
     const changed = this.data.plan.channel !== plan.channel;
-    const cart = raw.map(i => ({
-      ...i, cartKey: i.cartKey || i.id, packsText: (i.packs || []).join(" · "),
-      line: yuan(Math.round(i.price * 100) * i.num)
-    }));
+    const cart = displayCart(raw);
+    const review = this._review;
+    this._review = null;
+    const q = review && review.quote;
+    const selected = getSelected();
+    const matches = q && q.channel === plan.channel && sameCart(raw, review.cart);
+    const buyPass = matches ? q.buyPass : !changed && this.data.buyPass;
     const a = app.globalData.address;
     const savedPacks = wx.getStorageSync("h404_pack_opts");
     const packOpts = store ? [] : packagingOptions.map(p => ({
       ...p, on: savedPacks && typeof savedPacks[p.id] === "boolean" ? savedPacks[p.id] : !!p.default
     }));
-    const phone = normalizePhone(a.phone);
+    const user = app.globalData.userInfo || wx.getStorageSync("h404_user") || {};
     const cups = qtyOf(raw, "shop-noodles");
     this.setData({
       cart, plan, cups, storeOnly: store, noodleQty: Math.min(this.data.noodleQty, cups),
-      buyPass: changed ? false : this.data.buyPass, agreed: changed ? false : this.data.agreed,
+      buyPass, agreed: buyPass && this.data.agreed,
       dismissed: changed ? false : this.data.dismissed,
-      total: calcTotal(raw).toFixed(2), addressText: placeLine(a) + (phone ? " · " + maskPhone(phone) : ""),
-      packOpts, note, couponText: couponLabel(getSelected()), shopOpen: open,
-      closedBanner: open ? "" : closedNotice().content, readyKind: "ready", count: calcCount(raw),
-      etaText: "出餐后约 15–25 分钟 · " + a.dorm + " 当面交"
+      total: calcTotal(raw).toFixed(2), addressText: addressLine(a),
+      contactText: contactLine(a, user), etaText: deliveryEtaText(q),
+      packOpts, note, couponText: selected ? selected.title : "选券", shopOpen: open,
+      closedBanner: open ? "" : closedNotice().content, readyKind: "ready", count: calcCount(raw)
     });
+    if (matches && q.couponId === (selected && selected.id) && Date.parse(q.expiresAt) > Date.now()) {
+      applyQuote(this, q);
+      this.setData({ etaText: deliveryEtaText(q) });
+      return;
+    }
     if (changed) this.setData({ quote: null });
     return this.refreshQuote();
   },
   async refreshQuote() {
-    if (this._payLock || this._attempt || this._paid) return;
-    const { cart, plan, noodleQty, buyPass } = this.data;
-    const selected = getSelected();
-    const input = vip.quoteInput(cart, plan.channel, noodleQty, buyPass, selected && selected.id);
-    this._request = input;
-    this.setData({ loading: true, error: "", payTotal: "", couponText: couponLabel(selected) });
-    try {
-      const q = await vip.request("/checkout/quote", input);
-      if (input !== this._request) return;
-      const bill = vip.bill(q);
-      this.setData({
-        loading: false, quote: q, bill, total: bill.subtotal, payTotal: bill.total,
-        cart: cart.map((line, i) => ({ ...line, line: yuan(q.items[i].lineSubtotalFen) }))
-      });
-    } catch (e) {
-      if (input !== this._request) return;
-      if (buyPass && e.code === "MEMBER_ALREADY_ACTIVE") {
-        this.setData({ buyPass: false, agreed: false });
-        return this.refreshQuote();
-      }
-      this.setData({ loading: false, quote: null, error: e.message });
-    }
+    await requestQuote.call(this);
+    this.setData({ etaText: deliveryEtaText(this.data.quote) });
   },
   onUnload() { this._request = null; },
   togglePass() {
@@ -109,6 +106,9 @@ Page({
   consent() {
     if (!this._payLock && !this._attempt) this.setData({ agreed: !this.data.agreed });
   },
+  togglePackaging() {
+    this.setData({ packExpanded: !this.data.packExpanded });
+  },
   onPackToggle(e) {
     const id = (e.detail && e.detail.id) || (e.currentTarget && e.currentTarget.dataset.id);
     if (!id) return;
@@ -125,7 +125,10 @@ Page({
     this.setData({ packOpts });
   },
   goPackaging(){ if (this.data.storeOnly) return; wx.navigateTo({ url: "/pages/packaging/packaging" }); },
-  goCart() { toCart(); },
+  goCart() {
+    if (this._fromDrawer) return wx.navigateBack();
+    toCart();
+  },
   goAddress() { wx.navigateTo({ url: "/pages/address/address?next=checkout" }); },
   goReady() {
     if (this.data.readyKind === "needBed") {
@@ -151,17 +154,24 @@ Page({
     if (error) return this.refreshQuote();
     if (loading || !quote) return;
     if (!quote.eligible) return wx.showToast({ title: "未达起送金额，请加购商品或选择月卡", icon: "none" });
-    if (quote.buyPass && !agreed) return wx.showToast({ title: "请先阅读并同意协议", icon: "none" });
+    if (quote.buyPass && !agreed) {
+      if (wx.pageScrollTo) wx.pageScrollTo({ selector: "#agreement", duration: 240 });
+      return wx.showToast({ title: "请先阅读并同意协议", icon: "none" });
+    }
     const app = getApp();
     const notice = closedNotice();
     const gate = payGate({ open: notice.open, count, locked: false });
     if (!gate.ok) return wx.showModal({ title: notice.title, content: notice.content, showCancel: false });
     const raw = app.globalData.cart;
-    if (!app.globalData.address || raw.length !== cart.length || raw.some((v, i) =>
-      (v.cartKey || v.id) !== cart[i].cartKey || v.num !== cart[i].num)) return this.onShow();
+    const coupon = getSelected();
+    if (!app.globalData.address || !sameCart(raw, cart) || quote.couponId !== (coupon && coupon.id) ||
+        Date.parse(quote.expiresAt) <= Date.now()) {
+      wx.showToast({ title: "请重新确认报价", icon: "none" });
+      return this.onShow();
+    }
     this._payLock = true;
     this.setData({ paying: true });
-    this._snapshot = { lines: cloneLines(raw), address: app.globalData.address, quote, coupon: getSelected() };
+    this._snapshot = { lines: cloneLines(raw), address: app.globalData.address, quote, coupon };
     const lines = confirmLines({ place: placeLine(app.globalData.address), count, payText: payTotal });
     if (quote.buyPass) lines.splice(1, 0, "含" + this.data.plan.name + " ¥" + this.data.bill.pass);
     wx.showModal({
