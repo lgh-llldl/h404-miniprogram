@@ -1,0 +1,20 @@
+{
+  "eventId": "evt_dlv_claim_001",
+  "eventType": "delivery.claimed",
+  "schemaVersion": 1,
+  "occurredAt": "2026-12-24T02:05:00Z",
+  "aggregateType": "delivery_task",
+  "aggregateId": "tsk_demo_001",
+  "aggregateVersion": 2,
+  "requestId": "req_demo_010",
+  "dedupeKey": "delivery.claimed:tsk_demo_001:2:workbench",
+  "data": {
+    "taskId": "tsk_demo_001",
+    "orderId": "ord_demo_001",
+    "channel": "hot_food",
+    "runnerId": "run_demo_001",
+    "tripId": "trp_demo_001",
+    "tripOrderCount": 1,
+    "rewardFen": 150
+  }
+}

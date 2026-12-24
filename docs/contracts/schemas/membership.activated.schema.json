@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "membership.activated",
+  "type": "object",
+  "required": [
+    "membershipId",
+    "userId",
+    "channel",
+    "passId",
+    "startAt",
+    "expiresAt",
+    "membershipPurchaseId",
+    "paymentId",
+    "priceFen",
+    "mock"
+  ],
+  "properties": {
+    "membershipId": {
+      "type": "string"
+    },
+    "userId": {
+      "type": "string"
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "hot_food",
+        "convenience"
+      ]
+    },
+    "passId": {
+      "type": "string",
+      "enum": [
+        "hot_food_pass",
+        "dorm_store_pass"
+      ]
+    },
+    "startAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "membershipPurchaseId": {
+      "type": "string"
+    },
+    "paymentId": {
+      "type": "string"
+    },
+    "priceFen": {
+      "type": "integer",
+      "const": 399
+    },
+    "mock": {
+      "type": "boolean",
+      "const": true
+    }
+  }
+}

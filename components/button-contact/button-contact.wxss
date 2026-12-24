@@ -1,0 +1,6 @@
+button.contact {
+  display: flex; flex-direction: column; align-items: center; width: 100%;
+  margin: 0; padding: 0; background: transparent; color: #090605;
+  font-size: 21rpx; font-weight: 700; line-height: 30rpx; border: 0;
+}
+.contact::after { border: none; }

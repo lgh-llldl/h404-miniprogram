@@ -1,0 +1,9 @@
+<view class="pass-offer" bindtap="togglePass" aria-role="checkbox" aria-checked="{{buyPass}}">
+  <view class="pass-card">H404</view>
+  <view class="pass-copy">
+    <view class="pass-title">{{plan.name}}</view>
+    <view class="pass-benefits">{{plan.summary}}</view>
+  </view>
+  <view class="pass-price">¥{{plan.price}}<text> / {{plan.days}}天</text></view>
+  <view class="pass-tick {{buyPass ? 'checked' : ''}}"></view>
+</view>
