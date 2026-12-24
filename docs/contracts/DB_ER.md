@@ -108,3 +108,11 @@ delivery_groups 1──* delivery_groups_members   -- 内部顺路批送，不�
 ## 6. 回滚
 
 `0001_init.sql` 为基线建库脚本。回滚方式：在隔离测试库 `DROP` 本迁移创建的对象后重建。不得对已付款订单数据做破坏性回滚。正式环境迁移须另开评审。
+
+## 1.4.1 合并付款增量（2026-12-24）
+
+在隔离库依次执行 0001 和 0002_combined_membership.sql。迁移复用两种 plan 主键，分别映射 hot_food_pass、dorm_store_pass。quotes.add_on_plan_id、pass_fen 固定加购选择，quotes.total_fen 和 orders.total_fen 继续只记商品分项（API 的 goodsTotalFen）。会员购买通过可空的唯一 order_id 关联商品主单。payments 至少关联一项，合并时两项都关联，触发器核对同用户、同业务、报价及金额之和。refunds 仍按单个分项记账，并可关联 payment_id。
+
+entitlement_ledger 追加记录时，noodle_balance 通过更新所属会员行串行校验同周期余额和每单预留、核销、释放上限。会员与商品订单关联写入后才能追加预留。过期或退款后的周期不可新增预留，旧周期余额不得跨周期使用。
+
+迁移前检查同用户同业务的重复待付单及每个订单的重复未关闭支付，存在时由负责人先核对。应用回滚应先停新加购、保留两项关联和历史流水，继续用兼容读取逻辑，已写入合并交易时禁止恢复旧互斥约束。Mock 无 PostgreSQL 驱动，内存事务验证不代替真实迁移及并发演练。

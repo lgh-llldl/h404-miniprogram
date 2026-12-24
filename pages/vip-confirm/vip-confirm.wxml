@@ -1,0 +1,37 @@
+<view class="vip-page">
+  <view class="group product">
+    <view class="vip-mini {{plan.channel}}">H404<text>{{plan.english}}</text></view>
+    <view class="product-name">H404 {{plan.name}}（{{plan.days}}天）<view class="vip-red">¥{{plan.price}}</view></view>
+    <text class="qty">×1</text>
+  </view>
+  <view class="group pair">
+    <text>会员账号</text><text class="account">{{account || '正在核对账号'}}</text>
+  </view>
+  <view class="group">
+    <view class="heading">商品金额</view>
+    <view class="pair"><text>月卡金额</text><text>¥{{plan.price}}</text></view>
+    <view class="pair amount"><text>合计</text><text class="vip-red">¥{{plan.price}}</text></view>
+  </view>
+  <view class="group">
+    <view class="heading">服务说明</view>
+    <view class="info">支付成功后开通，有效期{{plan.days}}天，不自动续费。</view>
+    <view class="info">{{plan.summary}}，仅限{{plan.business}}。</view>
+    <view class="info">模拟微信 / 支付宝支付，不会实际扣款。</view>
+  </view>
+  <view class="consent" wx:if="{{!success && !active}}">
+    <view class="read" bindtap="toggle" aria-role="checkbox" aria-checked="{{agreed}}">
+      <view class="box {{agreed?'checked':''}}">{{agreed?'✓':''}}</view>我已阅读并同意
+    </view>
+    <text class="vip-red" bindtap="openAgreement">《H404付费会员服务协议》</text>
+  </view>
+  <view wx:if="{{message}}" class="message">{{message}}</view>
+  <view wx:if="{{error}}" class="message" bindtap="onShow">{{error}} · 点击重试</view>
+  <view class="message" wx:if="{{success || active}}">{{success ? '开通成功' : '会员生效中'}} {{expiry}}</view>
+  <view class="vip-dock">
+    <view class="dock-price">¥<text>{{plan.price}}</text></view>
+    <view wx:if="{{success || active}}" class="vip-action" bindtap="back">查看权益</view>
+    <view wx:else class="vip-action {{!agreed || paying || loading || error ? 'inactive' : ''}}" bindtap="pay" aria-role="button">
+      {{paying ? '处理中…' : pending ? '查询付款结果' : '立即支付'}}
+    </view>
+  </view>
+</view>

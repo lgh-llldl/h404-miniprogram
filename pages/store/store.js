@@ -18,6 +18,7 @@ Page({
     counts: {}, cart: [], count: 0, drawer: false, food: null
   },
   onShow() {
+    getApp().selectCart("convenience");
     this.setData({ address: placeLine(getApp().globalData.address) || "请选择宿舍床位" });
     this.refreshCart();
   },

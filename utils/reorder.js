@@ -1,4 +1,4 @@
-const { calcCount, cloneLines } = require("./cart");
+const { calcCount, cloneLines, storeOnly } = require("./cart");
 
 function reorderMode(currentCount, nextCount) {
   if (!(Number(nextCount) > 0)) return "empty";
@@ -9,13 +9,16 @@ function reorderMode(currentCount, nextCount) {
 function startReorder(order) {
   if (!order) return;
   const items = cloneLines(order.items);
-  const mode = reorderMode(calcCount(getApp().globalData.cart || []), calcCount(items));
+  const channel = storeOnly(items) ? "convenience" : "hot_food";
+  const data = getApp().globalData;
+  const mode = reorderMode(calcCount(data.carts ? data.carts[channel] : data.cart), calcCount(items));
   if (mode === "empty") {
     wx.showToast({ title: "这单没有餐品", icon: "none" });
     return;
   }
   const apply = () => {
     const app = getApp();
+    app.selectCart(channel);
     app.saveCart(items);
     if (order.address) app.saveAddress(order.address);
     wx.navigateTo({ url: "/pages/checkout/checkout" });

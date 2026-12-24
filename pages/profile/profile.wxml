@@ -24,6 +24,11 @@
     </view>
   </view>
 
+  <view class="vip-entry" bindtap="goVip">
+    <view><text class="mark">H404</text> 付费会员</view>
+    <text>热食直达 / 小卖部月卡 ›</text>
+  </view>
+
   <view class="section-title">常用</view>
   <view class="shortcuts">
     <view class="shortcut" bindtap="goOrders">
@@ -34,10 +39,10 @@
       <image class="shortcut-icon" src="/assets/profile/wallet.png" mode="aspectFit" />
       卡包
     </view>
-    <button class="shortcut" open-type="contact">
+    <button-contact class="shortcut" open-type="contact">
       <image class="shortcut-icon" src="/assets/profile/support.png" mode="aspectFit" />
       在线客服
-    </button>
+    </button-contact>
     <view class="shortcut" bindtap="goHelp">
       <image class="shortcut-icon" src="/assets/profile/faq.png" mode="aspectFit" />
       常见问题

@@ -100,3 +100,10 @@ B 组作业去重键建议：`eventId + channel + recipientRef + purpose`。
 - 消费者按 `eventId` 去重，按 `aggregateVersion` 防回退
 - 打印成功不等于制作开始；通知成功不等于订单完成
 - 当前全部通知、打印、电话均为 Mock，禁止真实外呼与真实支付回调入账
+
+## 5. 双月卡增量（1.4.1，2026-12-24）
+
+- 合并交易只有一条 payment.succeeded，携带 paymentId、orderId、membershipPurchaseId、goodsTotalFen、passFen 和两项之和 amountFen。独立开卡不生成商品子单。membership.activated 附加 passId、membershipPurchaseId、paymentId。管理员按 eventId 去重后分别通知付款及开通。
+- entitlement.updated 按周期递增版本。grant 发放、reserve 预留、consume 服务完成、release 释放未冲泡份数，apply 记录配送与门槛减免，expire 和 revoke 关闭周期。remainingFreeUses 不含预留数。
+- payment.exception 仅管理员可见，data.code 记录验签、金额或订单错误。refund.updated 的 paymentId 关联原交易，amountFen 为本次退款分项，pending_review 须人工核对。
+- Mock 的 outbox 与 SSE 同样过滤收件权限。商家只见本店子单事件，跑腿仅见可领取和本人任务事件。真实通知、制作与打印保持关闭。

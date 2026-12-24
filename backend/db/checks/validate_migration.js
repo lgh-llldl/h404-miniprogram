@@ -8,6 +8,8 @@ const { spawnSync } = require("child_process");
 const ROOT = path.resolve(__dirname, "../../..");
 const SQL_PATH = path.join(ROOT, "backend/db/migrations/0001_init.sql");
 
+const COMBINED_PATH = path.join(path.dirname(SQL_PATH), "0002_combined_membership.sql");
+
 const REQUIRED_TABLES = [
   "users", "user_roles", "campuses", "buildings", "addresses",
   "merchants", "merchant_members", "runners", "products", "skus",
@@ -50,6 +52,11 @@ function fail(message) {
 
 function main() {
   const sql = fs.readFileSync(SQL_PATH, "utf8");
+  const combined = fs.readFileSync(COMBINED_PATH, "utf8");
+  for (const needle of ["quotes_pass_leg", "membership_one_pending_purchase", "payments_has_target",
+    "payments_one_order_charge", "payments_one_pass_charge", "check_mock_payment_legs", "refunds_by_payment", "check_noodle_posting", "noodle_balance"]) {
+    if (!combined.includes(needle)) fail("missing combined payment protection " + needle);
+  }
   const sqlNoComments = sql.replace(/--.*$/gm, "");
   if (/CREATE TABLE\s+snapshot\b/i.test(sqlNoComments)) fail("forbidden snapshot table");
   if (/\b(REAL|DOUBLE PRECISION|FLOAT4|FLOAT8|MONEY)\b/.test(sqlNoComments) || /\bFLOAT\b/.test(sqlNoComments)) fail("floating or money type found");
@@ -80,26 +87,26 @@ function main() {
         fail("could not create check database");
         return;
       }
-      const applied = spawnSync("sudo", ["-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1", "-f", SQL_PATH], { encoding: "utf8" });
+      const applied = spawnSync("sudo", ["-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1", "-f", SQL_PATH, "-f", COMBINED_PATH], { encoding: "utf8" });
       if (applied.status !== 0) {
         console.error(applied.stderr);
-        fail("psql rejected 0001_init.sql");
+        fail("psql rejected migrations");
       } else {
         const gates = spawnSync("sudo", ["-u", "postgres", "psql", "-d", db, "-tAc", "SELECT COUNT(*) FROM feature_gates WHERE enabled AND gate_key LIKE 'live_%' OR gate_key IN ('auto_voice_call','production_publish') AND enabled"], { encoding: "utf8" });
         if (String(gates.stdout).trim() !== "0") fail("live feature gate is open");
-        console.log("psql applied 0001_init.sql");
+        console.log("psql applied 0001 and 0002");
       }
       spawnSync("sudo", ["-u", "postgres", "psql", "-c", "DROP DATABASE IF EXISTS " + db], { encoding: "utf8" });
     } else {
       if (drop.status !== 0) {
         /* ignore */
       }
-      const applied = spawnSync("psql", ["-d", db, "-v", "ON_ERROR_STOP=1", "-f", SQL_PATH], { encoding: "utf8", env });
+      const applied = spawnSync("psql", ["-d", db, "-v", "ON_ERROR_STOP=1", "-f", SQL_PATH, "-f", COMBINED_PATH], { encoding: "utf8", env });
       if (applied.status !== 0) {
         console.error(applied.stderr);
-        fail("psql rejected 0001_init.sql");
+        fail("psql rejected migrations");
       } else {
-        console.log("psql applied 0001_init.sql");
+        console.log("psql applied 0001 and 0002");
       }
       spawnSync("psql", ["-d", "postgres", "-c", "DROP DATABASE IF EXISTS " + db], { encoding: "utf8", env });
     }

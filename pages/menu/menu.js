@@ -16,6 +16,7 @@ Page({
     this.select(query && query.cat);
   },
   onShow() {
+    getApp().selectCart("hot_food");
     this.setData({ address: placeLine(getApp().globalData.address) || "请选择宿舍床位" });
     this.refreshCart();
   },

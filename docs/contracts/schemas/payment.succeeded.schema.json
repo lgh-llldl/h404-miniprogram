@@ -5,6 +5,9 @@
   "type": "object",
   "required": ["payChannel", "amountFen", "mock"],
   "properties": {
+    "paymentId": { "type": "string" },
+    "goodsTotalFen": { "type": "integer", "minimum": 0 },
+    "passFen": { "type": "integer", "minimum": 0 },
     "orderId": { "type": "string" },
     "membershipPurchaseId": { "type": "string" },
     "channel": { "type": "string", "enum": ["hot_food", "convenience"] },

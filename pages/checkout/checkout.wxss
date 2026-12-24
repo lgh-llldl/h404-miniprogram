@@ -1,3 +1,4 @@
+@import "../../styles/vip.wxss";
 page {
   width: 100%;
   overflow-x: hidden;
@@ -9,7 +10,7 @@ page {
   background: var(--h404-cream, #fff6f2);
   box-sizing: border-box;
 }
-.page.has-bar { padding-bottom: calc(160rpx + env(safe-area-inset-bottom)); }
+.page.has-bar { padding-bottom: calc(340rpx + env(safe-area-inset-bottom)); }
 
 .gate {
   margin: 48rpx 24rpx;
@@ -125,12 +126,15 @@ page {
 }
 .pay-row.cut { color: var(--h404-red, #e10613); font-weight: 800; }
 
-.paybar {
+.checkout-dock {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 30;
+  box-shadow: 0 -8rpx 26rpx rgba(64,36,21,.08);
+}
+.paybar {
   display: flex;
   align-items: center;
   gap: 20rpx;
@@ -142,3 +146,28 @@ page {
 .pay-label { font-size: 22rpx; color: rgba(255, 246, 241, 0.65); }
 .pay-num { font-size: 40rpx; font-weight: 900; color: #fff; line-height: 1.15; }
 .pay-go { flex: 1; min-width: 0; white-space: nowrap; }
+
+.qty-step {
+  width: 60rpx; height: 60rpx; border: 2rpx solid var(--h404-red);
+  color: var(--h404-red); text-align: center; line-height: 56rpx; font-size: 38rpx; border-radius: 50%;
+}
+.bill .pay-row.final { border-top: 1rpx solid #eee; margin-top: 14rpx; padding-top: 20rpx; font-weight: 800; color: #211713; }
+.retry { white-space: normal; }
+.vip-strip {
+  padding: 18rpx 24rpx 12rpx; color: #603a1b; background: linear-gradient(115deg,#f6e1b9,#fff8e9 75%);
+  border-radius: 26rpx 26rpx 0 0; font-size: 25rpx;
+}
+.vip-strip .vip-mini { width: 88rpx; height: 60rpx; font-size: 22rpx; padding: 0; align-items: center; justify-content: center; }
+.offer { gap: 12rpx; }
+.offer-title { font-size: 28rpx; font-weight: 700; color: #402716; }
+.perk-line { font-size: 21rpx; color: #815421; }
+.offer-price { font-weight: 800; font-size: 30rpx; }
+.offer-price text { font-size: 21rpx; font-weight: 500; }
+.tick { width: 39rpx; height: 39rpx; line-height: 39rpx; border-radius: 50%; border: 2rpx solid #ad884c; text-align: center; flex: none; }
+.chosen { background: #492d18; border-color: #492d18; color: white; }
+.strip-links { font-size: 22rpx; margin-top: 5rpx; gap: 6rpx; }
+.strip-links > view { padding: 8rpx 0; }
+.agreement, .agree { gap: 5rpx; }
+.agreement text { text-decoration: underline; }
+.agreement .tick { width: 28rpx; height: 28rpx; line-height: 28rpx; border-radius: 6rpx; }
+.pay-sum { max-width: 46%; overflow: hidden; }
