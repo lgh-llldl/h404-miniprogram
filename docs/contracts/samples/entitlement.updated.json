@@ -1,0 +1,19 @@
+{
+  "eventId": "evt_ent_demo_001",
+  "eventType": "entitlement.updated",
+  "schemaVersion": 1,
+  "occurredAt": "2026-12-24T03:00:00Z",
+  "aggregateType": "membership",
+  "aggregateId": "mem_demo_001",
+  "aggregateVersion": 3,
+  "requestId": "req_demo_020",
+  "dedupeKey": "entitlement.updated:mem_demo_001:3:default",
+  "data": {
+    "membershipId": "mem_demo_001",
+    "userId": "usr_customer_demo",
+    "orderId": "ord_demo_002",
+    "remainingFreeUses": 4,
+    "quantity": 1,
+    "action": "reserve"
+  }
+}

@@ -62,7 +62,7 @@
         <image class="chat-icon" src="/assets/home/v2/chat.png" mode="aspectFit" />
         <text>群聊</text>
       </view>
-      <view class="feature" hover-class="pressed" bindtap="goProfile" aria-role="button">
+      <view class="feature" hover-class="pressed" bindtap="goProfile" data-target="vip" aria-role="button">
         <image class="crown-icon" src="/assets/home/v2/crown.png" mode="aspectFit" />
         <text>会员</text>
       </view>
@@ -90,7 +90,10 @@
       <view class="member-main">
         <image mode="aspectFit" src="/assets/home/v2/bed.png" class="member-icon bed" hover-class="dim" catchtap="goAddress" aria-role="button" aria-label="{{dormText}}" />
         <view class="member-copy">
-          <view class="member-title">{{memberTitle}}</view>
+          <view class="member-heading">
+            <view class="member-title">{{memberTitle}}</view>
+            <view class="vip-link" catchtap="goVip">付费会员 ›</view>
+          </view>
           <view class="stats">
             <view class="stat" hover-class="dim" catchtap="goAddress">床位 <text>{{bedShort}}</text></view>
             <view class="stat" hover-class="dim" catchtap="goCoupons">卡券 <text>{{couponText}}</text></view>

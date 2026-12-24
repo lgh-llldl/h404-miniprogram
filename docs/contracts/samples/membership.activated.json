@@ -1,0 +1,23 @@
+{
+  "eventId": "evt_mem_demo_001",
+  "eventType": "membership.activated",
+  "schemaVersion": 1,
+  "occurredAt": "2026-12-24T03:00:00Z",
+  "aggregateType": "membership",
+  "aggregateId": "mem_demo_001",
+  "aggregateVersion": 1,
+  "requestId": "req_demo_020",
+  "dedupeKey": "membership.activated:mem_demo_001:1:admin_notify",
+  "data": {
+    "paymentId": "pay_demo_001",
+    "membershipPurchaseId": "mp_demo_001",
+    "passId": "dorm_store_pass",
+    "membershipId": "mem_demo_001",
+    "userId": "usr_customer_demo",
+    "channel": "convenience",
+    "startAt": "2026-12-24T03:00:00Z",
+    "expiresAt": "2027-01-23T03:00:00Z",
+    "priceFen": 399,
+    "mock": true
+  }
+}

@@ -1,11 +1,12 @@
 const { takeoutMenu, hotFoods: foods, packagingOptions } = require("../../data/menu");
-const { calcCount, calcTotal, qtyOf, changeQty, upsert } = require("../../utils/cart");
-const { toCart } = require("../../utils/nav");
+const { changeQty, upsert } = require("../../utils/cart");
+const { cartPage } = require("../../components/cart-drawer/cart-page");
 
 const { placeLine } = require("../../utils/place");
 const packs = packagingOptions.filter(p => p.default).map(p => p.label);
 
 Page({
+  ...cartPage("hot_food", foods),
   data: {
     tabs: takeoutMenu.map(({ id, name }) => ({ id, name })),
     active: "hot",
@@ -16,11 +17,13 @@ Page({
     this.select(query && query.cat);
   },
   onShow() {
+    getApp().selectCart("hot_food");
     this.setData({ address: placeLine(getApp().globalData.address) || "请选择宿舍床位" });
-    this.refreshCart();
+    this._opening = false;
+    return this.refreshCart();
   },
   addressEdit() { wx.navigateTo({ url: "/pages/address/address" }); },
-  onReady() { this.measure(); },
+  onReady() { this.measure(); this.syncDrawer(this.data.cart); },
   onResize() { this.measure(); },
   measure() {
     const q = wx.createSelectorQuery().in(this);
@@ -71,22 +74,6 @@ Page({
   detail(e) {
     wx.navigateTo({ url: "/pages/goods/goods?id=" + e.currentTarget.dataset.id });
   },
-  refreshCart() {
-    const cart = getApp().globalData.cart.map(line => ({
-      ...line, cartKey: line.cartKey || line.id, packsText: (line.packs || []).join(" · ")
-    }));
-    const counts = {};
-    foods.forEach(food => { counts[food.id] = qtyOf(cart, food.id); });
-    const total = calcTotal(cart).toFixed(2);
-    this.setData({
-      cart, counts, count: calcCount(cart), total: total.replace(/0$/, ""),
-      drawer: cart.length > 0 && this.data.drawer
-    });
-  },
-  save(cart) {
-    getApp().saveCart(cart);
-    this.refreshCart();
-  },
   adjust(e) {
     const { id, delta } = e.currentTarget.dataset;
     const cart = getApp().globalData.cart.slice();
@@ -99,23 +86,5 @@ Page({
       const line = cart.find(x => x.cartKey === cartKey) || cart.find(x => x.id === id);
       if (line) this.save(changeQty(cart, line.cartKey || id, -1));
     }
-  },
-  drawerChange(e) {
-    this.save(changeQty(getApp().globalData.cart.slice(), e.detail.key, e.detail.delta));
-  },
-  clearCart() {
-    this.save([]);
-  },
-  toggleDrawer() {
-    this.setData({ drawer: !!this.data.count && !this.data.drawer });
-  },
-  goCart() {
-    this.setData({ drawer: false });
-    toCart();
-  },
-  checkout() {
-    if (!this.data.count) return wx.showToast({ title: "请先添加商品", icon: "none" });
-    this.setData({ drawer: false });
-    wx.navigateTo({ url: "/pages/checkout/checkout" });
   }
 });

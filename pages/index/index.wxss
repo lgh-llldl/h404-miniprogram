@@ -518,3 +518,6 @@ page {
   background: white;
   border-radius: 50%;
 }
+
+.member-heading { display: flex; align-items: center; justify-content: space-between; gap: 6rpx; }
+.vip-link { flex: none; font-size: 22rpx; color: #81521f; font-weight: 700; background: #ffedce; border-radius: 22rpx; padding: 4rpx 14rpx; }

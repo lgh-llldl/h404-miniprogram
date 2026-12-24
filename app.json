@@ -4,6 +4,8 @@
     "pages/play/play",
     "pages/goods/goods",
     "pages/member/member",
+    "pages/vip/vip",
+    "pages/vip-confirm/vip-confirm",
     "pages/orders/orders",
     "pages/profile/profile",
     "pages/cart/cart",
