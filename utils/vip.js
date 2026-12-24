@@ -1,9 +1,19 @@
 const { plans, yuan } = require("../data/vip-config");
 const { maskPhone } = require("./format");
 
+function getMockBaseURL() {
+  const fallback = "http://172.20.10.7:18080/api/v1";
+  if (typeof wx === "undefined") return fallback;
+  try {
+    return wx.getStorageSync("h404_mock_base_url") || fallback;
+  } catch (err) {
+    return fallback;
+  }
+}
+
 // Local development only. The demo account/address are bound together in backend/mock.
 const mock = {
-  baseURL: "http://127.0.0.1:18080/api/v1",
+  baseURL: getMockBaseURL(),
   token: "mock-customer-usr_customer_demo",
   addressId: "addr_demo_001"
 };
