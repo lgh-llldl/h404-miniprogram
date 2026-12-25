@@ -4,16 +4,16 @@
 
 |目录|执行命令|实际结果|
 |---|---|---|
-|backend/db|npm run migrate && npm test|0001–0014 已应用，191 tests，191 pass，0 fail，0 skipped，0 cancelled，35003.753781 ms|
+|backend/db|npm run migrate && npm test|0001–0015 已应用，196 tests，196 pass，0 fail，0 skipped，0 cancelled，37940.99977 ms|
 |backend/mock|npm run check:sql && npm run check:contracts && npm test|sql migration check ok，openapi yaml parse ok，contract files ok，contract tests ok|
 |backend/mock|node tests/membership.test.js|5 组 PASS，membership tests ok|
 |仓库根|node scripts/smoke.js && node scripts/vip.js && node scripts/cart-checkout.js && node scripts/store.js|全部通过，VIP 5 组、购物车 9 组、门店 8 组 PASS|
 |仓库根|git diff --check|无输出|
 |仓库根|git diff --exit-code origin/main -- backend/db/migrations/0001_init.sql backend/db/migrations/0002_combined_membership.sql backend/db/migrations/0003_persistence_guards.sql backend/db/migrations/0004_quote_snapshot.sql backend/db/migrations/0005_auth.sql|退出码 0，无差异|
 
-原 139 项全部通过。tests/migration.test.js 的固定版本列表和 tests/guards.test.js 的迁移失败后 pending 数组随新增七版更新。首次回归暴露后者仍按五版断言，已补齐。未修改原业务测试断言。
+原 139 项全部通过。tests/migration.test.js 的固定版本列表和 tests/guards.test.js 的迁移失败后 pending 数组已同步至 0015。首次回归暴露后者仍按五版断言，已补齐。未修改原业务测试断言。
 
-tests/a07_ledger.test.js 共 39 项，全套回归中 39 项通过，另有 guards.test.js 的 A07 历史引用测试通过。
+本次全套中以 A07 开头的测试共 57 项，全部通过，含 guards.test.js 的历史引用测试。
 
 1. 跨店支付并发回调、缺价补录、跨店计一次、日报、并发生成与审核、重复登记、SIGKILL 子服务重启后读回流水、价格和结算单、越权与停用、审计字段。
 2. 双业务月卡分别入账及退款。
@@ -112,3 +112,14 @@ tests/a07_ledger.test.js 共 39 项，全套回归中 39 项通过，另有 guar
 |L1|614 分原应付对应 −100 和 −200 分两笔历史冲销，即使累计未超额也同时隔离。|
 
 重新执行 Mock、契约、会员及根目录脚本，结果见顶部。0001–0005 与 origin/main 一致，六项正式能力关闭。未执行独立复审、真实资金操作或发布。
+
+## 第七轮复验
+
+在 0f25841 工作区从 0014 增量迁移至 0015。新增 5 项，数据库全套 196/196 通过。查询 feature_gates 确认 live_settlement 等六项正式能力均为 false。
+
+|审计项|实测结果|
+|---|---|
+|B1|两单完成后通过顾客申请和管理员审批全退一单。退款后生成和退款前已生成两种场景，日报与周单均保留 260 分，审核、模拟结算成功。|
+|B2|两类主体错挂收入、退款、优惠和无来源补偿后，仅生成 614 分和 150 分。插入错误明细后审核及模拟结算分别返回 409。已有调整测试增加合法补偿可结算断言。|
+|M1|原应付 614 和冲销 -100 均为 paid_mock，全退后日报净零，后续单仅一行 -514，通过审核和模拟结算。|
+|M2|void 冲销 -100 不阻塞原应付 614，审核和模拟结算成功，重复生成返回同一单。|

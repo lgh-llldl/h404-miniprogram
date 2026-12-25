@@ -226,6 +226,7 @@ test("A07 frozen sheet, settled adjustment, late refund and reason", async (t) =
   const { items } = await ledger();
   assert.equal(items.find((x) => x.entry_type === "reversal").available, true);
   assert.equal(items.filter((x) => x.entry_type === "compensation").length, 1);
+  assert.equal(items.find(x=>x.entry_type==="compensation").available,true);
 });
 test("A07 incomplete batch goes to exception; memory Mock remains isolated", async (t) => {
   const { db, ledger } = await fixture(t);
@@ -533,7 +534,10 @@ for (const mode of ["single", "duplicate", "paid_mock"]) test("A07 upgrade legac
   if (mode === "paid_mock") {
     const generate = async () => (await api(admin,root+"generate",{week,reason})).items.filter(x=>x.owner_type==="merchant");
     const [sheet] = await generate();
-    assert.equal(sheet.total_fen,"-614");
+    assert.equal(sheet.total_fen,mode==="paidDebit"?"-514":"-614");
+    if (mode==="paidDebit") assert.deepEqual(await db.many(
+      "SELECT amount_fen FROM finance_lines JOIN settlement_entries ON entry_id=id WHERE sheet_id=$1",[sheet.id]),
+      [{amount_fen:"-514"}]);
     assert.deepEqual((await generate()).map(x=>x.id),[sheet.id]);
     assert.deepEqual(await db.many(`SELECT e.entry_type FROM active_lines l JOIN settlement_entries e
       ON e.id=l.entry_id WHERE l.sheet_id=$1`,[sheet.id]),[{entry_type:"reversal"}]);
@@ -701,7 +705,7 @@ for (const kind of ["orphan","duplicate","duplicateSmall","over","party","channe
   }
 });
 
-for (const mode of ["undelivered","partial","exception","negative","wrongChannel","clawback"])
+for (const mode of ["undelivered","partial","exception","negative","wrongChannel","clawback","paidDebit","voidDebit"])
 test("A07 historical merchant evidence "+mode, async t => {
   const { db,api,order,trip } = await fixture(t,true);
   const ids = await paidBatch(order,1);
@@ -713,27 +717,36 @@ test("A07 historical merchant evidence "+mode, async t => {
       SELECT $1,'merchant_order',id,$2,'merchant',merchant_id,$1,$3,$1,$4 FROM merchant_orders`,
       [type,mode==="wrongChannel"?"convenience":hot,amount,status]);
   }
-  await post("goods_payable",mode==="negative"?-614:614,mode==="clawback"?"paid_mock":"recorded");
+  const clawback = ["clawback","paidDebit"].includes(mode);
+  await post("goods_payable",mode==="negative"?-614:614,clawback?"paid_mock":"recorded");
   const invalid = ["negative","wrongChannel"].includes(mode);
-  if (!invalid) await post("reversal",-100,"recorded");
+  if (!invalid) await post("reversal",-100,mode==="voidDebit"?"void":mode==="paidDebit"?"paid_mock":"recorded");
   await upgradeIdentity(db);
   if (invalid) {
     await api(admin,root+"hold",{entryId:"goods_payable",frozen:false,reason},409);
     await db.query("DELETE FROM finance_holds");
     assertNoDailyPayable(await todayReport(db,api),"merchant","goods_payable");
   }
-  if (mode==="partial" || mode==="clawback") {
+  if (mode==="partial" || clawback) {
     const r = await api(buyer,"/orders/"+ids[0]+"/refund",{reason});
     await api(admin,"/admin/refunds/"+r.refundId+"/approve",mode==="partial"?{reason,refundFen:100}:{reason});
   }
   const { week } = await db.one("SELECT date_trunc('week',now() AT TIME ZONE 'Asia/Shanghai')::date::text week");
   const generate = async () => (await api(admin,root+"generate",{week,reason})).items.filter(x=>x.owner_type==="merchant");
-  if (mode==="clawback") {
+  if (mode==="voidDebit") {
+    const [sheet] = await generate();
+    assert.equal(sheet.total_fen,"614");
+    for (const status of ["approved","settled_mock"]) await api(admin,root+"review",{sheetId:sheet.id,status,reason});
+    assert.equal((await generate())[0].id,sheet.id);
+  } else if (clawback) {
     assert.deepEqual(await db.many("SELECT amount_fen FROM report_entries WHERE entry_type='reversal' ORDER BY amount_fen"),
       [{amount_fen:"-514"},{amount_fen:"-100"}]);
     assert.equal((await todayReport(db,api)).counterparties.find(x=>x.counterparty_type==="merchant").amount_fen,"0");
     const [sheet] = await generate();
-    assert.equal(sheet.total_fen,"-614");
+    assert.equal(sheet.total_fen,mode==="paidDebit"?"-514":"-614");
+    if (mode==="paidDebit") assert.deepEqual(await db.many(
+      "SELECT amount_fen FROM finance_lines JOIN settlement_entries ON entry_id=id WHERE sheet_id=$1",[sheet.id]),
+      [{amount_fen:"-514"}]);
     for (const status of ["approved","settled_mock"]) await api(admin,root+"review",{sheetId:sheet.id,status,reason});
   } else {
     assert.deepEqual(await generate(),[]);
@@ -757,4 +770,47 @@ test("A07 legacy trip task mismatch "+change, async t => {
   await upgradeIdentity(db);
   assertNoDailyPayable(await todayReport(db,api),"runner","runner_payable");
   assert.deepEqual(await db.many("SELECT frozen FROM finance_holds JOIN settlement_entries ON entry_id=id WHERE entry_type='runner_payable'"),[{frozen:true}]);
+});
+
+for (const pending of [false,true]) test("A07 completed batch survives full refund, pending="+pending, async t => {
+  const { db,api,order,trip,config } = await fixture(t);
+  await config();
+  const ids = await paidBatch(order,2);
+  await trip(hot,ids);
+  const { week } = await db.one("SELECT date_trunc('week',now() AT TIME ZONE 'Asia/Shanghai')::date::text week");
+  const generate = async () => (await api(admin,root+"generate",{week,reason})).items.find(s=>s.owner_type==="runner");
+  const prior = pending && await generate();
+  const r = await api(buyer,"/orders/"+ids[0]+"/refund",{reason});
+  await api(admin,"/admin/refunds/"+r.refundId+"/approve",{reason});
+  assert.equal((await db.one("SELECT payment_status FROM orders WHERE id=$1",[ids[0]])).payment_status,"refunded");
+  const sheet = await generate();
+  if (pending) assert.equal(sheet.id,prior.id);
+  assert.equal(sheet.total_fen,"260");
+  for (const status of ["approved","settled_mock"]) {
+    assert.equal((await todayReport(db,api)).counterparties.find(x=>x.counterparty_type==="runner").amount_fen,"260");
+    await api(admin,root+"review",{sheetId:sheet.id,status,reason});
+  }
+});
+
+test("A07 weekly whitelist applies to generation, approval and mock payment", async t => {
+  const { db,api,order,trip,config } = await fixture(t);
+  await config();
+  await trip(hot,await paidBatch(order,1));
+  await db.query(`INSERT INTO settlement_entries(id,business_ref_type,business_ref_id,channel,
+    counterparty_type,counterparty_id,entry_type,amount_fen,settlement_key,status)
+    SELECT party||kind,'merchant_order',id,channel,party,
+      CASE WHEN party='merchant' THEN merchant_id ELSE 'run_demo_001' END,
+      kind,300,party||kind,'recorded' FROM merchant_orders
+    CROSS JOIN unnest(ARRAY['merchant','runner']) party
+    CROSS JOIN unnest(ARRAY['delivery_fee_income','product_income','membership_income','refund','discount','compensation']) kind`);
+  const { week } = await db.one("SELECT date_trunc('week',now() AT TIME ZONE 'Asia/Shanghai')::date::text week");
+  const { items } = await api(admin,root+"generate",{week,reason});
+  assert.deepEqual(items.map(s=>s.total_fen).sort(),["150","614"]);
+  const merchant = items.find(s=>s.owner_type==="merchant").id;
+  const rider = items.find(s=>s.owner_type==="runner").id;
+  const review = (sheetId,status,code) => api(admin,root+"review",{sheetId,status,reason},code);
+  await review(rider,"approved");
+  await db.query("INSERT INTO finance_lines VALUES ('merchantdelivery_fee_income',$1),('runnerrefund',$2)",[merchant,rider]);
+  await review(merchant,"approved",409);
+  await review(rider,"settled_mock",409);
 });

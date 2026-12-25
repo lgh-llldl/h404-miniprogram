@@ -217,7 +217,7 @@ async function modify(tx, actor, action, b, requestId) {
       AND NOT EXISTS (
         SELECT FROM settlement_entries p WHERE e.business_ref_type='merchant_order'
         AND p.business_ref_type=e.business_ref_type AND p.business_ref_id=e.business_ref_id
-        AND p.entry_type IN ('goods_payable','reversal')
+        AND p.entry_type IN ('goods_payable','reversal') AND p.status='recorded'
         AND p.created_at >= ($1::date+7)::timestamp AT TIME ZONE 'Asia/Shanghai'
         AND NOT EXISTS(SELECT FROM active_lines WHERE entry_id=p.id))
       GROUP BY 1,2`,
@@ -253,7 +253,9 @@ async function modify(tx, actor, action, b, requestId) {
     if (
       await tx.one(
         `SELECT 1 FROM finance_available e JOIN active_lines l ON l.entry_id=e.id
-      WHERE l.sheet_id=$1 AND NOT available LIMIT 1`,
+      JOIN finance_sheets s ON s.id=l.sheet_id
+      WHERE l.sheet_id=$1 AND (available IS NOT TRUE OR
+        (e.counterparty_type,e.counterparty_id) IS DISTINCT FROM (s.owner_type,s.owner_id)) LIMIT 1`,
         [old.id],
       )
     )

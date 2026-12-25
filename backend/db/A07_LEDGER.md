@@ -4,7 +4,7 @@
 
 ## 数据和事务
 
-按 README_PG.md 执行 npm run migrate，完整范围为 0001–0014。0008 增加历史状态过滤与异常裁决，0009 增加应付身份映射和任务保护。0006_ledger 扩展 settlement_entries，新增 agreed_prices、finance_sheets、finance_lines、finance_balance 及入账函数和触发器。0007_finance_guards 独立增加人工冻结表 finance_holds、可结算视图 finance_available、审计、已完成批次保护和累计退款冲销。0006 按 order、merchant_order、trip、payment、refund、membership_purchase 回填历史业务频道。支付和退款沿关联订单或会员购买记录取值。未知或冲突来源报错并回滚，错误包含流水 ID，须核实来源后重试。不会自动重建升级前的支付历史。
+按 README_PG.md 执行 npm run migrate，完整范围为 0001–0015。0008 增加历史状态过滤与异常裁决，0009 增加应付身份映射和任务保护。0006_ledger 扩展 settlement_entries，新增 agreed_prices、finance_sheets、finance_lines、finance_balance 及入账函数和触发器。0007_finance_guards 独立增加人工冻结表 finance_holds、可结算视图 finance_available、审计、已完成批次保护和累计退款冲销。0006 按 order、merchant_order、trip、payment、refund、membership_purchase 回填历史业务频道。支付和退款沿关联订单或会员购买记录取值。未知或冲突来源报错并回滚，错误包含流水 ID，须核实来源后重试。不会自动重建升级前的支付历史。
 
 流水金额用 bigint 整数分，API 超出 JS 安全整数范围时返回十进制字符串。settlement_key 保持唯一，历史键格式不作假设。每次更正追加新行，禁止更新和删除流水。新流水 status 为 recorded，审核状态以 finance_lines 关联的 finance_sheets 为准。active_lines 仅保留有效关联，管理端串行生成，每条流水只入一张有效单，作废历史明细保留。账本是分类流水，收入和应付分开看。每日汇总按上海时区入账日，缺失分类按零处理。聚合及结算单总额由 pg 返回十进制整数字符串以避免精度损失。
 
@@ -58,11 +58,11 @@ audit_logs 中 finance.* 保留管理员 actor_id、created_at、summary 原因�
 
 ## 首轮修复验证与回滚
 
-隔离库已验证从 0001 到 0014 的迁移，以及非空历史行回填和未知来源拒绝。详见 A07_TEST_REPORT.md。0006–0009 尚未发布，已应用旧校验和的环境应保留原 schema，在独立 schema 重建验证。回滚时恢复迁移前备份并配套恢复代码，不改写迁移校验记录。
+隔离库已验证从 0001 到 0015 的迁移，以及非空历史行回填和未知来源拒绝。详见 A07_TEST_REPORT.md。0006–0009 尚未发布，已应用旧校验和的环境应保留原 schema，在独立 schema 重建验证。回滚时恢复迁移前备份并配套恢复代码，不改写迁移校验记录。
 
 ## 第二轮修复与迁移 0008_finance_review
 
-0008 在 0007 基础上增加以下规则，当前升级还需应用 0009 至 0014。仅 recorded 可进入结算候选，历史 paid_mock、void、approved、pending_review 保留原状态供核对，人工解冻也不能放行。未入单商家应付与冲销以两者较晚入账时间判断周截止，作废后重开同样处理。
+0008 在 0007 基础上增加以下规则，当前升级还需应用 0009 至 0015。仅 recorded 可进入结算候选，历史 paid_mock、void、approved、pending_review 保留原状态供核对，人工解冻也不能放行。未入单商家应付与冲销以两者较晚入账时间判断周截止，作废后重开同样处理。
 
 部分退款允许活动订单继续接单、拒单、超时处理、出餐、核销及配送。商家应付仍冻结，待确认责任分摊。指定 refundFen 时，refund.approve 在 before_diff.amountFen 保存申请额，在 after_diff.amountFen 和 deltaFen 保存审批额及审批额减申请额。管理端日报的 counterparties 按频道、主体类型和主体 ID 汇总商家和跑腿应付、冲销及补偿，排除 void，金额为有符号十进制分字符串。
 
@@ -103,3 +103,11 @@ refund.approve 的 audit_logs.refund_amounts 记录 requestedFen、approvedFen�
 仅同一子单全部有效原应付和冲销经核验且净额为零时豁免履约条件。余额非零仍需已送达、已支付、已出餐且无正常退款冻结。reverse_goods 仅补冲正余额，按 INSERT RETURNING 将新流水 ID 写入 balance_reversals。两笔冲销仅在其中一笔有系统补冲来源且合计完全冲平时通过，迁移时已有的多笔冲销继续隔离。日报与周结算共用核验结果。金额为整数分，无新增抽佣规则或接口变更，live_settlement 保持关闭。
 
 0014_balance_plan 将已核验的净零子单按查询一次性分组，避免对每条流水重复核验全部冲销。0013 已在指定库应用，采用独立增量迁移保留校验和。升级前停写并备份，回滚时恢复配套数据库备份和代码。
+
+## 第七轮修复与迁移 0015_settlement_eligibility
+
+指定隔离库已应用 0014。0015 仅替换 verified_payables 和 finance_available，保留已有迁移校验和，无 API 变更。已完成行程按锁价、任务送达状态、订单数、跑腿、频道、校区和已有锁定清单核验。售后全退将订单改为 cancelled，不改变已送达任务的劳动报酬。日报和周结算共用该证据。
+
+生成、审核和模拟结算均检查 finance_available。商家仅计入匹配商家的 goods_payable 和核验通过的 reversal。跑腿仅计入匹配行程和跑腿的 runner_payable，含异常裁决。两类主体的补偿均须匹配已模拟结算的原流水、结算单主体、频道及 finance.adjust 审计金额和引用。当前跑腿负向调整通过负数 compensation 记录，商品 reversal 不能冲减跑腿。审核与模拟结算另核对每行主体和单头。
+
+同子单的 void 冲销不参与阻塞或周截止判断。已核验且主体和频道一致的 paid_mock 原应付与部分冲销仅用于核算余额，后续只结算 recorded 补冲。0015 不回填早期版本已隔离的历史数据。回滚使用升级前备份及对应代码。
