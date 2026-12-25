@@ -440,7 +440,7 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
       await tx.query(`UPDATE runner_trips SET status='exception',updated_at=now(),version=version+1
         WHERE status='locked' AND id IN (SELECT trip_id FROM delivery_tasks WHERE order_id=$1)`, [r.order_id]);
       await tx.query(`UPDATE delivery_tasks SET status='cancelled',updated_at=now(),version=version+1
-        WHERE order_id=$1 AND status='unassigned'`, [r.order_id]);
+        WHERE order_id=$1 AND status IN ('unassigned','assigned','picked_up','delivering','exception')`, [r.order_id]);
       if (!provided) await settle(tx, r.order_id, "release", requestId);
     }
     return notifyRefund(tx, done, requestId);

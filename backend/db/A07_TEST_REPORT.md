@@ -4,16 +4,16 @@
 
 |目录|执行命令|实际结果|
 |---|---|---|
-|backend/db|npm run migrate && npm test|0001–0010 已应用，171 tests，171 pass，0 fail，0 skipped，0 cancelled，51950.57 ms|
+|backend/db|npm run migrate && npm test|0001–0014 已应用，191 tests，191 pass，0 fail，0 skipped，0 cancelled，35003.753781 ms|
 |backend/mock|npm run check:sql && npm run check:contracts && npm test|sql migration check ok，openapi yaml parse ok，contract files ok，contract tests ok|
 |backend/mock|node tests/membership.test.js|5 组 PASS，membership tests ok|
 |仓库根|node scripts/smoke.js && node scripts/vip.js && node scripts/cart-checkout.js && node scripts/store.js|全部通过，VIP 5 组、购物车 9 组、门店 8 组 PASS|
 |仓库根|git diff --check|无输出|
 |仓库根|git diff --exit-code origin/main -- backend/db/migrations/0001_init.sql backend/db/migrations/0002_combined_membership.sql backend/db/migrations/0003_persistence_guards.sql backend/db/migrations/0004_quote_snapshot.sql backend/db/migrations/0005_auth.sql|退出码 0，无差异|
 
-原 139 项全部通过。tests/migration.test.js 的固定版本列表和 tests/guards.test.js 的迁移失败后 pending 数组随新增五版更新。首次回归暴露后者仍按五版断言，已补齐。未修改原业务测试断言。
+原 139 项全部通过。tests/migration.test.js 的固定版本列表和 tests/guards.test.js 的迁移失败后 pending 数组随新增七版更新。首次回归暴露后者仍按五版断言，已补齐。未修改原业务测试断言。
 
-tests/a07_ledger.test.js 共 26 项，全套回归中 26 项通过，另有 guards.test.js 的 A07 历史引用测试通过。
+tests/a07_ledger.test.js 共 39 项，全套回归中 39 项通过，另有 guards.test.js 的 A07 历史引用测试通过。
 
 1. 跨店支付并发回调、缺价补录、跨店计一次、日报、并发生成与审核、重复登记、SIGKILL 子服务重启后读回流水、价格和结算单、越权与停用、审计字段。
 2. 双业务月卡分别入账及退款。
@@ -84,3 +84,31 @@ tests/a07_ledger.test.js 共 26 项，全套回归中 26 项通过，另有 guar
 |L1、L2|统一任务开放及锁定报价说明，历史跑腿异常分场景测试。|
 
 仅隔离模拟验证，未进行真实资金操作、发布或独立复审。
+
+## 独立审计第五轮修复
+
+指定隔离库已有 0010，保留原校验和并增量应用 0011。首次全量 178/179 通过，新增 paid_mock 回归在审核环节返回 409。原因是原应付没有 A07 明细，冲销入单后被误判为跨单冲突。增量应用 0012 后单跑 legacy merchant paid_mock 通过，最终全量结果见顶部。重新执行 Mock、契约和根目录检查均通过。查询 feature_gates 确认 live_settlement=false，其余五项正式能力也关闭。
+
+|发现|回归覆盖|
+|---|---|
+|B1|孤立、重复、超额、主体错配、频道错配逐条冻结，普通解冻返回 409，删除冻结行仍不出单。合法历史冲销生成 −614 分结算单。|
+|M1|分别在 assigned、picked_up、delivering 经顾客申请和管理员审批全退。任务取消，三单行程转异常，锁价 330 分及快照不变。提前裁决返回 409，其余两任务经数据库推进至送达后裁决 301 分成功。|
+|M2|平台分类与主体合计同时排除重复商家应付、未完成或金额错误及重复跑腿应付、隔离冲销。有效原应付仍计 614 分。|
+|L1|全退后 −614 分冲销经 approved、settled_mock，次周无重复商家单，原流水保持 paid_mock。|
+
+仅隔离模拟验证，未执行真实支付、转账、结算、发布或新一轮独立审计。
+
+## 第六轮审计回归
+
+隔离库从 0012 增量应用 0013、0014。首次迁移尝试因重复添加已有列失败，移除重复语句后重跑成功。0013 的关联查询开销较高，0014 改为集中计算净零子单。前次全量 189/191 通过，失败项为已送达任务不能使用空跑腿的测试夹具及迁移回滚断言的版本数。改用另一名有效跑腿并更新待应用版本数后重新全量执行。
+
+|发现|验证内容|
+|---|---|
+|B1|614 分原应付与 −100 分历史冲销在未送达、部分退款、异常时均不出单。未送达场景完成履约后出单 514 分。|
+|B2|负原应付和子单频道不符均拒绝普通解冻，清除冻结行仍不进入日报分类、主体汇总或结算。|
+|M1|paid_mock 原应付经历史 −100 分及全退补冲 −514 分，日报主体净额为零，−614 分通过审核和模拟结算。|
+|M2|exception 任务全退后取消，其他任务未终结时拒绝裁决，送达后允许裁决。|
+|M3|无任务、任务未送达、跑腿或频道错配、缺少一单的历史行程均无法结算，正常行程仍计入日报。|
+|L1|614 分原应付对应 −100 和 −200 分两笔历史冲销，即使累计未超额也同时隔离。|
+
+重新执行 Mock、契约、会员及根目录脚本，结果见顶部。0001–0005 与 origin/main 一致，六项正式能力关闭。未执行独立复审、真实资金操作或发布。

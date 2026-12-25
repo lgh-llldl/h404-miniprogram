@@ -47,9 +47,9 @@ async function read(tx, auth, action, q) {
     return {
       counterparties: await tx.many(
         `SELECT channel,counterparty_type,counterparty_id,sum(amount_fen) amount_fen
-         FROM settlement_entries WHERE counterparty_type IN ('merchant','runner')
+         FROM report_entries WHERE counterparty_type IN ('merchant','runner')
          AND entry_type IN ('goods_payable','runner_payable','reversal','compensation')
-         AND status<>'void' AND created_at >= $1::date::timestamp AT TIME ZONE 'Asia/Shanghai'
+         AND created_at >= $1::date::timestamp AT TIME ZONE 'Asia/Shanghai'
          AND created_at < ($1::date+1)::timestamp AT TIME ZONE 'Asia/Shanghai' GROUP BY 1,2,3`,
         [day],
       ),
@@ -59,8 +59,8 @@ async function read(tx, auth, action, q) {
       sum(amount_fen) amount_fen,
       sum(amount_fen) FILTER(WHERE entry_type='refund' AND snapshot->>'source'='goods') goods_refund_fen,
       sum(amount_fen) FILTER(WHERE entry_type='refund' AND snapshot->>'source'='membership') membership_refund_fen,
-      sum(amount_fen) FILTER(WHERE entry_type='refund' AND snapshot->>'source'='exception') exception_refund_fen FROM settlement_entries
-      WHERE status<>'void' AND created_at >= $1::date::timestamp AT TIME ZONE 'Asia/Shanghai'
+      sum(amount_fen) FILTER(WHERE entry_type='refund' AND snapshot->>'source'='exception') exception_refund_fen FROM report_entries
+      WHERE created_at >= $1::date::timestamp AT TIME ZONE 'Asia/Shanghai'
       AND created_at < ($1::date+1)::timestamp AT TIME ZONE 'Asia/Shanghai' GROUP BY 1,2`,
         [day],
       ),
@@ -95,6 +95,8 @@ async function modify(tx, actor, action, b, requestId) {
     const trip = await tx.one("SELECT * FROM runner_trips WHERE id=$1 FOR UPDATE", [b.tripId]);
     if (!trip || trip.status !== "exception" || !trip.locked_tasks)
       fail("ORDER_STATE_CONFLICT", "需要待处理的锁定异常行程");
+    if (await tx.one("SELECT id FROM delivery_tasks WHERE trip_id=$1 AND status NOT IN ('delivered','cancelled') LIMIT 1", [trip.id]))
+      fail("ORDER_STATE_CONFLICT", "行程内任务须先送达或取消", 409);
     const decision = { tripId: trip.id, originalFen: trip.reward_fen, approvedFen: b.approvedFen };
     const posted = await tx.one(
       `INSERT INTO settlement_entries(id,business_ref_type,business_ref_id,channel,entry_type,amount_fen,
@@ -113,14 +115,14 @@ async function modify(tx, actor, action, b, requestId) {
     const entry = await tx.one(
       `SELECT e.*,s.status sheet_status FROM finance_available e
       LEFT JOIN active_lines l ON l.entry_id=e.id LEFT JOIN finance_sheets s ON s.id=l.sheet_id
-      WHERE e.id=$1 AND e.entry_type IN ('runner_payable','goods_payable','compensation')`,
-      [b.entryId],
+      WHERE e.id=$1 AND (e.entry_type IN ('runner_payable','goods_payable','compensation') OR ($2 AND e.entry_type='reversal'))`,
+      [b.entryId, action === "hold"],
     );
     validate(entry);
     if (action === "hold") {
       validate(typeof b.frozen === "boolean" && entry.sheet_status !== "settled_mock");
       if (!b.frozen && entry.entry_type !== "compensation" &&
-          !await tx.one("SELECT id FROM verified_payables WHERE id=$1", [entry.id]))
+          !await tx.one("SELECT id FROM verified_postings WHERE id=$1", [entry.id]))
         fail("ORDER_STATE_CONFLICT", "重复或异常应付不能通过普通解冻解除", 409);
       const prior = await tx.one("SELECT * FROM finance_holds WHERE entry_id=$1", [entry.id]);
       const row = await tx.one(

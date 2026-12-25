@@ -4,7 +4,7 @@
 
 ## 数据和事务
 
-按 README_PG.md 执行 npm run migrate，完整范围为 0001–0010。0008 增加历史状态过滤与异常裁决，0009 增加应付身份映射和任务保护。0006_ledger 扩展 settlement_entries，新增 agreed_prices、finance_sheets、finance_lines、finance_balance 及入账函数和触发器。0007_finance_guards 独立增加人工冻结表 finance_holds、可结算视图 finance_available、审计、已完成批次保护和累计退款冲销。0006 按 order、merchant_order、trip、payment、refund、membership_purchase 回填历史业务频道。支付和退款沿关联订单或会员购买记录取值。未知或冲突来源报错并回滚，错误包含流水 ID，须核实来源后重试。不会自动重建升级前的支付历史。
+按 README_PG.md 执行 npm run migrate，完整范围为 0001–0014。0008 增加历史状态过滤与异常裁决，0009 增加应付身份映射和任务保护。0006_ledger 扩展 settlement_entries，新增 agreed_prices、finance_sheets、finance_lines、finance_balance 及入账函数和触发器。0007_finance_guards 独立增加人工冻结表 finance_holds、可结算视图 finance_available、审计、已完成批次保护和累计退款冲销。0006 按 order、merchant_order、trip、payment、refund、membership_purchase 回填历史业务频道。支付和退款沿关联订单或会员购买记录取值。未知或冲突来源报错并回滚，错误包含流水 ID，须核实来源后重试。不会自动重建升级前的支付历史。
 
 流水金额用 bigint 整数分，API 超出 JS 安全整数范围时返回十进制字符串。settlement_key 保持唯一，历史键格式不作假设。每次更正追加新行，禁止更新和删除流水。新流水 status 为 recorded，审核状态以 finance_lines 关联的 finance_sheets 为准。active_lines 仅保留有效关联，管理端串行生成，每条流水只入一张有效单，作废历史明细保留。账本是分类流水，收入和应付分开看。每日汇总按上海时区入账日，缺失分类按零处理。聚合及结算单总额由 pg 返回十进制整数字符串以避免精度损失。
 
@@ -58,11 +58,11 @@ audit_logs 中 finance.* 保留管理员 actor_id、created_at、summary 原因�
 
 ## 首轮修复验证与回滚
 
-隔离库已验证从 0001 到 0010 的迁移，以及非空历史行回填和未知来源拒绝。详见 A07_TEST_REPORT.md。0006–0009 尚未发布，已应用旧校验和的环境应保留原 schema，在独立 schema 重建验证。回滚时恢复迁移前备份并配套恢复代码，不改写迁移校验记录。
+隔离库已验证从 0001 到 0014 的迁移，以及非空历史行回填和未知来源拒绝。详见 A07_TEST_REPORT.md。0006–0009 尚未发布，已应用旧校验和的环境应保留原 schema，在独立 schema 重建验证。回滚时恢复迁移前备份并配套恢复代码，不改写迁移校验记录。
 
 ## 第二轮修复与迁移 0008_finance_review
 
-0008 在 0007 基础上增加以下规则，当前升级还需应用 0009 和 0010。仅 recorded 可进入结算候选，历史 paid_mock、void、approved、pending_review 保留原状态供核对，人工解冻也不能放行。未入单商家应付与冲销以两者较晚入账时间判断周截止，作废后重开同样处理。
+0008 在 0007 基础上增加以下规则，当前升级还需应用 0009 至 0014。仅 recorded 可进入结算候选，历史 paid_mock、void、approved、pending_review 保留原状态供核对，人工解冻也不能放行。未入单商家应付与冲销以两者较晚入账时间判断周截止，作废后重开同样处理。
 
 部分退款允许活动订单继续接单、拒单、超时处理、出餐、核销及配送。商家应付仍冻结，待确认责任分摊。指定 refundFen 时，refund.approve 在 before_diff.amountFen 保存申请额，在 after_diff.amountFen 和 deltaFen 保存审批额及审批额减申请额。管理端日报的 counterparties 按频道、主体类型和主体 ID 汇总商家和跑腿应付、冲销及补偿，排除 void，金额为有符号十进制分字符串。
 
@@ -82,6 +82,24 @@ audit_logs 中 finance.* 保留管理员 actor_id、created_at、summary 原因�
 
 已应用 0009 的库保留原校验记录，备份并停写后先迁移再更新服务。0010 将重复或无法核实的历史应付保留在 payable_sources 中，清空对应 original_id，保留原始账本。verified_payables 持续核对唯一身份、主体、行程锁定、完成或裁决依据和金额。普通解冻此类异常返回 409，即使删除冻结行也不能出单。正常人工冻结仍可解除。此轮未新增历史争议裁决入口。
 
-历史 paid_mock 商家应付本身不再出单，同主体同频道的合法冲销可单独入单一次。全额退款取消订单时，关联 locked 行程立即进入 exception，保留锁定任务和报价，管理员可用 resolve 裁决。completed 和 resolved 不改报酬。
+历史 paid_mock 商家应付本身不再出单，同主体同频道的合法冲销可单独入单一次。全额退款取消订单时，关联 locked 行程立即进入 exception，保留锁定任务和报价，全部任务送达或取消后管理员可用 resolve 裁决。completed 和 resolved 不改报酬。
 
 refund.approve 的 audit_logs.refund_amounts 记录 requestedFen、approvedFen、deltaFen（批准减申请），默认全退差额为零，原 before_diff 和 after_diff 结构保持兼容。隔离验证结果见 A07_TEST_REPORT.md。
+
+## 第五轮修复与迁移 0011_reversal_review、0012_paid_mock_review
+
+已应用 0010 的隔离库保留校验记录，停写备份后增量迁移。历史非 void 冲销必须匹配经核实且非 void 的商家原应付。检查子单、主体类型及 ID、频道、负值和累计扣款上限。一个子单存在多笔有效状态的冲销时全部隔离，不猜测哪笔有效。quarantined_reversals 记录历史异常 ID，finance_holds 同时冻结。后补原应付或清除人工冻结均不能放行，普通解冻返回 409。生成、审核和模拟结算持续核验，异常冲销也阻止同子单原应付单独出单。
+
+日报 items 和 counterparties 共同读取 report_entries，排除 void、未经核实的应付及异常冲销。已核实但人工冻结的金额仍计入日报。原始账本保留全部记录。
+
+累计全退在同一事务取消 unassigned、assigned、picked_up 和 delivering 任务。锁定行程转 exception，保留原任务和报价快照。其余任务可继续配送。只要行程仍有未送达且未取消的任务，resolve 返回 409，不生成跑腿应付。全部任务送达或取消后再裁决。
+
+0012 修正审核阶段的关联单据判断。历史 paid_mock 原应付没有 A07 明细时，允许已核验的冲销单独审核和模拟登记。原应付状态不变，冲销不会跨周重复入单。已有关联单据时继续检查单据状态。
+
+## 第六轮修复与迁移 0013_posting_evidence
+
+指定隔离库已应用 0012，保留其校验和并增量升级。商家原应付必须非负且频道与子单一致。已完成行程按非取消任务核验送达状态、顾客订单送达状态、跑腿、频道和校区，去重订单数须等于锁价单数，有任务快照时还须逐项匹配。历史证据不足的原应付保留流水、冻结并清空 payable_sources.original_id，保留身份待复核，普通解冻不能恢复资格。异常行程继续走管理员裁决，全退同时取消 exception 任务。
+
+仅同一子单全部有效原应付和冲销经核验且净额为零时豁免履约条件。余额非零仍需已送达、已支付、已出餐且无正常退款冻结。reverse_goods 仅补冲正余额，按 INSERT RETURNING 将新流水 ID 写入 balance_reversals。两笔冲销仅在其中一笔有系统补冲来源且合计完全冲平时通过，迁移时已有的多笔冲销继续隔离。日报与周结算共用核验结果。金额为整数分，无新增抽佣规则或接口变更，live_settlement 保持关闭。
+
+0014_balance_plan 将已核验的净零子单按查询一次性分组，避免对每条流水重复核验全部冲销。0013 已在指定库应用，采用独立增量迁移保留校验和。升级前停写并备份，回滚时恢复配套数据库备份和代码。
