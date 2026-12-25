@@ -7,10 +7,9 @@ function fail(code, message, status = 409) {
 }
 
 // Validate SKU and merchant facts again when the customer submits a quote.
-function calculate(state, userId, body, member, available) {
+function calculate(state, userId, body, member, available, plan = plans[body.channel], couponFen = body.couponId === "c2" ? 200 : 0) {
   const { channel, addressId, couponId = null, noodleQty = 0, buyPass = false } = body;
   if (!Object.hasOwn(plans, channel) || typeof channel !== "string") fail("CHANNEL_MISMATCH", "业务频道无效", 400);
-  const plan = plans[channel];
   if (addressId !== "addr_demo_001" || !Array.isArray(body.items) || !body.items.length || body.items.length > 200 ||
       typeof buyPass !== "boolean" || (body.passId && body.passId !== plan.passId)) {
     fail("VALIDATION_ERROR", "地址、商品或月卡无效", 400);
@@ -51,7 +50,7 @@ function calculate(state, userId, body, member, available) {
   const benefit = !!member || buyPass;
   const minimumSubtotalFen = benefit ? plan.memberMinSubtotalFen : plan.minSubtotalFen;
   const shortfallFen = Math.max(0, minimumSubtotalFen - subtotalFen);
-  const discountFen = couponId === "c2" ? Math.min(200, subtotalFen) : 0;
+  const discountFen = Math.min(couponFen, subtotalFen);
   const deliveryFeeFen = benefit ? plan.memberDeliveryFeeFen : plan.deliveryFeeFen;
   const unit = plan.noodleServiceFeeFen || 0;
   const memberFree = Math.min(noodleQty, member ? available : plan.noodleFreeUsesPerPeriod || 0);
@@ -67,7 +66,7 @@ function calculate(state, userId, body, member, available) {
     deliveryFeeFen, noodleQty, noodleFreeQty, noodlePaidQty, noodleServiceFeeFen,
     minimumSubtotalFen, shortfallFen, eligible: !shortfallFen && !left,
     memberActive: !!member, membershipId: member ? member.membershipId : null,
-    remainingFreeNoodleUses: available, merchantCount: merchants.size, pricingRevision: 1,
+    remainingFreeNoodleUses: available, merchantCount: merchants.size, pricingRevision: plan.ruleVersion ?? 1,
     passId: plan.passId, buyPass, passPriceFen: plan.priceFen, passFen,
     deliverySavingFen: plan.deliveryFeeFen - deliveryFeeFen, noodleSavingFen: noodleFreeQty * unit,
     normalTotalFen, memberTotalFen, goodsTotalFen, totalFen: goodsTotalFen + passFen
