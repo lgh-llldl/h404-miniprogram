@@ -4,14 +4,14 @@
 
 |目录|执行命令|实际结果|
 |---|---|---|
-|backend/db|npm run migrate && npm test|0001–0009 已应用，166 tests，166 pass，0 fail，0 skipped，0 cancelled，25607.42 ms|
+|backend/db|npm run migrate && npm test|0001–0010 已应用，171 tests，171 pass，0 fail，0 skipped，0 cancelled，51950.57 ms|
 |backend/mock|npm run check:sql && npm run check:contracts && npm test|sql migration check ok，openapi yaml parse ok，contract files ok，contract tests ok|
 |backend/mock|node tests/membership.test.js|5 组 PASS，membership tests ok|
 |仓库根|node scripts/smoke.js && node scripts/vip.js && node scripts/cart-checkout.js && node scripts/store.js|全部通过，VIP 5 组、购物车 9 组、门店 8 组 PASS|
 |仓库根|git diff --check|无输出|
 |仓库根|git diff --exit-code origin/main -- backend/db/migrations/0001_init.sql backend/db/migrations/0002_combined_membership.sql backend/db/migrations/0003_persistence_guards.sql backend/db/migrations/0004_quote_snapshot.sql backend/db/migrations/0005_auth.sql|退出码 0，无差异|
 
-原 139 项全部通过。tests/migration.test.js 的固定版本列表和 tests/guards.test.js 的迁移失败后 pending 数组随新增四版更新。首次回归暴露后者仍按五版断言，已补齐。未修改原业务测试断言。
+原 139 项全部通过。tests/migration.test.js 的固定版本列表和 tests/guards.test.js 的迁移失败后 pending 数组随新增五版更新。首次回归暴露后者仍按五版断言，已补齐。未修改原业务测试断言。
 
 tests/a07_ledger.test.js 共 26 项，全套回归中 26 项通过，另有 guards.test.js 的 A07 历史引用测试通过。
 
@@ -28,7 +28,7 @@ tests/a07_ledger.test.js 共 26 项，全套回归中 26 项通过，另有 guar
 
 ## 独立审计第一轮修复
 
-指定隔离库原 public 已应用旧版 0006 和 0007，订单及账本均为零行。保留为 a07_before_round1，新 public 从 0001 迁移并复跑校验。查询 feature_gates 确认 live_settlement=false。首次定向测试缺少 runners.status，已修正夹具。首次全量回归发现默认审批审计结构变化，已限定仅显式指定金额时追加金额字段。顶部表格记录第三轮最终结果。
+指定隔离库原 public 已应用旧版 0006 和 0007，订单及账本均为零行。保留为 a07_before_round1，新 public 从 0001 迁移并复跑校验。查询 feature_gates 确认 live_settlement=false。首次定向测试缺少 runners.status，已修正夹具。首次全量回归发现默认审批审计结构变化，已限定仅显式指定金额时追加金额字段。顶部表格记录第四轮最终结果。
 
 |项|实际验证|
 |---|---|
@@ -70,3 +70,17 @@ tests/a07_ledger.test.js 共 26 项，全套回归中 26 项通过，另有 guar
 |L1、L2|完成且锁定时间、费率和金额一致的历史行程可结算，未完成且存在多条流水的行程冻结。账本说明和本报告统一至 0009。|
 
 仅验证隔离环境，无真实支付、转账、结算或发布。未执行生产数据迁移或新一轮独立审计。
+
+## 独立审计第四轮修复
+
+指定库已应用 0009，增量应用 0010 后重跑 migrate 全部显示 applied。查询 feature_gates 确认 live_settlement=false。完整结果见顶部表格。另跑 node --test --test-name-pattern='legacy|assigned order' tests/a07_ledger.test.js，7 项全过，已包含在全量计数中。
+
+|发现|回归结果|
+|---|---|
+|B1、M1|重复商家两条逐笔解冻均返回 409。单条未完成、单条金额不符、已完成重复跑腿分别验证。清除冻结行后仍不能出单。普通人工冻结和解冻通过。|
+|B2|三笔 assigned 订单锁价 330 分，顾客申请、管理审批后进入异常列表，报价和任务快照不变，裁决 301 分可结算。|
+|M2|历史 paid_mock 商家应付 614 分，全退后仅冲销 −614 分入单，重复生成返回同一单。|
+|M3|省略 refundFen，审批金额审计为申请 1700、批准 1700、差额 0 分，原状态断言通过。|
+|L1、L2|统一任务开放及锁定报价说明，历史跑腿异常分场景测试。|
+
+仅隔离模拟验证，未进行真实资金操作、发布或独立复审。

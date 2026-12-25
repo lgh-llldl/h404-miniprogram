@@ -4,7 +4,7 @@
 
 ## 数据和事务
 
-按 README_PG.md 执行 npm run migrate，完整范围为 0001–0009。0008 增加历史状态过滤与异常裁决，0009 增加应付身份映射和任务保护。0006_ledger 扩展 settlement_entries，新增 agreed_prices、finance_sheets、finance_lines、finance_balance 及入账函数和触发器。0007_finance_guards 独立增加人工冻结表 finance_holds、可结算视图 finance_available、审计、已完成批次保护和累计退款冲销。0006 按 order、merchant_order、trip、payment、refund、membership_purchase 回填历史业务频道。支付和退款沿关联订单或会员购买记录取值。未知或冲突来源报错并回滚，错误包含流水 ID，须核实来源后重试。不会自动重建升级前的支付历史。
+按 README_PG.md 执行 npm run migrate，完整范围为 0001–0010。0008 增加历史状态过滤与异常裁决，0009 增加应付身份映射和任务保护。0006_ledger 扩展 settlement_entries，新增 agreed_prices、finance_sheets、finance_lines、finance_balance 及入账函数和触发器。0007_finance_guards 独立增加人工冻结表 finance_holds、可结算视图 finance_available、审计、已完成批次保护和累计退款冲销。0006 按 order、merchant_order、trip、payment、refund、membership_purchase 回填历史业务频道。支付和退款沿关联订单或会员购买记录取值。未知或冲突来源报错并回滚，错误包含流水 ID，须核实来源后重试。不会自动重建升级前的支付历史。
 
 流水金额用 bigint 整数分，API 超出 JS 安全整数范围时返回十进制字符串。settlement_key 保持唯一，历史键格式不作假设。每次更正追加新行，禁止更新和删除流水。新流水 status 为 recorded，审核状态以 finance_lines 关联的 finance_sheets 为准。active_lines 仅保留有效关联，管理端串行生成，每条流水只入一张有效单，作废历史明细保留。账本是分类流水，收入和应付分开看。每日汇总按上海时区入账日，缺失分类按零处理。聚合及结算单总额由 pg 返回十进制整数字符串以避免精度损失。
 
@@ -29,7 +29,7 @@
 - 支付建子单并绑定明细后调用 price_store。按 SKU 取子单创建时有效的最新约定价乘数量，快照保留明细和版本。没有历史价格时，采用管理员首次补录的价格，提交前需确认适用于待补子单。缺任一价格则整张子单暂不产生金额，管理员在 unconfigured 看到缺价 SKU。配置时扫描该 SKU 的未记账子单并尝试补记。退款关闭恢复 paid 时也补记，missingPayables 列出未记账的候选明细。共享与排他事务锁协调支付和补价。无抽佣计算。
 - 商家正常应付须已付款、出餐、送达且无待处理或成功的普通退款。异常订单和部分退款冻结整单全部商家，不按比例猜测责任。累计全退、取消或拒单按子单追加一次全额冲销。未出单的原应付和冲销可成对净零入单。已模拟结算的冲销进入后续周期。出单后、模拟结算前若发生冲销，原单停止审核和结算，冲销也不会单独扣款，留待人工核查。人工解除冻结不能跳过业务冻结。管理员审核商品退款可选填 refundFen（正整数分，上限为本次申请金额），部分退款后再次申请按剩余金额建单，关闭后恢复原付款状态。
 - 先在 open 行程绑定任务，再进入 locked。锁定时按同业务、同校区、同跑腿的有效任务记录任务和订单映射、顾客单数、费率版本及报酬。配送完成时先将订单和任务标记 delivered，再将行程更新为 completed。仅按锁定报价入账。锁后取消、移出、替换或其他任务集合变化进入 exception，保留报价，管理员从 exceptions 查看，未自动裁定补偿。已完成后商品退款不追扣劳动报酬。
-- 第一版热食 150/260/330/400/450，小卖部 120/200/270/320/350。A06 开单事件沿用订单版本的预估值。已完成行程的计价字段和任务归属受数据库保护。
+- 第一版热食 150/260/330/400/450，小卖部 120/200/270/320/350。任务开放及事件使用当时频道最新单笔费率，行程锁定时按当时最新费率及实际单数报价。已完成行程的计价字段和任务归属受数据库保护。
 
 ## HTTP
 
@@ -58,11 +58,11 @@ audit_logs 中 finance.* 保留管理员 actor_id、created_at、summary 原因�
 
 ## 首轮修复验证与回滚
 
-隔离库已验证从 0001 到 0009 的迁移，以及非空历史行回填和未知来源拒绝。详见 A07_TEST_REPORT.md。0006–0009 尚未发布，已应用旧校验和的环境应保留原 schema，在独立 schema 重建验证。回滚时恢复迁移前备份并配套恢复代码，不改写迁移校验记录。
+隔离库已验证从 0001 到 0010 的迁移，以及非空历史行回填和未知来源拒绝。详见 A07_TEST_REPORT.md。0006–0009 尚未发布，已应用旧校验和的环境应保留原 schema，在独立 schema 重建验证。回滚时恢复迁移前备份并配套恢复代码，不改写迁移校验记录。
 
 ## 第二轮修复与迁移 0008_finance_review
 
-0008 在 0007 基础上增加以下规则，当前升级还需应用 0009。仅 recorded 可进入结算候选，历史 paid_mock、void、approved、pending_review 保留原状态供核对，人工解冻也不能放行。未入单商家应付与冲销以两者较晚入账时间判断周截止，作废后重开同样处理。
+0008 在 0007 基础上增加以下规则，当前升级还需应用 0009 和 0010。仅 recorded 可进入结算候选，历史 paid_mock、void、approved、pending_review 保留原状态供核对，人工解冻也不能放行。未入单商家应付与冲销以两者较晚入账时间判断周截止，作废后重开同样处理。
 
 部分退款允许活动订单继续接单、拒单、超时处理、出餐、核销及配送。商家应付仍冻结，待确认责任分摊。指定 refundFen 时，refund.approve 在 before_diff.amountFen 保存申请额，在 after_diff.amountFen 和 deltaFen 保存审批额及审批额减申请额。管理端日报的 counterparties 按频道、主体类型和主体 ID 汇总商家和跑腿应付、冲销及补偿，排除 void，金额为有符号十进制分字符串。
 
@@ -77,3 +77,11 @@ audit_logs 中 finance.* 保留管理员 actor_id、created_at、summary 原因�
 支付回调、退款申请、审批和渠道退款结果落库先取共享事务锁 (404,708)，补价取同一排他锁，再锁订单。审批在事务内取得幂等键后按用户、角色、会话顺序加锁并复核管理员身份，重放前同样检查。
 
 新配送任务取当前频道最新单笔跑腿费率，任务与 task_opened 事件共用报价。任务费率外键改指 runner_trip_fee_tiers，使用 NOT VALID 保留旧任务，不追溯校验历史版本。行程仍按锁定时的实际单数和当时有效费率取快照。completed 和 resolved 均禁止替换锁定任务、改动任务关联或删除行程。
+
+## 第四轮修复与迁移 0010_payable_review
+
+已应用 0009 的库保留原校验记录，备份并停写后先迁移再更新服务。0010 将重复或无法核实的历史应付保留在 payable_sources 中，清空对应 original_id，保留原始账本。verified_payables 持续核对唯一身份、主体、行程锁定、完成或裁决依据和金额。普通解冻此类异常返回 409，即使删除冻结行也不能出单。正常人工冻结仍可解除。此轮未新增历史争议裁决入口。
+
+历史 paid_mock 商家应付本身不再出单，同主体同频道的合法冲销可单独入单一次。全额退款取消订单时，关联 locked 行程立即进入 exception，保留锁定任务和报价，管理员可用 resolve 裁决。completed 和 resolved 不改报酬。
+
+refund.approve 的 audit_logs.refund_amounts 记录 requestedFen、approvedFen、deltaFen（批准减申请），默认全退差额为零，原 before_diff 和 after_diff 结构保持兼容。隔离验证结果见 A07_TEST_REPORT.md。

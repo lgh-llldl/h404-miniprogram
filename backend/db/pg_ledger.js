@@ -119,6 +119,9 @@ async function modify(tx, actor, action, b, requestId) {
     validate(entry);
     if (action === "hold") {
       validate(typeof b.frozen === "boolean" && entry.sheet_status !== "settled_mock");
+      if (!b.frozen && entry.entry_type !== "compensation" &&
+          !await tx.one("SELECT id FROM verified_payables WHERE id=$1", [entry.id]))
+        fail("ORDER_STATE_CONFLICT", "重复或异常应付不能通过普通解冻解除", 409);
       const prior = await tx.one("SELECT * FROM finance_holds WHERE entry_id=$1", [entry.id]);
       const row = await tx.one(
         `INSERT INTO finance_holds VALUES($1,$2)

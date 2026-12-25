@@ -437,6 +437,8 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
         WHERE business_type='merchant_order' AND status='pending'
         AND stage IN ('closed','sold_out','capacity','timeout','rejected')
         AND business_id IN (SELECT id FROM merchant_orders WHERE order_id=$1)`, [r.order_id]);
+      await tx.query(`UPDATE runner_trips SET status='exception',updated_at=now(),version=version+1
+        WHERE status='locked' AND id IN (SELECT trip_id FROM delivery_tasks WHERE order_id=$1)`, [r.order_id]);
       await tx.query(`UPDATE delivery_tasks SET status='cancelled',updated_at=now(),version=version+1
         WHERE order_id=$1 AND status='unassigned'`, [r.order_id]);
       if (!provided) await settle(tx, r.order_id, "release", requestId);
@@ -466,10 +468,11 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
     }
     const result = await finishRefund(tx, r, requestId);
     const { status } = await tx.one("SELECT status FROM refunds WHERE id=$1", [rid]);
-    await tx.query(`INSERT INTO audit_logs(id,actor_id,action,business_id,summary,request_id,before_diff,after_diff)
-      VALUES($1,$2,'refund.approve',$3,$4,$5,$6,$7)`, [
+    await tx.query(`INSERT INTO audit_logs(id,actor_id,action,business_id,summary,request_id,before_diff,after_diff,refund_amounts)
+      VALUES($1,$2,'refund.approve',$3,$4,$5,$6,$7,$8)`, [
         id("audit"), actor, rid, reason.trim(), requestId, refundFen === undefined ? { status: "pending" } : { status: "pending", amountFen: requestedFen },
         refundFen === undefined ? { status } : { status, amountFen: r.amount_fen, deltaFen: r.amount_fen - requestedFen },
+        { requestedFen, approvedFen: r.amount_fen, deltaFen: r.amount_fen - requestedFen },
       ]);
     return result;
   }

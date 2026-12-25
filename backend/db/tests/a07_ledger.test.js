@@ -489,18 +489,31 @@ test("A07 prior week reissue defers both legs of cross-week refund", async t => 
   await api(admin,root+"review",{sheetId:pair.id,status:"approved",reason});
 });
 
-for (const copies of [1, 2]) test("A07 upgrade legacy merchant keys x" + copies, async t => {
+async function upgradeIdentity(db) {
+  for (const file of (await require("../migrate").filesIn()).slice(8))
+    await db.withTransaction(tx => tx.query(file.sql));
+}
+
+for (const mode of ["single", "duplicate", "paid_mock"]) test("A07 upgrade legacy merchant " + mode, async t => {
+  const copies = mode === "duplicate" ? 2 : 1;
   const { api, db, config, order, trip } = await fixture(t, true);
   const ids = await paidBatch(order, 1);
   await trip(hot, ids);
   await db.query(`INSERT INTO settlement_entries(id,business_ref_type,business_ref_id,channel,
     counterparty_type,counterparty_id,entry_type,amount_fen,settlement_key,status)
-    SELECT 'old-'||n,'merchant_order',id,channel,'merchant',merchant_id,'goods_payable',614,'legacy-'||n,'recorded'
-    FROM merchant_orders CROSS JOIN generate_series(1,$1) n`, [copies]);
+    SELECT 'old-'||n,'merchant_order',id,channel,'merchant',merchant_id,'goods_payable',614,'legacy-'||n,$2
+    FROM merchant_orders CROSS JOIN generate_series(1,$1) n`, [copies, mode === "paid_mock" ? mode : "recorded"]);
   await db.query(`INSERT INTO settlement_entries(id,business_ref_type,business_ref_id,channel,
     counterparty_type,counterparty_id,entry_type,amount_fen,settlement_key,status)
     VALUES('void','trip','old-void','hot_food','runner','run_demo_001','runner_payable',330,'void','void')`);
-  await db.withTransaction(async tx => tx.query((await require("../migrate").filesIn())[8].sql));
+  await upgradeIdentity(db);
+  if (copies === 2) {
+    for (const entryId of ["old-1","old-2"]) {
+      await api(admin,root+"hold",{entryId,frozen:false,reason},409);
+      assert.deepEqual(await db.many("SELECT id FROM finance_available WHERE available AND id LIKE 'old-%'"),[]);
+    }
+    await db.query("DELETE FROM finance_holds WHERE entry_id LIKE 'old-%'");
+  }
   await config();
   await db.query("SELECT price_store(id) FROM merchant_orders");
   assert.equal((await db.many("SELECT FROM settlement_entries WHERE entry_type='goods_payable'")).length,copies);
@@ -510,12 +523,20 @@ for (const copies of [1, 2]) test("A07 upgrade legacy merchant keys x" + copies,
   assert.equal(daily.items.find(x=>x.category==="runner_payable").amount_fen,"150");
   assert.equal(daily.counterparties.find(x=>x.counterparty_type==="runner").amount_fen,"150");
   const sheets = await api(admin,root+"generate",{week,reason});
-  assert.deepEqual(sheets.items.filter(x=>x.owner_type==="merchant").map(x=>x.total_fen),copies===1?["614"]:[]);
+  assert.deepEqual(sheets.items.filter(x=>x.owner_type==="merchant").map(x=>x.total_fen),mode==="single"?["614"]:[]);
   const r = await api(buyer,"/orders/"+ids[0]+"/refund",{reason});
   await api(admin,"/admin/refunds/"+r.refundId+"/approve",{reason});
   await db.query("SELECT reverse_goods(id) FROM merchant_orders");
   assert.deepEqual(await db.one(`SELECT sum(amount_fen) net,count(*) FILTER(WHERE entry_type='reversal') reversals
     FROM settlement_entries WHERE business_ref_type='merchant_order'`),{net:"0",reversals:"1"});
+  if (mode === "paid_mock") {
+    const generate = async () => (await api(admin,root+"generate",{week,reason})).items.filter(x=>x.owner_type==="merchant");
+    const [sheet] = await generate();
+    assert.equal(sheet.total_fen,"-614");
+    assert.deepEqual((await generate()).map(x=>x.id),[sheet.id]);
+    assert.deepEqual(await db.many(`SELECT e.entry_type FROM active_lines l JOIN settlement_entries e
+      ON e.id=l.entry_id WHERE l.sheet_id=$1`,[sheet.id]),[{entry_type:"reversal"}]);
+  }
 });
 
 test("A07 task event and locked trip use the new runner revision", async t => {
@@ -576,4 +597,47 @@ test("A07 revoked session cannot replay an approved refund", async t => {
   assert.deepEqual(await approve(),{...JSON.parse(JSON.stringify(first)),replayed:true});
   await db.query("UPDATE sessions SET revoked_at=now() WHERE role_id=$1",[input.auth.roleId]);
   await assert.rejects(approve(),{code:"FORBIDDEN"});
+});
+
+for (const kind of ["unfinished","mismatch","duplicate"]) test("A07 legacy runner " + kind, async t => {
+  const { db, api } = await fixture(t,true);
+  // Recreate pre-0006 trips without invoking the newer automatic posting trigger.
+  await db.withTransaction(async tx => {
+    await tx.query("ALTER TABLE runner_trips DISABLE TRIGGER finance_trip");
+    await tx.query(`INSERT INTO runner_trips(id,runner_id,campus_id,channel,order_count,reward_fen,pricing_revision,status,locked_at)
+      VALUES('legacy','run_demo_001','campus_demo','hot_food',1,150,1,$1,now())`,
+      [kind==="unfinished"?"open":"completed"]);
+    await tx.query("ALTER TABLE runner_trips ENABLE TRIGGER finance_trip");
+  });
+  const ids = kind==="duplicate"?["one","two"]:["one"];
+  for (const id of ids) await db.query(`INSERT INTO settlement_entries(id,business_ref_type,business_ref_id,channel,
+    counterparty_type,counterparty_id,entry_type,amount_fen,settlement_key,status)
+    VALUES($1,'trip','legacy','hot_food','runner','run_demo_001','runner_payable',$2,$1,'recorded')`,
+    [id,kind==="mismatch"?151:150]);
+  await upgradeIdentity(db);
+  for (const entryId of ids) {
+    assert.equal((await db.one("SELECT frozen FROM finance_holds WHERE entry_id=$1",[entryId])).frozen,true);
+    await api(admin,root+"hold",{entryId,frozen:false,reason},409);
+  }
+  await db.query("DELETE FROM finance_holds");
+  const { week } = await db.one("SELECT date_trunc('week',now() AT TIME ZONE 'Asia/Shanghai')::date::text week");
+  assert.deepEqual((await api(admin,root+"generate",{week,reason})).items,[]);
+});
+
+test("A07 full refund of assigned order opens locked trip review and audits default amount", async t => {
+  const { db, api, order, ledger } = await fixture(t);
+  const ids = await paidBatch(order,3);
+  await db.query(`INSERT INTO runner_trips(id,runner_id,campus_id,channel,order_count,reward_fen,pricing_revision,status)
+    VALUES('batch','run_demo_001','campus_demo','hot_food',1,1,1,'open')`);
+  await db.query("UPDATE delivery_tasks SET trip_id='batch',runner_id='run_demo_001',status='assigned' WHERE order_id=ANY($1)",[ids]);
+  const locked = await db.one("UPDATE runner_trips SET status='locked' RETURNING locked_tasks,reward_fen");
+  assert.equal(locked.reward_fen,330);
+  const r = await api(buyer,"/orders/"+ids[0]+"/refund",{reason});
+  await api(admin,"/admin/refunds/"+r.refundId+"/approve",{reason});
+  const audit = await db.one("SELECT refund_amounts FROM audit_logs WHERE action='refund.approve' AND business_id=$1",[r.refundId]);
+  assert.deepEqual(audit.refund_amounts,{requestedFen:1700,approvedFen:1700,deltaFen:0});
+  assert.deepEqual(await db.one("SELECT locked_tasks,reward_fen FROM runner_trips WHERE status='exception'"),locked);
+  assert.deepEqual((await ledger()).exceptions.map(x=>x.id),["batch"]);
+  await api(admin,root+"resolve",{tripId:"batch",approvedFen:301,reason});
+  assert.deepEqual(await db.many("SELECT amount_fen FROM finance_available WHERE available AND entry_type='runner_payable'"),[{amount_fen:"301"}]);
 });
