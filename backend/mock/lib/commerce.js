@@ -144,6 +144,7 @@ function commerce(state, { id, emit, releasePaidOrder, requestId }) {
   }
 
   function createOrder(userId, body) {
+    require("./remarks").validateRemark(body.remark, fail);
     const q = state.quotes.get(body.quoteId);
     if (!q || q.pricing.userId !== userId) fail("NOT_FOUND", "报价不存在", 404);
     if (Date.parse(q.expiresAt) <= Date.now()) fail("QUOTE_EXPIRED", "报价已过期，请重新确认");
@@ -154,6 +155,7 @@ function commerce(state, { id, emit, releasePaidOrder, requestId }) {
     if (JSON.stringify(fresh) !== JSON.stringify(q.pricing)) fail("QUOTE_CHANGED", "报价已变更，请重新确认");
     if (!fresh.eligible) fail("MIN_SUBTOTAL_NOT_MET", "未达起送金额", 400);
     const order = {
+      addressSnapshot: { buildingId: "building_demo_001", buildingHint: "1号楼", roomNo: "312", bedLabel: "上铺A" },
       ...fresh, quoteId: body.quoteId, orderId: id("ord"), orderNo: id("H"), customerId: userId,
       paymentStatus: "unpaid", fulfillmentStatus: "pending_payment", remark: body.remark || "",
       version: 1, createdAt: iso(Date.now()), deadline: Math.min(Date.now() + SESSION_MS, m ? Date.parse(m.expiresAt) : Infinity)

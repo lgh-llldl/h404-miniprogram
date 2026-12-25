@@ -1,10 +1,14 @@
 "use strict";
 
 const { isDeepStrictEqual } = require("node:util");
+const { validateRemark, merchantRemark } = require("../mock/lib/remarks");
 const crypto = require("node:crypto");
 const { loadCatalog } = require("../mock/lib/catalog");
 const { calculate, fail } = require("../mock/lib/quote");
-const { signature } = require("../mock/lib/commerce");
+const { receiptFor, verifyReceipt } = require("./payment/mock");
+const { guard, serverAdapter } = require("./payment");
+const { paymentInput } = require("./payment/shared");
+const { lifecycle, record } = require("./payment/records");
 
 const authService = require("./pg_auth");
 const SESSION_MS = 5 * 60000;
@@ -52,42 +56,13 @@ function allocateDiscountFen(items, discountFen) {
   return allocations;
 }
 
-function receiptFor(payment, result) {
-  const receipt = {
-    mock: true,
-    paymentId: payment.id,
-    orderId: normalizeNullable(payment.order_id),
-    membershipPurchaseId: normalizeNullable(payment.membership_purchase_id),
-    channel: payment.channel,
-    channelTradeNo: payment.channel_trade_no,
-    amountFen: payment.amount_fen,
-    currency: "CNY",
-    timestamp: Date.now(),
-    result
-  };
-  return { ...receipt, signature: signature(receipt) };
-}
-
-function verifyReceipt(receipt) {
-  if (!receipt || typeof receipt !== "object" || Array.isArray(receipt)) {
-    fail("INVALID_SIGNATURE", "回调签名或时间无效", 403);
-  }
-  if (typeof receipt.signature !== "string" || !/^[a-f0-9]{64}$/.test(receipt.signature)
-    || !Number.isSafeInteger(receipt.timestamp)
-    || Math.abs(Date.now() - receipt.timestamp) > SESSION_MS) {
-    fail("INVALID_SIGNATURE", "回调签名或时间无效", 403);
-  }
-  const expected = signature(receipt);
-  if (!crypto.timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(receipt.signature, "hex"))) {
-    fail("INVALID_SIGNATURE", "回调签名或时间无效", 403);
-  }
-}
-
-function createOrderPersistence({ db }) {
+function createOrderPersistence({ db, adapter = serverAdapter() }) {
   if (!db || typeof db.withTransaction !== "function") {
     throw new Error("PG_ORDER_DB_REQUIRED");
   }
 
+  require("./payment/shared").requireProvider(adapter);
+  const wx = adapter.provider === "wechat_v3";
   const catalog = loadCatalog();
   const merchants = {};
   for (const [merchantId, merchant] of Object.entries(catalog.merchants)) {
@@ -182,7 +157,7 @@ function createOrderPersistence({ db }) {
     initialized = true;
   }
 
-  async function beginIdempotency(tx, actorId, key, requestHash) {
+  async function beginIdempotency(tx, actorId, key, requestHash, resume = false) {
     const inserted = await tx.query(
       `INSERT INTO idempotency_keys (actor_id, idempotency_key, request_hash)
        VALUES ($1, $2, $3)
@@ -193,13 +168,21 @@ function createOrderPersistence({ db }) {
     if (inserted.rowCount) return null;
     const existing = await tx.one(
       `SELECT request_hash, http_status, response_body
-       FROM idempotency_keys WHERE actor_id = $1 AND idempotency_key = $2`,
+       FROM idempotency_keys WHERE actor_id = $1 AND idempotency_key = $2 FOR UPDATE`,
       [actorId, key]
     );
     if (!existing || existing.request_hash !== requestHash) {
       fail("IDEMPOTENCY_CONFLICT", "同一幂等键对应不同请求", 409);
     }
+    if (resume && !existing.response_body) return null;
     if (!existing.response_body) fail("ORDER_STATE_CONFLICT", "原请求尚未完成，请重试", 409);
+    // All consumers share this key space, including non-payment operations.
+    const data = existing.response_body.data;
+    if (data?.paymentId) paymentInput(await tx.one("SELECT * FROM payments WHERE id=$1", [data.paymentId]), adapter);
+    if (data?.refundId) {
+      const current = await passes.currentRefund(data.refundId);
+      if (wx) existing.response_body.data = current;
+    }
     return { status: existing.http_status || 200, body: existing.response_body, replayed: true };
   }
 
@@ -294,10 +277,31 @@ function createOrderPersistence({ db }) {
   }
 
   const { plans } = require("../../data/vip-config");
-  const passes = require("./pg_memberships").memberships({ db, id, insertOutbox, releaseReservations });
+  const passes = require("./pg_memberships").memberships({ adapter, db, id, insertOutbox, releaseReservations });
+
+  // A rejected operation must discard its writes (including any new idempotency
+  // key). After savepoint rollback, repeat only the expiry sweep under user lock.
+  async function withExpiryCleanup(requestId, work) {
+    const result = await db.withTransaction(async outer => {
+      let owner;
+      try {
+        return await outer.withTransaction(tx => work(tx, async user => {
+          await passes.lock(tx, user, requestId);
+          owner = user;
+        }));
+      } catch (error) {
+        if (!owner || !(error.status >= 400 && error.status < 500)) throw error;
+        await passes.lock(outer, owner, requestId);
+        return { rejection: error };
+      }
+    });
+    if (result?.rejection) throw result.rejection;
+    return result;
+  }
 
   async function operation({ userId, key, hash, requestId }, action, ...args) {
-    return db.withTransaction(async tx => {
+    require("./payment/shared").requireOutsideTransaction(db, adapter);
+    const response = await withExpiryCleanup(requestId, async (tx, lock) => {
       if (key) {
         const replay = await beginIdempotency(tx, userId, key, hash);
         if (replay) return replay;
@@ -309,12 +313,16 @@ function createOrderPersistence({ db }) {
           WHERE r.id=$1`, [args[0]]);
         owner = target?.owner;
       }
-      if (owner) await passes.lock(tx, owner, requestId);
-      const data = await passes[action](tx, ...args, requestId);
+      if (owner) await lock(owner);
+      const outcome = await passes[action](tx, ...args, requestId);
+      const data = outcome.dispatch ? outcome.data : outcome;
       const body = envelope("OK", "成功", data, requestId);
       if (key) await finishIdempotency(tx, userId, key, 200, body);
-      return { status: 200, body };
+      return outcome.dispatch ? { dispatch: outcome.dispatch } : { status: 200, body };
     });
+    if (!response.dispatch) return response;
+    const data = await passes.dispatchRefund(response.dispatch, requestId);
+    return { status: 200, body: envelope("OK", "成功", data, requestId) };
   }
 
   function planView(row) {
@@ -347,8 +355,8 @@ function createOrderPersistence({ db }) {
   }
 
   async function quote(userId, input, requestId) {
-    return db.withTransaction(async tx => {
-      await passes.lock(tx, userId, requestId);
+    return withExpiryCleanup(requestId, async (tx, lock) => {
+      await lock(userId);
       const { member, available, revision } = await passes.context(tx, userId, input.channel);
       const { fresh, planId, couponFen } = await price(tx, userId, input, member, available);
       const { shortfallFen, subtotalFen, minimumSubtotalFen } = fresh;
@@ -390,12 +398,13 @@ function createOrderPersistence({ db }) {
       userId, quoteId, agreed, remark,
       idempotencyKey, requestHash, requestId
     } = input;
+    validateRemark(remark, fail);
     if (!idempotencyKey) fail("VALIDATION_ERROR", "缺少 Idempotency-Key", 400);
-    const result = await db.withTransaction(async tx => {
+    const result = await withExpiryCleanup(requestId, async (tx, lock) => {
       const replay = await beginIdempotency(tx, userId, idempotencyKey, requestHash);
       if (replay) return replay;
 
-      await passes.lock(tx, userId, requestId);
+      await lock(userId);
       const q = await tx.one("SELECT * FROM quotes WHERE id=$1 AND user_id=$2 FOR UPDATE", [quoteId, userId]);
       if (!q && await tx.one("SELECT id FROM quotes WHERE id=$1 AND user_id<>$2",[quoteId,userId]))
         fail("FORBIDDEN","无权限",403);
@@ -472,15 +481,37 @@ function createOrderPersistence({ db }) {
   }
 
   async function preparePayment(input) {
+    require("./payment/shared").requireOutsideTransaction(db, adapter);
+    guard(input);
     const { userId, orderId, payChannel, idempotencyKey, requestHash, requestId } = input;
     if (!idempotencyKey) fail("VALIDATION_ERROR", "缺少 Idempotency-Key", 400);
-    if (!PAY_CHANNELS.has(payChannel)) fail("VALIDATION_ERROR", "仅支持模拟支付", 400);
+    if (!PAY_CHANNELS.has(payChannel) || (wx && payChannel !== "wechat_mock")) fail("VALIDATION_ERROR", "仅支持模拟支付", 400);
 
-    return db.withTransaction(async tx => {
-      const replay = await beginIdempotency(tx, userId, idempotencyKey, requestHash);
-      if (replay) return replay;
-
+    async function payable(tx, details) {
       await passes.lock(tx, userId, requestId);
+      const order = await tx.one("SELECT * FROM orders WHERE id=$1 AND customer_id=$2 FOR UPDATE", [orderId, userId]);
+      const pass = await tx.one(`SELECT * FROM membership_purchases WHERE user_id=$1 AND
+        (order_id=$2 OR (id=$3 AND order_id IS NULL)) FOR UPDATE`, [userId, orderId, input.purchaseId]);
+      const p = await tx.one("SELECT * FROM payments WHERE id=$1 FOR UPDATE", [details.paymentId]);
+      return p?.status === "pending" && p.channel === payChannel && p.currency === "CNY" &&
+        (!details.paymentNo || p.payment_no === details.paymentNo) &&
+        (orderId ? !!order : !!pass) &&
+        (!order || (order.payment_status === "unpaid" && order.fulfillment_status === "pending_payment")) &&
+        (!pass || (pass.payment_status === "unpaid" && pass.membership_status === "pending_payment")) &&
+        p.order_id === (order?.id ?? null) && p.membership_purchase_id === (pass?.id ?? null) &&
+        (!details.paymentNo || (p.order_id === details.orderId && p.membership_purchase_id === details.membershipPurchaseId)) &&
+        p.amount_fen === details.amountFen && p.amount_fen === (order?.total_fen || 0) + (pass?.price_fen || 0);
+    }
+
+    const intent = await withExpiryCleanup(requestId, async (tx, lock) => {
+      const replay = await beginIdempotency(tx, userId, idempotencyKey, requestHash, wx);
+      if (replay) {
+        const details = replay.body.data;
+        if (!details?.paymentId) fail("ORDER_STATE_CONFLICT", "预支付记录缺失", 409);
+        return !wx || await payable(tx, details) ? replay : null;
+      }
+
+      await lock(userId);
       const order = orderId && await tx.one("SELECT * FROM orders WHERE id=$1 AND customer_id=$2 FOR UPDATE", [orderId,userId]);
       const pass = await tx.one(`SELECT * FROM membership_purchases WHERE user_id=$1 AND
         (order_id=$2 OR (id=$3 AND order_id IS NULL)) FOR UPDATE`, [userId, orderId, input.purchaseId]);
@@ -497,8 +528,8 @@ function createOrderPersistence({ db }) {
       }
       if (!payment) {
         const paymentId = id("pay");
-        const paymentNo = "PAY" + crypto.randomBytes(7).toString("hex").toUpperCase();
-        const channelTradeNo = id("trade");
+        const paymentNo = (wx ? "WXTEST" : "PAY") + crypto.randomBytes(7).toString("hex").toUpperCase();
+        const channelTradeNo = wx ? null : id("trade");
         payment = await tx.one(
           `INSERT INTO payments (id, payment_no, order_id, membership_purchase_id, channel,
             channel_trade_no, amount_fen, currency, status, mock)
@@ -507,18 +538,56 @@ function createOrderPersistence({ db }) {
           [paymentId, paymentNo, orderId, payChannel, channelTradeNo, (order?.total_fen || 0) + (pass?.price_fen || 0), pass?.id]
         );
       }
-      const data = {
-        paymentId: payment.id,
-        payChannel,
-        amountFen: payment.amount_fen,
-        mock: true,
-        livePayment: false,
-        mockSucceedPath: "/api/v1/mock/payments/" + payment.id + "/succeed"
-      };
-      const body = envelope("OK", "成功", data, requestId);
+      const details = paymentInput(payment, adapter);
+      if (wx) {
+        const identities = await tx.many("SELECT openid FROM user_wechat_identities WHERE user_id=$1 AND app_id=$2", [userId, adapter.appid]);
+        const openid = identities[0]?.openid;
+        if (identities.length !== 1 || !openid?.trim() || (input.openid !== undefined && input.openid !== openid))
+          fail("VALIDATION_ERROR", "微信身份未绑定或不匹配", 400);
+        // Fence cross-instance resumes, allowing takeover after a crashed caller.
+        const claim = await tx.one(`UPDATE idempotency_keys SET response_code='prepay:' ||
+          (extract(epoch from clock_timestamp()) + 60)::text || ':' || $3
+          WHERE actor_id=$1 AND idempotency_key=$2 AND (response_code IS NULL OR
+            split_part(response_code,':',2)::numeric <= extract(epoch from clock_timestamp()))
+          RETURNING response_code`, [userId, idempotencyKey, crypto.randomUUID()]);
+        if (!claim) fail("PAYMENT_PENDING", "预支付处理中", 409);
+        return { details, openid, token: claim.response_code };
+      }
+      const body = envelope("OK", "成功", await adapter.prepay(details), requestId);
       await finishIdempotency(tx, userId, idempotencyKey, 200, body);
       return { status: 200, body };
     });
+    if (!intent) fail("ORDER_STATE_CONFLICT", "订单不可支付", 409);
+    if (!intent.details) return intent;
+    const key = [userId, idempotencyKey, intent.token];
+    try {
+      const params = await require("./payment/shared").boundedSend(claim => adapter.prepay({
+        ...intent.details, description: input.description, openid: intent.openid,
+        sendClaim: { ...claim, verify: () => db.withTransaction(async tx => {
+          if (!await payable(tx, intent.details)) return null;
+          return tx.one(`SELECT
+          (split_part(response_code,':',2)::numeric - extract(epoch FROM clock_timestamp())) * 1000 AS remaining
+          FROM idempotency_keys WHERE actor_id=$1 AND idempotency_key=$2
+            AND response_code=$3 AND response_body IS NULL`, key);
+        }) },
+      }));
+      const result = await db.withTransaction(async tx => {
+        const owned = await tx.one(`SELECT 1 FROM idempotency_keys WHERE actor_id=$1 AND idempotency_key=$2
+          AND response_code=$3 AND response_body IS NULL FOR UPDATE`, key);
+        if (!owned || !await payable(tx, intent.details)) return null;
+        const body = envelope("OK", "成功", { paymentId: intent.details.paymentId,
+          amountFen: intent.details.amountFen, payChannel, mock: true, livePayment: false, ...params }, requestId);
+        await finishIdempotency(tx, userId, idempotencyKey, 200, body);
+        return { status: 200, body };
+      });
+      // Commit any timeout closures performed by passes.lock before returning conflict.
+      if (!result) fail("ORDER_STATE_CONFLICT", "支付状态已变化", 409);
+      return result;
+    } catch (error) {
+      await db.query(`UPDATE idempotency_keys SET response_code=NULL WHERE actor_id=$1
+        AND idempotency_key=$2 AND response_code=$3`, key);
+      throw error;
+    }
   }
 
   async function createMerchantOrders(tx, order, requestId) {
@@ -630,10 +699,27 @@ function createOrderPersistence({ db }) {
       "SELECT id FROM payment_reconciliations WHERE id = $1",
       [reconciliationId]
     );
-    const refundId = "rf_" + sha256(payment.id + ":" + receipt.channelTradeNo).slice(0, 24);
+    // Keep the public Mock refund ID stable. Its internal refund number carries the marker.
+    const digest = sha256(payment.id + ":" + receipt.channelTradeNo).slice(0, 24);
+    const refundId = wx ? "exc:" + reconciliationId : "rf_" + digest;
+    const refundNo = wx ? "R" + digest.toUpperCase() : "exc:" + reconciliationId;
     if (existing) {
-      const refund = await tx.one("SELECT id, status FROM refunds WHERE id = $1", [refundId]);
-      return { duplicated: true, refundId: refund ? refund.id : refundId, status: "refund_pending" };
+      const lookup = id => tx.one("SELECT id,status FROM refunds WHERE id=$1 AND payment_id=$2", [id, payment.id]);
+      let refund = await lookup(refundId);
+      if (!refund && !wx) {
+        // Repair a legacy pending Mock row only on a verified replay of its exact receipt.
+        refund = await tx.one(`UPDATE refunds SET payment_id=$2,refund_no=$3
+          WHERE id=$1 AND payment_id IS NULL AND refund_no=$4 AND channel=$5
+            AND amount_fen=$6 AND status='refund_pending' AND mock RETURNING id,status`,
+          [refundId, payment.id, refundNo, "R" + digest.toUpperCase(), payment.channel, payment.amount_fen]);
+      }
+      if (!refund) fail("REFUND_INCONSISTENT", "异常收款缺少退款记录", 500);
+      while (wx && refund.status === "failed") {
+        const next = await lookup(require("./payment/shared").exceptionSuccessor(refund.id));
+        if (!next) break;
+        refund = next;
+      }
+      return { duplicated: true, refundId: refund.id, status: refund.status };
     }
     await tx.query(
       `INSERT INTO payment_reconciliations (id, payment_id, channel, channel_trade_no,
@@ -645,12 +731,12 @@ function createOrderPersistence({ db }) {
     const reason = result === "late" ? "迟到支付核对" : "重复支付核对";
     const insertedRefund = await tx.query(
       `INSERT INTO refunds (id, refund_no, order_id, membership_purchase_id, amount_fen,
-        reason, channel, status, mock)
-       VALUES ($1, $2, $3, $7, $4, $5, $6, 'refund_pending', TRUE)
+        reason, channel, status, mock, payment_id)
+       VALUES ($1, $2, $3, $7, $4, $5, $6, 'refund_pending', TRUE, $8)
        ON CONFLICT (id) DO NOTHING
        RETURNING id`,
-      [refundId, "R" + sha256(payment.id + ":" + receipt.channelTradeNo).toUpperCase().slice(0, 24),
-        payment.order_id, payment.amount_fen, reason, payment.channel, order ? null : payment.membership_purchase_id]
+      [refundId, refundNo,
+        payment.order_id, payment.amount_fen, reason, payment.channel, order ? null : payment.membership_purchase_id, payment.id]
     );
     if (insertedRefund.rowCount) {
       await insertOutbox(tx, {
@@ -676,28 +762,49 @@ function createOrderPersistence({ db }) {
   }
 
   async function callback(receipt, channel, requestId) {
-    verifyReceipt(receipt);
+    return applyReceipt(await adapter.verifyCallback(receipt), channel, requestId);
+  }
+
+  async function applyReceipt(receipt, channel, requestId) {
+    if (wx) {
+      const row = await db.one("SELECT * FROM payments WHERE payment_no=$1", [receipt.paymentNo]);
+      if (!row) fail("NOT_FOUND", "支付单不存在", 404);
+      receipt = { ...paymentInput(row, adapter), ...receipt };
+    }
+    if (!["failed","cancelled","succeeded"].includes(receipt.result))
+      fail("ORDER_STATE_CONFLICT","回调状态无效");
     const head = await db.one(`SELECT p.order_id,p.membership_purchase_id,coalesce(o.customer_id,m.user_id) user_id
       FROM payments p LEFT JOIN orders o ON o.id=p.order_id
       LEFT JOIN membership_purchases m ON m.id=p.membership_purchase_id WHERE p.id=$1`, [receipt.paymentId]);
     if (!head) fail("NOT_FOUND", "支付单不存在", 404);
 
-    return db.withTransaction(async tx => {
-      await passes.lock(tx, head.user_id, requestId);
+    const outcome = await withExpiryCleanup(requestId, async (tx, lock) => {
+      await lock(head.user_id);
       const pass = await tx.one("SELECT * FROM membership_purchases WHERE id=$1 FOR UPDATE", [head.membership_purchase_id]);
       const order = await tx.one("SELECT * FROM orders WHERE id = $1 FOR UPDATE", [head.order_id]);
       const payment = await tx.one("SELECT * FROM payments WHERE id = $1 FOR UPDATE", [receipt.paymentId]);
       if ((!order && !pass) || !payment) fail("NOT_FOUND", "支付单不存在", 404);
-      const commonMatch = receipt.mock === true && receipt.currency === "CNY"
+      paymentInput(payment, adapter);
+      const commonMatch = receipt.currency === "CNY"
         && receipt.channel === channel && payment.channel === channel
         && normalizeNullable(receipt.orderId) === payment.order_id
         && normalizeNullable(receipt.membershipPurchaseId) === payment.membership_purchase_id
-        && typeof receipt.channelTradeNo === "string";
+        && ((wx && receipt.result !== "succeeded") || typeof receipt.channelTradeNo === "string");
       if (!commonMatch) fail("ORDER_STATE_CONFLICT", "交易信息不匹配");
       if (receipt.amountFen !== payment.amount_fen || payment.amount_fen !== (order?.total_fen || 0) + (pass?.price_fen || 0)) {
-        fail("PAYMENT_AMOUNT_MISMATCH", "回调金额不符");
+        await record(tx, payment, receipt, "amount_mismatch");
+        return null;
       }
-      const tradeMatches = receipt.channelTradeNo === payment.channel_trade_no;
+      if (receipt.result === "succeeded" && (wx || payment.status === "succeeded")) {
+        // Exceptional receipts live outside the unique payments trade index.
+        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [receipt.channelTradeNo]);
+        const conflict = await tx.one(`SELECT 1 FROM payments WHERE channel_trade_no=$1 AND id<>$2
+          UNION ALL SELECT 1 FROM payment_reconciliations WHERE channel_trade_no=$1 AND payment_id<>$2
+            AND result IN ('duplicate','late') LIMIT 1`, [receipt.channelTradeNo, payment.id]);
+        if (conflict) fail("ORDER_STATE_CONFLICT", "渠道流水已关联其他支付");
+      }
+      const tradeMatches = receipt.channelTradeNo === payment.channel_trade_no ||
+        (wx && (payment.channel_trade_no === null || receipt.result !== "succeeded"));
       const base = {
         paymentId: payment.id,
         orderId: payment.order_id,
@@ -706,11 +813,6 @@ function createOrderPersistence({ db }) {
         mock: true
       };
       if (payment.status === "succeeded" && receipt.result === "succeeded" && !tradeMatches) {
-        const foreign = await tx.one(
-          "SELECT id FROM payments WHERE channel_trade_no = $1 AND id <> $2",
-          [receipt.channelTradeNo, payment.id]
-        );
-        if (foreign) fail("ORDER_STATE_CONFLICT", "渠道流水已关联其他支付");
         const exception = await recordPaymentException(
           tx, order, payment, receipt, "duplicate", requestId
         );
@@ -719,7 +821,7 @@ function createOrderPersistence({ db }) {
           refundId: exception.refundId
         }, requestId) };
       }
-      if (!tradeMatches) fail("ORDER_STATE_CONFLICT", "交易信息不匹配");
+      if (!tradeMatches && !(wx && ["closed","failed"].includes(payment.status))) fail("ORDER_STATE_CONFLICT", "交易信息不匹配");
       if (payment.status === "succeeded") {
         return { status: 200, body: envelope("OK", "成功", {
           ...base, status: "succeeded", duplicated: true
@@ -749,9 +851,9 @@ function createOrderPersistence({ db }) {
       // 0002 checks grant validity against transaction time, including during lock contention.
       const paidAt = (await tx.one("SELECT date_trunc('milliseconds', now()) AS paid")).paid;
       await tx.query(
-        `UPDATE payments SET status = 'succeeded', paid_at = $2, updated_at = now(),
+        `UPDATE payments SET status = 'succeeded', channel_trade_no = $3, paid_at = $2, updated_at = now(),
           version = version + 1 WHERE id = $1`,
-        [payment.id, paidAt]
+        [payment.id, paidAt, receipt.channelTradeNo]
       );
       const membership = pass ? await passes.activate(tx, pass, payment, paidAt, requestId) : undefined;
       const updatedOrder = order && await tx.one(
@@ -791,6 +893,8 @@ function createOrderPersistence({ db }) {
         ...base, membership, status: "succeeded", duplicated: false
       }, requestId) };
     });
+    if (!outcome) fail("PAYMENT_AMOUNT_MISMATCH", "回调金额不符");
+    return outcome;
   }
 
   async function simulate({ userId, paymentId, result, requestId }) {
@@ -803,6 +907,7 @@ function createOrderPersistence({ db }) {
     );
     if (payment && payment.customer_id !== userId) fail("FORBIDDEN","无权限",403);
     if (!payment) fail("NOT_FOUND", "支付单不存在", 404);
+    paymentInput(payment, adapter);
     if (result === "pending") {
       return { status: 200, body: envelope("OK", "成功", {
         paymentId: payment.id,
@@ -818,7 +923,9 @@ function createOrderPersistence({ db }) {
   }
 
   async function loadOrder(orderId) {
-    const order = await db.one(`SELECT o.*,p.id purchase_id,coalesce(p.price_fen,0) pass_fen FROM orders o LEFT JOIN membership_purchases p ON p.order_id=o.id WHERE o.id=$1`, [orderId]);
+    const order = await db.one(`SELECT o.*, b.name building_name, p.id purchase_id,coalesce(p.price_fen,0) pass_fen
+      FROM orders o LEFT JOIN buildings b ON b.id=o.address_snapshot->>'buildingId'
+      LEFT JOIN membership_purchases p ON p.order_id=o.id WHERE o.id=$1`, [orderId]);
     if (!order) return null;
     const items = await db.many("SELECT * FROM order_items WHERE order_id = $1 ORDER BY created_at, id", [orderId]);
     const merchantOrders = await db.many(
@@ -868,7 +975,7 @@ function createOrderPersistence({ db }) {
       noodleFreeQty: items.reduce((sum, row) => sum + row.noodle_free_qty, 0),
       noodlePaidQty: items.reduce((sum, row) => sum + row.noodle_paid_qty, 0),
       memberActive: order.member_active_snapshot,
-      items: items.map(itemView),
+      items: items.map(item => ({ ...itemView(item), remark: item.remark })),
       merchantOrders: merchantOrders.map(row => ({
         merchantOrderId: row.id,
         merchantId: row.merchant_id,
@@ -880,7 +987,11 @@ function createOrderPersistence({ db }) {
     };
   }
 
-  function merchantOrderView(row, items) {
+  function merchantItemView(item, order) {
+    return { ...itemView(item), remark: merchantRemark(item.remark, order.address_snapshot, order.building_name) };
+  }
+
+  function merchantOrderView(row, items, order) {
     return {
       merchantOrderId: row.id,
       orderId: row.order_id,
@@ -890,7 +1001,7 @@ function createOrderPersistence({ db }) {
       kitchenStatus: row.kitchen_status,
       acceptMode: row.accept_mode_snapshot,
       acceptRuleVersion: row.accept_rule_version,
-      items: items.map(itemView),
+      items: items.map(item => merchantItemView(item, order)),
       version: row.version,
       createdAt: iso(row.created_at)
     };
@@ -906,7 +1017,7 @@ function createOrderPersistence({ db }) {
       const mine = record.merchantOrders.find(row => row.merchant_id === auth.merchantId);
       if (!mine) fail("FORBIDDEN", "不能查看其他商家订单", 403);
       const items = record.items.filter(row => row.merchant_id === auth.merchantId);
-      return {...merchantOrderView(mine, items), address:record.order.address_snapshot};
+      return merchantOrderView(mine, items, record.order);
     }
     if (auth.role === "runner") return authService.delivery(db,auth,null,orderId);
     return {...publicOrder(record, auth),address:record.order.address_snapshot};
@@ -937,8 +1048,9 @@ function createOrderPersistence({ db }) {
 
   async function listMerchantOrders(merchantId) {
     const rows = await db.many(
-      `SELECT * FROM merchant_orders WHERE merchant_id = $1
-       ORDER BY created_at DESC, id DESC`,
+      `SELECT m.*, o.address_snapshot, b.name building_name FROM merchant_orders m
+       JOIN orders o ON o.id=m.order_id LEFT JOIN buildings b ON b.id=o.address_snapshot->>'buildingId'
+       WHERE m.merchant_id = $1 ORDER BY m.created_at DESC, m.id DESC`,
       [merchantId]
     );
     const items = [];
@@ -953,13 +1065,13 @@ function createOrderPersistence({ db }) {
         kitchenStatus: row.kitchen_status,
         pickupCode: row.pickup_code,
         acceptMode: row.accept_mode_snapshot,
-        items: rowItems.map(itemView)
+        items: rowItems.map(item => merchantItemView(item, row))
       });
     }
     return { items };
   }
 
-  function eventEnvelope(row) {
+  function eventEnvelope(row, auth) {
     const event = {
       eventId: row.event_id,
       eventType: row.event_type,
@@ -968,12 +1080,18 @@ function createOrderPersistence({ db }) {
       aggregateType: row.aggregate_type,
       aggregateId: row.aggregate_id,
       aggregateVersion: row.aggregate_version,
-      requestId: row.request_id,
+      requestId: auth.role === "admin" ? row.request_id : "req_" + row.event_id,
       dedupeKey: row.dedupe_key,
       data: row.payload
     };
-    if (row.unassigned) {
-      const fields = ["taskId", "orderId", "channel", "campusId", "buildingHint",
+    if (auth.role === "merchant") {
+      const fields = ["merchantOrderId", "orderId", "merchantId", "channel", "kitchenStatus",
+        "acceptMode", "pickupCode", "ruleVersion", "reprint", "mock"];
+      event.data = Object.fromEntries(fields.filter(key =>
+        ["string", "number", "boolean"].includes(typeof row.payload[key])
+      ).map(key => [key, row.payload[key]]));
+    } else if (row.unassigned) {
+      const fields = ["taskId", "orderId", "channel", "campusId",
         "merchantCount", "quotedRewardFen", "tripOrderCount"];
       event.data = Object.fromEntries(fields
         .filter(key => ["string", "number"].includes(typeof row.payload[key]))
@@ -1031,7 +1149,7 @@ function createOrderPersistence({ db }) {
       params
     );
     return {
-      items: rows.map(eventEnvelope),
+      items: rows.map(row => eventEnvelope(row, auth)),
       cursorFound: !!cursor,
       cursor
     };
@@ -1040,6 +1158,9 @@ function createOrderPersistence({ db }) {
   return {
     authenticate: token => authService.authenticate(db,token),
     authRoute: (...args) => authService.route(db,...args),
+    ...lifecycle(db, adapter, applyReceipt),
+    syncRefund: passes.syncRefund,
+    retryExceptionRefund: passes.retryExceptionRefund,
     init, quote, operation, listPlans,
     consumeNoodleEntitlement: passes.consumeNoodleEntitlement,
     releaseNoodleEntitlement: passes.releaseNoodleEntitlement,

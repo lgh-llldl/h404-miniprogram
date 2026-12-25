@@ -321,6 +321,7 @@ async function delivery(db, a, taskId, orderId) {
     AND ($3 IS NOT NULL OR $4 IS NOT NULL OR t.status='unassigned') ORDER BY t.created_at DESC`,
     [a.runnerId, a.campusId, taskId, orderId, a.role === "admin"],
   );
+  for (const row of rows) if (row.address == null) delete row.address;
   return taskId || orderId ? rows[0] || denied() : { items: rows };
 }
 

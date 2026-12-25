@@ -113,7 +113,7 @@ function readBody(req) {
 }
 
 function requestIdOf(req) {
-  return req.headers["x-request-id"] || id("req");
+  return req.serverRequestId ??= id("req");
 }
 
 function parseAuth(req) {
@@ -242,7 +242,7 @@ function publicOrder(order, auth) {
     noodleFreeQty: order.noodleFreeQty,
     noodlePaidQty: order.noodlePaidQty,
     memberActive: order.memberActive,
-    items: order.items,
+    items: order.items.map(item => ({ ...item, remark: order.remark })),
     merchantOrders: merchantOrders.map((row) => ({
       merchantOrderId: row.merchantOrderId,
       merchantId: row.merchantId,
@@ -257,8 +257,10 @@ function publicOrder(order, auth) {
   if (auth && auth.role === "customer" && auth.userId === order.customerId && order.paymentStatus === "paid") {
     view.deliveryCode = order.deliveryCode;
   }
+  if (auth?.role === "admin") view.address = order.addressSnapshot;
   if (auth && auth.role === "runner" && task && task.runnerId === auth.runnerId) {
-    view.address = { buildingHint: "1号楼", roomNo: "312", bedLabel: "上铺A" };
+    const { buildingHint, roomNo, bedLabel } = order.addressSnapshot;
+    view.address = { buildingHint, roomNo, bedLabel };
   }
   return view;
 }
@@ -300,7 +302,6 @@ function maybeOpenDelivery(order, requestId) {
       orderId: order.orderId,
       channel: order.channel,
       campusId: task.campusId,
-      buildingHint: task.buildingHint,
       merchantCount: task.merchantCount,
       quotedRewardFen: PRICING[order.channel].tripFeeFen[1],
       tripOrderCount: 1
@@ -388,7 +389,7 @@ function releasePaidOrder(order, payment, requestId) {
       kitchenStatus: "pending",
       acceptMode: merchant.acceptMode,
       acceptRuleVersion: merchant.acceptModeVersion,
-      items,
+      items: items.map(item => ({ ...item, remark: require("./lib/remarks").merchantRemark(order.remark, order.addressSnapshot) })),
       version: 1,
       createdAt: nowIso()
     };
@@ -558,6 +559,14 @@ async function handle(req, res) {
       }
     }
   }
+  if (method === "POST" && path.endsWith("/pay")) {
+    try {
+      require("../db/payment").guard(body || {}, req.headers["x-client-context"]);
+    } catch (err) {
+      return send(res, err.status, envelope(err.code, err.message, null, requestId));
+    }
+  }
+
   if (!persistence && method === "POST" && path === "/api/v1/auth/wechat") {
     if (!body.code) return send(res, 400, envelope("VALIDATION_ERROR", "缺少 code", null, requestId));
     return send(res, 200, envelope("OK", "成功", {
@@ -808,7 +817,6 @@ async function handle(req, res) {
         orderId: task.orderId,
         channel: task.channel,
         campusId: task.campusId,
-        buildingHint: task.buildingHint,
         merchantCount: task.merchantCount,
         quotedRewardFen: PRICING[task.channel].tripFeeFen[1],
         status: task.status
@@ -1038,7 +1046,7 @@ async function persistenceRoute(req, res, requestId, url, body) {
         userId: auth.userId,
         quoteId: body.quoteId,
         agreed: body.agreed,
-        remark: body.remark || "",
+        remark: body.remark,
         idempotencyKey: key,
         requestHash: requestHash(),
         requestId
@@ -1134,6 +1142,7 @@ async function persistenceRoute(req, res, requestId, url, body) {
   return false;
 }
 async function start(port, options = {}) {
+  require("../db/payment").serverAdapter();
   if (process.env.H404_DB_MODE === "postgres" && !["127.0.0.1", "localhost", "::1"].includes(HOST))
     throw new Error("PostgreSQL mock requires loopback H404_MOCK_HOST");
   let persistence = options.persistence || null;

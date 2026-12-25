@@ -88,7 +88,7 @@ function createDal(pool) {
       return parent ? nested(parent, fn) : outer(fn);
     }
 
-    return { query, one, many, withTransaction };
+    return { query, one, many, withTransaction, inTransaction: () => !!current() };
   }
 
   return access();

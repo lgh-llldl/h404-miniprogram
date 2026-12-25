@@ -39,6 +39,7 @@ async function setup(t, initial = "1", initialApp) {
       headers: {
         "content-type": "application/json",
         "idempotency-key": randomUUID(),
+        "x-request-id": "Tester-13000000000",
         ...(token ? { authorization: "Bearer " + token } : {}),
       },
     });
@@ -129,7 +130,7 @@ test("A05 admin review, rollback, restart, binding, role expiry and disable", as
   );
 });
 test("A05 address snapshot, ownership, paid merchant and runner privacy", async (t) => {
-  const { api, db, restart, login } = await setup(t);
+  const { api, db, restart, login, url } = await setup(t);
   const { token: a, userId } = await login("owner"),
     { token: b, userId: otherId } = await login("other");
   const addr = await api(a, "/addresses", {
@@ -153,13 +154,16 @@ test("A05 address snapshot, ownership, paid merchant and runner privacy", async 
   const input = {
     addressId: addr.addressId,
     channel: "hot_food",
-    items: [{ skuId: "sku_hot_a_800", quantity: 2 }],
+    items: [{ skuId: "sku_hot_a_800", quantity: 2 }, { skuId: "sku_hot_b_800", quantity: 1 }],
   };
   const quote = "/checkout/quote";
   await api(b, quote, input, 403);
   const q = await api(a, quote, input);
   await api(b, "/orders", { quoteId: q.quoteId }, 403);
-  const { orderId } = await api(a, "/orders", { quoteId: q.quoteId });
+  for (const invalid of [null, false, 0, {}, "x".repeat(501)])
+    await api(a, "/orders", { quoteId: q.quoteId, remark: invalid }, 400);
+  const remark = "少辣另装-A05 678 bedX Tester 13000000000 building_demo_001 1号楼 123-45 67，联系人：张三，电话：13812345678，床位A，联系人王（少辣）/分开装，联系人（张三），宿舍：3栋 502室，联系人：张三加鸡蛋，宿舍聚会请多给几双筷子";
+  const { orderId } = await api(a, "/orders", { quoteId: q.quoteId, remark });
   const order = "/orders/" + orderId;
   await api(b, order, null, 403);
   await api(b, order + "/cancel", {}, 403);
@@ -167,6 +171,8 @@ test("A05 address snapshot, ownership, paid merchant and runner privacy", async 
   const purchase = await api(a, "/membership/purchases", { channel: "convenience", agreed: true });
   await api(b, "/membership/purchases/" + purchase.purchaseId + "/cancel", {}, 403);
   const { paymentId } = await api(a, order + "/pay", { payChannel: "wechat_mock" });
+  await api(b, "/mock/payments/" + paymentId + "/succeed", {}, 403);
+  await api(a, "/mock/payments/missing/succeed", {}, 404);
   await api(a, "/mock/payments/" + paymentId + "/succeed", {});
   const pending = await api(a, quote, input);
   await api(a, path, { roomNo: "222" }, 200, "PATCH");
@@ -185,9 +191,49 @@ test("A05 address snapshot, ownership, paid merchant and runner privacy", async 
   );
   assert.deepEqual(await readOrder(), before);
   await assert.rejects(db.query("UPDATE orders SET address_snapshot='{}'"), /immutable/);
-  for (const actor of [a, admin, "mock-merchant-mer_hot_a"])
+  for (const actor of [a, admin])
     assert.deepEqual((await api(actor, order)).address, snapshot);
-  await api("mock-merchant-mer_hot_b", order, null, 403);
+  for (const actor of [a, admin]) assert.equal((await api(actor, order)).items[0].remark, remark);
+  function assertPrivate(view) {
+    assert.doesNotMatch(JSON.stringify(view),
+      /13000000000|building_demo|bedX|Tester|"678"|"[^"]*(address|dorm|building|room|bed|contact|phone|studentName)[^"]*":/i);
+  }
+  const merchant = "mock-merchant-mer_hot_a";
+  const list = await api(merchant, "/merchant/orders");
+  assertPrivate(list);
+  assert.equal(list.items.length, 1);
+  for (const view of [list.items[0], await api(merchant, order)]) {
+    assertPrivate(view);
+    assert.equal(view.orderId, orderId);
+    assert.ok(view.pickupCode && view.kitchenStatus);
+    assert.deepEqual(view.items.map(i => [i.merchantId, i.skuId, i.quantity, i.remark]),
+      [["mer_hot_a", "sku_hot_a_800", 2, "少辣另装-A05 *** *** *** *** *** *** ***，联系人：***，电话：***，床位***，联系人***（少辣）/分开装，联系人（***），宿舍：***，联系人：***加鸡蛋，宿舍聚会请多给几双筷子"]]);
+  }
+  await api("mock-merchant-mer_conv", order, null, 403);
+  assertPrivate(await api(merchant, "/events/outbox"));
+  await db.query("UPDATE outbox_events SET request_id='Tester-13000000000', payload=payload || $1::jsonb WHERE merchant_id=$2",
+    [{ remark, address: snapshot, contactPhone: addr.contactPhone }, "mer_hot_a"]);
+  const events = await api(merchant, "/events/outbox");
+  assert.ok(events.items.some(e => e.data.orderId === orderId));
+  assert.ok(events.items.every(e => e.merchantId === "mer_hot_a"));
+  assertPrivate(events);
+  assert.doesNotMatch(JSON.stringify(events), /remark|少辣|张三|13812345678/);
+  const stream = await fetch(url() + "/events/stream", {
+    headers: { Authorization: "Bearer " + merchant }, signal: AbortSignal.timeout(4000)
+  });
+  const reader = stream.body.getReader();
+  let frames = "";
+  try {
+    while (!frames.includes(orderId)) {
+      const chunk = await reader.read();
+      assert.ok(!chunk.done);
+      frames += Buffer.from(chunk.value).toString();
+    }
+    assertPrivate(frames);
+    assert.doesNotMatch(frames, /remark|少辣|张三|13812345678/);
+  } finally {
+    await reader.cancel();
+  }
   const r = "mock-runner-run_demo_001",
     other = "mock-runner-run_demo_002";
   await api(r, order, null, 403);
@@ -197,7 +243,7 @@ test("A05 address snapshot, ownership, paid merchant and runner privacy", async 
     [orderId],
   );
   for (const url of [order, "/deliveries/task", "/deliveries/available"])
-    assert.doesNotMatch(JSON.stringify(await api(r, url)), /13000000000|building_demo|bedX|Tester|roomNo/);
+    assertPrivate(await api(r, url));
   await db.query("UPDATE delivery_tasks SET runner_id='run_demo_001',status='assigned'");
   for (const url of [order, "/deliveries/task"]) {
     await api(other, url, null, 403);
@@ -462,15 +508,16 @@ test("A05 runner polling and SSE resume after claim and cancellation", async (t)
   }
   const emit = (id, task, v) =>
     db.query(
-      `INSERT INTO outbox_events(event_id,event_type,schema_version,aggregate_type,aggregate_id,aggregate_version,payload,dedupe_key,status)
-    VALUES($1,'delivery.task_opened',1,'delivery_task',$2,$3,$4,$1,'pending')`,
+      `INSERT INTO outbox_events(event_id,event_type,schema_version,aggregate_type,aggregate_id,aggregate_version,payload,dedupe_key,status,request_id)
+    VALUES($1,'delivery.task_opened',1,'delivery_task',$2,$3,$4,$1,'pending','Tester-13000000000')`,
       [id, task, v, { taskId: task, buildingHint: "B1", roomNo: "private-room",
         contactPhone: "private-phone", extra: { deliveryCode: "private-code" } }],
     );
   await emit("early", "keep", 1);
   await emit("cursor", "lost", 1);
   const poll = async (suffix) => (await api(runner, "/events/outbox" + suffix)).items.map((e) => e.eventId);
-  const summary = { taskId: "keep", buildingHint: "B1" };
+  assert.doesNotMatch(JSON.stringify(await api(runner, "/events/outbox")), /Tester|13000000000/);
+  const summary = { taskId: "keep" };
   assert.deepEqual((await api(runner, "/events/outbox")).items[0].data, summary);
   assert.deepEqual(await poll(""), ["early", "cursor"]);
   await db.query("UPDATE delivery_tasks SET status='assigned',runner_id='run_demo_002' WHERE id='lost'");
@@ -494,7 +541,7 @@ test("A05 runner polling and SSE resume after claim and cancellation", async (t)
       }
       const frame = data.split(/\r?\n\r?\n/).find(part => part.includes("id: later"));
       assert.deepEqual(JSON.parse(frame.match(/^data: (.+)$/m)[1]).data, summary);
-      assert.doesNotMatch(data, /id: (early|hidden|cursor)/);
+      assert.doesNotMatch(data, /Tester|13000000000|private-|id: (early|hidden|cursor)/);
     } finally {
       await reader.cancel();
     }

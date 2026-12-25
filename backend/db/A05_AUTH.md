@@ -23,11 +23,20 @@ H404_MOCK_FIXTURES 默认关闭。PG 默认不预置特权演示会话，静态�
 
 - GET /addresses 返回 items。POST /addresses 传 buildingId（演示 building_demo_001）、roomNo（3–4 位数字字符串）、bedLabel、contactName、contactPhone（7–15 位数字字符串）、可选 isDefault。返回 addressId 等字段。GET、PUT、PATCH、DELETE /addresses/{id} 查询、更新或归档。POST /addresses/{id}/default 仅切换默认标志，忽略其他字段，该子路径拒绝其他方法。同一用户最多一个有效默认地址。
 - 报价和提交订单均核对地址有效性和所有者。0005_auth 为历史订单按迁移时地址回填 orders.address_snapshot；标记 snapshotSource=migration_backfill，此前已丢失的信息无法还原。新订单由触发器写入快照并限制修改，标记 snapshotSource=order_created。所有获准读取快照的接口均在 address 中返回该字段。联系人及电话以明文保存在隔离库，仅使用虚构数据。
-- GET /orders/{id} 对本人、管理员、已产生该店子单的绑定商家以及本人承接任务的跑腿返回 address 快照。商家只见本店子单。此处按 A05 明确要求开放绑定商家履约信息，与开发准则第 11 节默认商家限制有差异，仅用于隔离验收，正式启用前需确认隐私规则。
-- GET /deliveries/available 和 GET /deliveries/{id} 供跑腿和管理员查询。跑腿只见本校区可领或本人任务，未领取时订单和任务只返回任务及订单标识、状态、频道、校区，address 为空。顾客访问可领列表沿用 404。配送写入不在 A05 内。
+- GET /orders/{id} 向订单本人和授权管理员返回完整地址及联系方式。现有 audit_logs 记录审批和配置等写操作，尚无管理员订单读取审计，后续应记录操作者、目标、时间和请求 ID，避免复制地址原文。
+- 商家 GET /merchant/orders 和 GET /orders/{id} 只返回绑定门店子单、商品、数量、备注 remark、取餐码和厨房状态等信息。其他门店访问详情返回 403。轮询与 SSE 仅返回本店事件，PG 按字段白名单输出。商家接口不提供宿舍楼、房间、床位、学生姓名和电话。
+- 跑腿 GET /deliveries/available、GET /deliveries/{id} 和 GET /orders/{id} 仅可访问本校区可领任务或本人任务。未领取时省略 address，轮询和 SSE 的可领事件也省略 buildingHint。领取后仅承接人可从任务和订单详情读取地址及联系方式，其他跑腿返回 403。管理员保留完整访问权限。顾客访问可领列表沿用 404。配送写入不在 A05 内。
 
 ## 配置与事件
 
 管理员 PATCH /admin/config/{key} 提交 value 和非空 reason。支持安全整数、布尔、字符串和 null。按全局键串行追加 business_config 版本，同事务写入 audit_logs，返回 key、value、audited、reason。首次写入的前值为 {"exists":false}。liveMerchantFulfillment、liveMembershipBilling、livePayment、liveSettlement、autoVoiceCall、productionPublish 只允许 false，其他值返回 403。此接口仅记录配置，不启动外部服务。
 
 轮询 afterEventId 和 SSE Last-Event-ID 按事件 ID 定位发布序号。任务被其他人领取或取消后仍可续读，后续事件按当前权限过滤。未知 ID 沿用原起始行为。
+
+### 备注与事件隐私边界
+
+- 下单可省略 remark。传入时须为字符串，最多 500 个 UTF-16 代码单元，否则返回 400 VALIDATION_ERROR。顾客本人和管理员可在订单商品中查看原文。
+- 商家列表和详情将连续至少 7 位数字（可夹空白或半角短横线）以及订单地址快照中的房号、床位、联系人、电话和楼栋 ID 替换为 `***`，保留其余备餐说明。PG 用快照的楼栋 ID 查当前楼名，Mock 使用下单时的演示地址。商家事件不传备注。
+- 精确匹配可能误遮与房号等相同的备餐数字，也无法识别任意别名、谐音、楼栋旧名、其他人的姓名或刻意变形的联系方式。请勿在备注中填写个人信息。
+- 服务端为每个 HTTP 请求生成 requestId，忽略客户端 X-Request-ID。PG 对商家和跑腿还使用基于事件 ID 的替代值，避免轮询和 SSE 暴露历史事件的请求头。跨端核对事件使用 eventId。
+- 退款审批审计记录同一事务内审批后的数据库状态。渠道后续异步结果不回写该审批记录。
