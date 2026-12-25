@@ -725,6 +725,7 @@ paths:
             schema:
               type: object
               properties:
+                refundFen: { type: integer, minimum: 1, description: PostgreSQL 商品退款可指定部分批准金额（分） }
                 reason: { type: string, description: 人工审核须提交原因 }
       responses:
         "200":
@@ -867,6 +868,345 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Ok"
+  /api/v1/admin/finance/ledger:
+    get:
+      tags: [Admin]
+      summary: 管理员查看流水、缺价子单、异常行程和配置（仅 PostgreSQL）
+      operationId: financeLedger
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/AdminFinanceEntries" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/admin/finance/daily:
+    get:
+      tags: [Admin]
+      summary: 管理员按上海日期和业务汇总（仅 PostgreSQL）
+      operationId: financeDaily
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: date, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/FinanceDaily" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/admin/finance/sheets:
+    get:
+      tags: [Admin]
+      summary: 管理员查看结算单（仅 PostgreSQL）
+      operationId: financeSheets
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/FinanceSheets" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/merchant/bills:
+    get:
+      tags: [Merchant]
+      summary: 商家查看本店账单和结算单（仅 PostgreSQL）
+      operationId: financeMerchantBills
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/FinanceEntries" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/runner/earnings:
+    get:
+      tags: [Delivery]
+      summary: 跑腿查看本人收益和结算单（仅 PostgreSQL）
+      operationId: financeRunnerEarnings
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/FinanceEntries" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/admin/finance/price:
+    post:
+      tags: [Admin]
+      summary: 管理员追加约定单价并补记缺价子单（仅 PostgreSQL）
+      operationId: financePrice
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [skuId, priceFen, reason]
+              properties:
+                skuId: { type: string }
+                priceFen: { type: integer, minimum: 0, maximum: 2147483647 }
+                reason: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/FinancePrice" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/finance/rates:
+    post:
+      tags: [Admin]
+      summary: 管理员按一至五单追加跑腿费率版本（仅 PostgreSQL）
+      operationId: financeRates
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel, rates, reason]
+              properties:
+                channel: { $ref: "#/components/schemas/Channel" }
+                rates: { type: array, minItems: 5, maxItems: 5, items: { type: integer, minimum: 1, maximum: 2147483647 } }
+                reason: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/FinanceRates" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/finance/generate:
+    post:
+      tags: [Admin]
+      summary: 管理员按周一生成周结算单，含以前未结项（仅 PostgreSQL）
+      operationId: financeGenerate
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [week, reason]
+              properties:
+                week: { type: string, format: date }
+                reason: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/FinanceSheets" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/finance/review:
+    post:
+      tags: [Admin]
+      summary: 管理员审核或登记模拟结算，无资金划转（仅 PostgreSQL）
+      operationId: financeReview
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sheetId, status, reason]
+              properties:
+                sheetId: { type: string }
+                status: { type: string, enum: [approved, rejected, settled_mock, voided] }
+                reason: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/FinanceSheet" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/finance/hold:
+    post:
+      tags: [Admin]
+      summary: 管理员冻结或解除人工冻结（仅 PostgreSQL）
+      operationId: financeHold
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entryId, frozen, reason]
+              properties:
+                entryId: { type: string }
+                frozen: { type: boolean }
+                reason: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/FinanceHold" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/finance/adjust:
+    post:
+      tags: [Admin]
+      summary: 管理员追加已模拟结算的差额流水（仅 PostgreSQL）
+      operationId: financeAdjust
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entryId, deltaFen, reason]
+              properties:
+                entryId: { type: string }
+                deltaFen: { type: integer, minimum: -2147483647, maximum: 2147483647, not: { const: 0 } }
+                reason: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/FinanceAdjust" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/finance/resolve:
+    post:
+      tags: [Admin]
+      summary: 管理员裁决锁定异常行程（仅 PostgreSQL）
+      operationId: financeResolution
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tripId, approvedFen, reason]
+              properties:
+                tripId: { type: string }
+                approvedFen: { type: integer, minimum: 0, maximum: 2147483647 }
+                reason: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/FinanceResolution" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
 components:
   securitySchemes:
     bearerAuth:
@@ -900,6 +1240,128 @@ components:
     Channel:
       type: string
       enum: [hot_food, convenience]
+    FinanceSheet:
+      type: object
+      required: [id, week_start, owner_type, owner_id, total_fen, status]
+      properties:
+        id: { type: string }
+        week_start: { type: string }
+        owner_type: { type: string }
+        owner_id: { type: string }
+        total_fen: { type: string, pattern: '^-?[0-9]+$', examples: ['614'] }
+        status: { enum: [pending, approved, rejected, settled_mock, voided] }
+    FinanceSheets:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/FinanceSheet" } }
+    FinanceResolution:
+      type: object
+      properties:
+        tripId: { type: string }
+        originalFen: { type: integer }
+        approvedFen: { type: integer }
+    MissingPayables:
+      type: array
+      items:
+        type: object
+        properties:
+          id: { type: string }
+          merchant_id: { type: string }
+          channel: { type: string }
+          sku_id: { type: string }
+    AdminFinanceEntries:
+      allOf:
+        - $ref: "#/components/schemas/FinanceEntries"
+        - type: object
+          properties:
+            missingPayables: { $ref: "#/components/schemas/MissingPayables" }
+            unconfigured: { $ref: "#/components/schemas/MissingPayables" }
+            prices: { type: array, items: { $ref: "#/components/schemas/FinancePrice" } }
+            rates:
+              type: array
+              items:
+                type: object
+                properties:
+                  channel: { type: string }
+                  pricing_revision: { type: integer }
+                  order_count: { type: integer }
+                  reward_fen: { type: integer }
+            exceptions:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string }
+                  channel: { type: string }
+                  runner_id: { type: string }
+                  campus_id: { type: string }
+                  locked_at: { type: [string, "null"], format: date-time }
+                  locked_tasks: { type: [object, "null"], additionalProperties: { type: string } }
+                  pricing_revision: { type: integer }
+                  order_count: { type: integer }
+                  reward_fen: { type: integer }
+    FinanceEntries:
+      type: object
+      properties:
+        sheets: { type: array, items: { $ref: "#/components/schemas/FinanceSheet" } }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              channel: { type: string }
+              business_ref_id: { type: string }
+              entry_type: { type: string }
+              amount_fen: { type: [integer, string], description: 超出安全整数范围时返回十进制字符串 }
+              counterparty_id: { type: string, description: 仅管理员 }
+              counterparty_type: { type: string, description: 仅管理员 }
+              snapshot: { type: [object, array, "null"], description: 仅管理员 }
+              available: { type: boolean }
+              sheet_id: { type: [string, "null"] }
+              created_at: { type: string, format: date-time }
+    FinanceDaily:
+      type: object
+      properties:
+        counterparties:
+          type: array
+          items:
+            type: object
+            properties:
+              channel: { type: string }
+              counterparty_type: { enum: [merchant, runner] }
+              counterparty_id: { type: string }
+              amount_fen: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              channel: { type: string }
+              category: { type: string }
+              amount_fen: { type: string }
+              goods_refund_fen: { type: [string, "null"] }
+              membership_refund_fen: { type: [string, "null"] }
+              exception_refund_fen: { type: [string, "null"] }
+    FinancePrice:
+      type: object
+      properties:
+        sku_id: { type: string }
+        price_fen: { type: integer }
+        revision: { type: integer }
+    FinanceRates:
+      type: object
+      properties:
+        revision: { type: integer }
+    FinanceHold:
+      type: object
+      properties:
+        entry_id: { type: string }
+        frozen: { type: boolean }
+    FinanceAdjust:
+      type: object
+      properties:
+        ref: { type: string }
     Envelope:
       type: object
       required: [code, message, data, requestId]

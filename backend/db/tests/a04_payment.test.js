@@ -627,7 +627,7 @@ test("A04 微信 v3 离线签名、验签解密、双开关和传输异常", asy
       const row = await db.one("SELECT * FROM payments");
       assert.equal(row.channel_trade_no, trade.transaction_id);
       const run = async (...args) =>
-        (await service.operation({ userId, requestId: uuid() }, ...args)).body.data;
+        (await service.operation({ userId, requestId: uuid(), ...(args[0] === "approve" ? await require("./admin_session")(db) : {}) }, ...args)).body.data;
       for (const [id, pass] of [
         [row.order_id, false],
         [row.membership_purchase_id, true],
@@ -828,7 +828,7 @@ test("A04 支付宝不得重放或对账 Mock 资金记录", async t => {
   const before = await snapshot();
   const adapter = createAdapter({ env: { H404_PAYMENT_PROVIDER: "alipay", H404_ALIPAY_APP_ID: "fake" } });
   for (const action of [s => s.preparePayment(input), refund, s => s.syncRefund(refundId),
-    s => s.operation({ userId }, "approve", refundId, "审核", "adm_demo"),
+    async s => s.operation(await require("./admin_session")(db), "approve", refundId, "审核", "adm_demo"),
     s => s.retryExceptionRefund(refundId), s => s.reconcile(paymentId, {}), s => s.reconcile(refundId, {}, true)]) {
     await assert.rejects(async () => action(createOrderPersistence({ db, adapter })), { code: "ORDER_STATE_CONFLICT" });
   }

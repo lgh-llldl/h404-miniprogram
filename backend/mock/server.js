@@ -998,6 +998,21 @@ async function persistenceRoute(req, res, requestId, url, body) {
     const post = method === "POST";
     const read = method === "GET";
     const route = path.slice("/api/v1".length);
+    const finance = route.match(/^\/(admin\/finance|merchant|runner)\/([a-z]+)$/);
+    if (finance && path.startsWith("/api/v1/")) {
+      const role = finance[1].split("/")[0];
+      const action = finance[2];
+      const allowed = role === "admin" ? (post ? ["price", "rates", "generate", "review", "hold", "adjust", "resolve"] : ["daily", "ledger", "sheets"])
+        : post ? [] : [role === "merchant" ? "bills" : "earnings"];
+      if ((post || read) && allowed.includes(action)) {
+        const auth = requireAuth(req, res, requestId, [role]);
+        if (!auth) return true;
+        const result = await persistence.finance(auth, /^Bearer (.+)$/.exec(req.headers.authorization)?.[1],
+          action, url.searchParams, body, idempotencyKey(), requestHash(), requestId, post);
+        send(res, result.status, result.body);
+        return true;
+      }
+    }
     const merchant = post && path.match(/^\/api\/v1\/merchant\/orders\/([^/]+)\/(accept|reject|ready)$/);
     const mode = method === "PATCH" && path === "/api/v1/merchant/settings/accept-mode";
     if (merchant || mode || (read && path === "/api/v1/merchant/settings")) {
@@ -1023,7 +1038,7 @@ async function persistenceRoute(req, res, requestId, url, body) {
       const user = auth.userId;
       const key = post && !quote && !fixture ? idempotencyKey() : null;
       if (post && !quote && !fixture && !key) fail("VALIDATION_ERROR", "缺少 Idempotency-Key", 400);
-      const op = (...args) => persistence.operation({ userId: user, key, hash: requestHash(), requestId }, ...args);
+      const op = (...args) => persistence.operation({ userId: user, key, hash: requestHash(), requestId, refundFen: body?.refundFen, auth, token: /^Bearer (.+)$/.exec(req.headers.authorization)?.[1] }, ...args);
       let result;
       if (quote) {
         const data = await persistence.quote(user, body, requestId);
