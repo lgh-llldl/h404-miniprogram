@@ -28,14 +28,27 @@ CREATE FUNCTION address_view(a addresses) RETURNS jsonb LANGUAGE sql STABLE AS $
  'isDefault',a.is_default)
 $$;
 ALTER TABLE orders ADD address_snapshot jsonb;
-UPDATE orders o SET address_snapshot=address_view(a) || '{"snapshotSource":"migration_backfill"}'::jsonb FROM addresses a WHERE a.id=o.address_id;
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM orders o JOIN addresses a ON a.id=o.address_id
+    WHERE a.user_id IS DISTINCT FROM o.customer_id
+  ) THEN
+    RAISE EXCEPTION 'Historical order address ownership mismatch';
+  END IF;
+END
+$$;
+UPDATE orders o SET address_snapshot=address_view(a) || '{"snapshotSource":"migration_backfill"}'::jsonb
+FROM addresses a WHERE a.id=o.address_id AND a.user_id=o.customer_id;
 ALTER TABLE orders ALTER address_snapshot SET NOT NULL;
 CREATE FUNCTION freeze_address() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  IF TG_OP='INSERT' THEN
    SELECT address_view(a) || '{"snapshotSource":"order_created"}'::jsonb INTO STRICT NEW.address_snapshot FROM addresses a
      WHERE id=NEW.address_id AND user_id=NEW.customer_id AND status='active' FOR SHARE;
- ELSIF NEW.address_snapshot IS DISTINCT FROM OLD.address_snapshot OR NEW.address_id<>OLD.address_id THEN
+ ELSIF NEW.address_snapshot IS DISTINCT FROM OLD.address_snapshot
+    OR NEW.address_id IS DISTINCT FROM OLD.address_id
+    OR NEW.customer_id IS DISTINCT FROM OLD.customer_id THEN
    RAISE EXCEPTION 'immutable order address';
  END IF;
  RETURN NEW;

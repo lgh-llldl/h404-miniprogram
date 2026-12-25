@@ -6,7 +6,7 @@ const { fork } = require("node:child_process");
 const { once } = require("node:events");
 const { randomUUID } = require("node:crypto");
 const { isolated } = require("./isolated");
-async function setup(t, initial = "1") {
+async function setup(t, initial = "1", initialApp) {
   const { db, schema, pool } = await isolated(t);
   let child, port;
   async function stop() {
@@ -16,7 +16,7 @@ async function setup(t, initial = "1") {
       await exited;
     }
   }
-  async function restart(mode = "mock", fixtures = "1", app = "") {
+  async function restart(mode = "mock", fixtures = "1", app) {
     await stop();
     child = fork(require.resolve("./a05_process"), [schema], {
       env: {
@@ -31,7 +31,7 @@ async function setup(t, initial = "1") {
     [port] = await once(child, "message", { signal: AbortSignal.timeout(10000) });
   }
   t.after(stop);
-  await restart("mock", initial);
+  await restart("mock", initial, initialApp);
   async function api(token, path, body, status = 200, method = body ? "POST" : "GET") {
     const res = await fetch("http://127.0.0.1:" + port + "/api/v1" + path, {
       method,
@@ -131,7 +131,7 @@ test("A05 admin review, rollback, restart, binding, role expiry and disable", as
 test("A05 address snapshot, ownership, paid merchant and runner privacy", async (t) => {
   const { api, db, restart, login } = await setup(t);
   const { token: a, userId } = await login("owner"),
-    { token: b } = await login("other");
+    { token: b, userId: otherId } = await login("other");
   const addr = await api(a, "/addresses", {
     buildingId: "building_demo_001",
     roomNo: "678",
@@ -177,6 +177,13 @@ test("A05 address snapshot, ownership, paid merchant and runner privacy", async 
   const snapshot = (await db.one("SELECT address_snapshot FROM orders WHERE id=$1", [orderId]))
     .address_snapshot;
   assert.deepEqual(snapshot, { ...addr, isDefault: true, snapshotSource: "order_created" });
+  const readOrder = () => db.one("SELECT * FROM orders WHERE id=$1", [orderId]);
+  const before = await readOrder();
+  await assert.rejects(
+    db.query("UPDATE orders SET customer_id=$1 WHERE id=$2", [otherId, orderId]),
+    /immutable order address/,
+  );
+  assert.deepEqual(await readOrder(), before);
   await assert.rejects(db.query("UPDATE orders SET address_snapshot='{}'"), /immutable/);
   for (const actor of [a, admin, "mock-merchant-mer_hot_a"])
     assert.deepEqual((await api(actor, order)).address, snapshot);
@@ -196,6 +203,99 @@ test("A05 address snapshot, ownership, paid merchant and runner privacy", async 
     await api(other, url, null, 403);
     assert.deepEqual((await api(r, url)).address, snapshot);
   }
+});
+
+test("A05 unset and explicit mock share identities and sessions, configured AppIDs isolate both", async (t) => {
+  const { api, login, restart } = await setup(t, "0");
+  const first = await login("shared");
+  await restart("mock", "0", "mock");
+  const alias = await login("shared");
+  assert.equal(alias.userId, first.userId);
+  assert.equal((await api(first.token, me)).userId, first.userId);
+  await restart("mock", "0");
+  assert.equal((await api(alias.token, me)).userId, first.userId);
+
+  const sessions = new Map([[undefined, first]]);
+  for (const app of ["stub-a", "stub-b", "mock:stub-a"]) {
+    await restart("mock", "0", app);
+    const session = await login("shared");
+    for (const other of sessions.values()) assert.notEqual(session.userId, other.userId);
+    sessions.set(app, session);
+  }
+  for (const [app, current] of sessions) {
+    await restart("mock", "0", app);
+    assert.equal((await login("shared")).userId, current.userId);
+    for (const session of sessions.values())
+      await api(session.token, me, null, session === current ? 200 : 401);
+  }
+});
+
+test("A05 deleted fixed customer session can only be seeded in its original namespace", async (t) => {
+  const { api, db, restart } = await setup(t, "0");
+  const fixed = "mock-customer-usr_customer_demo";
+  await api(fixed, me);
+  await db.query("DELETE FROM sessions WHERE role_id='role_customer_demo'");
+  await api(fixed, me, null, 401);
+  await restart("mock", "0", "stub-b");
+  await api(fixed, me, null, 401);
+  await restart("mock", "0", "mock");
+  assert.equal((await api(fixed, me)).userId, "usr_customer_demo");
+});
+
+for (const [initial, next] of [["stub-a", undefined], [undefined, "stub-a"]]) {
+  test(`A05 demo customer stays in first namespace ${initial || "default"}`, async (t) => {
+    const { api, login, restart } = await setup(t, "0", initial);
+    const fixed = "mock-customer-usr_customer_demo";
+    const demo = await login("customer");
+    assert.equal(demo.userId, "usr_customer_demo");
+    assert.equal((await api(fixed, me)).userId, demo.userId);
+    assert.ok((await api(fixed, "/addresses")).items.length);
+    await restart("mock", "1", initial);
+    const role = { role: "merchant" };
+    const { id } = await api(fixed, "/auth/role-applications", role);
+    await api(admin, "/admin/role-applications/" + id + "/approve", {
+      reason: "test", merchantId: "mer_hot_a",
+    });
+    const merchant = await api(demo.token, bench, role);
+    await restart("mock", "0", next);
+    for (const token of [fixed, demo.token, merchant.token]) await api(token, me, null, 401);
+    const other = await login("customer");
+    assert.notEqual(other.userId, demo.userId);
+    assert.deepEqual((await api(other.token, "/addresses")).items, []);
+    await api(other.token, bench, role, 403);
+    await restart("mock", "0", initial);
+    await api(other.token, me, null, 401);
+    await api(fixed, bench, role);
+  });
+}
+
+test("A05 same mock code isolates addresses and approved roles across AppIDs", async (t) => {
+  const { api, login, restart } = await setup(t);
+  const first = await login("shared");
+  const address = await api(first.token, "/addresses", {
+    buildingId: "building_demo_001", roomNo: "678", bedLabel: "bedX",
+    contactName: "Tester", contactPhone: "13000000000",
+  });
+  const role = { role: "merchant" };
+  const { id } = await api(first.token, "/auth/role-applications", role);
+  await api(admin, "/admin/role-applications/" + id + "/approve", {
+    reason: "test", merchantId: "mer_hot_a",
+  });
+  await api(first.token, bench, role);
+  const users = new Set([first.userId]);
+  for (const app of ["stub-a", "stub-b"]) {
+    await restart("mock", "0", app);
+    const other = await login("shared");
+    assert.ok(!users.has(other.userId));
+    users.add(other.userId);
+    assert.deepEqual((await api(other.token, "/addresses")).items, []);
+    await api(other.token, bench, role, 403);
+  }
+  await restart();
+  const original = await login("shared");
+  assert.equal(original.userId, first.userId);
+  assert.equal((await api(original.token, "/addresses")).items[0].addressId, address.addressId);
+  await api(original.token, bench, role);
 });
 
 test("A05 fixture opt-in and environment isolation", async (t) => {
@@ -364,11 +464,14 @@ test("A05 runner polling and SSE resume after claim and cancellation", async (t)
     db.query(
       `INSERT INTO outbox_events(event_id,event_type,schema_version,aggregate_type,aggregate_id,aggregate_version,payload,dedupe_key,status)
     VALUES($1,'delivery.task_opened',1,'delivery_task',$2,$3,$4,$1,'pending')`,
-      [id, task, v, { taskId: task }],
+      [id, task, v, { taskId: task, buildingHint: "B1", roomNo: "private-room",
+        contactPhone: "private-phone", extra: { deliveryCode: "private-code" } }],
     );
   await emit("early", "keep", 1);
   await emit("cursor", "lost", 1);
   const poll = async (suffix) => (await api(runner, "/events/outbox" + suffix)).items.map((e) => e.eventId);
+  const summary = { taskId: "keep", buildingHint: "B1" };
+  assert.deepEqual((await api(runner, "/events/outbox")).items[0].data, summary);
   assert.deepEqual(await poll(""), ["early", "cursor"]);
   await db.query("UPDATE delivery_tasks SET status='assigned',runner_id='run_demo_002' WHERE id='lost'");
   await emit("hidden", "lost", 2);
@@ -384,11 +487,13 @@ test("A05 runner polling and SSE resume after claim and cancellation", async (t)
     const reader = res.body.getReader();
     let data = "";
     try {
-      while (!data.includes("id: later")) {
+      while (!/id: later[\s\S]*?\r?\n\r?\n/.test(data)) {
         const chunk = await reader.read();
         assert.ok(!chunk.done);
         data += Buffer.from(chunk.value).toString();
       }
+      const frame = data.split(/\r?\n\r?\n/).find(part => part.includes("id: later"));
+      assert.deepEqual(JSON.parse(frame.match(/^data: (.+)$/m)[1]).data, summary);
       assert.doesNotMatch(data, /id: (early|hidden|cursor)/);
     } finally {
       await reader.cancel();

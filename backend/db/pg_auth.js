@@ -4,9 +4,13 @@ const { fail } = require("../mock/lib/quote");
 const hash = (token) => createHash("sha256").update(token).digest("hex");
 const mock = () => (process.env.H404_WECHAT_LOGIN_MODE || "mock") === "mock";
 const fixtures = () => mock() && process.env.H404_MOCK_FIXTURES === "1";
+const mockAppId = () => {
+  const app = process.env.H404_WECHAT_APP_ID;
+  return !app || app === "mock" ? "mock" : "mock:" + app;
+};
 const environment = () => [
   process.env.H404_WECHAT_LOGIN_MODE || "mock",
-  process.env.H404_WECHAT_APP_ID || (mock() ? "mock" : ""),
+  mock() ? mockAppId() : process.env.H404_WECHAT_APP_ID || "",
 ];
 const invalid = () => fail("VALIDATION_ERROR", "参数无效", 400);
 const denied = () => fail("FORBIDDEN", "无权限", 403);
@@ -15,13 +19,13 @@ const required = (v) =>
   typeof v === "string" && v.trim() && v.length <= 128 && !v.includes("\0") ? v.trim() : invalid();
 
 async function identity(code) {
-  if (mock()) return ["mock", code];
+  if (mock()) return [mockAppId(), code];
   const {
     H404_WECHAT_LOGIN_MODE: mode,
     H404_WECHAT_APP_ID: appid,
     H404_WECHAT_APP_SECRET: secret,
   } = process.env;
-  if (mode !== "wechat" || !appid || !secret || appid === "mock")
+  if (mode !== "wechat" || !appid || !secret || appid === "mock" || appid.startsWith("mock:"))
     fail("LOGIN_DISABLED", "微信登录未配置", 503);
   const query = new URLSearchParams({ appid, secret, js_code: code, grant_type: "authorization_code" });
   const res = await fetch("https://api.weixin.qq.com/sns/jscode2session?" + query, {
@@ -52,8 +56,12 @@ async function bind(tx, role, user, scope, runner = randomUUID()) {
 
 async function seed(tx, merchants) {
   if (!mock()) return;
-  await tx.query(`INSERT INTO user_wechat_identities(id,user_id,app_id,openid)
-    VALUES('demo','usr_customer_demo','mock','customer') ON CONFLICT DO NOTHING`);
+  // The fixed identity ID keeps the demo account in its first mock namespace across restarts.
+  await tx.query(
+    `INSERT INTO user_wechat_identities(id,user_id,app_id,openid)
+    VALUES('demo','usr_customer_demo',$1,'customer') ON CONFLICT DO NOTHING`,
+    [mockAppId()],
+  );
   for (const [role, actor] of [
     ["customer", "usr_customer_demo"],
     ["admin", "adm_demo"],
@@ -73,7 +81,12 @@ async function seed(tx, merchants) {
     );
     if (added) await bind(tx, role, user, scope, actor);
     await tx.query(
-      `INSERT INTO sessions(token_hash,role_id,auth_mode,app_id,fixture,expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '30 days')
+      `INSERT INTO sessions(token_hash,role_id,auth_mode,app_id,fixture,expires_at)
+      SELECT $1,$2,$3,$4,$5,now()+interval '30 days'
+      WHERE $5::boolean OR EXISTS (
+        SELECT 1 FROM user_wechat_identities
+        WHERE id='demo' AND user_id='usr_customer_demo' AND app_id=$4
+      )
       ON CONFLICT DO NOTHING`,
       [hash("mock-" + role + "-" + actor), rid, ...environment(), role !== "customer"],
     );

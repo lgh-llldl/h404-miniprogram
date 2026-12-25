@@ -972,6 +972,13 @@ function createOrderPersistence({ db }) {
       dedupeKey: row.dedupe_key,
       data: row.payload
     };
+    if (row.unassigned) {
+      const fields = ["taskId", "orderId", "channel", "campusId", "buildingHint",
+        "merchantCount", "quotedRewardFen", "tripOrderCount"];
+      event.data = Object.fromEntries(fields
+        .filter(key => ["string", "number"].includes(typeof row.payload[key]))
+        .map(key => [key, row.payload[key]]));
+    }
     if (row.merchant_id) event.merchantId = row.merchant_id;
     return event;
   }
@@ -982,12 +989,11 @@ function createOrderPersistence({ db }) {
       return { clause: "oe.merchant_id = $1", params: [auth.merchantId] };
     }
     return {
-      clause: `oe.event_type LIKE 'delivery.%' AND EXISTS (
-        SELECT 1 FROM delivery_tasks dt WHERE dt.id=oe.payload->>'taskId'
-          AND dt.campus_id=$2 AND dt.status<>'cancelled'
-          AND (dt.runner_id=$1 OR (oe.event_type='delivery.task_opened'
-            AND dt.runner_id IS NULL AND dt.status='unassigned'))
-      )`,
+      join: "JOIN delivery_tasks dt ON dt.id=oe.payload->>'taskId'",
+      select: ", dt.runner_id IS NULL AS unassigned",
+      clause: `oe.event_type LIKE 'delivery.%' AND dt.campus_id=$2 AND dt.status<>'cancelled'
+        AND (dt.runner_id=$1 OR (oe.event_type='delivery.task_opened'
+          AND dt.runner_id IS NULL AND dt.status='unassigned'))`,
       params: [auth.runnerId, auth.campusId]
     };
   }
@@ -1018,7 +1024,7 @@ function createOrderPersistence({ db }) {
     }
     params.push(pageSize);
     const rows = await db.many(
-      `SELECT oe.* FROM outbox_events oe
+      `SELECT oe.*${scope.select || ""} FROM outbox_events oe ${scope.join || ""}
        WHERE ${conditions.join(" AND ")}
        ORDER BY oe.published_seq
        LIMIT $${params.length}`,
