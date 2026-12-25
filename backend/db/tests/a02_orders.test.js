@@ -112,28 +112,6 @@ async function membershipMe(port) {
   return response.body.data;
 }
 
-function memoryReceipt(payment, result = "succeeded") {
-  const receipt = {
-    mock: true,
-    paymentId: payment.paymentId,
-    orderId: payment.orderId,
-    membershipPurchaseId: payment.membershipPurchaseId,
-    channel: payment.channel,
-    channelTradeNo: payment.channelTradeNo,
-    amountFen: payment.amountFen,
-    currency: "CNY",
-    result,
-    timestamp: Date.now()
-  };
-  receipt.signature = signature(receipt);
-  return receipt;
-}
-
-function compareEvents(left, right) {
-  return Date.parse(left.occurredAt) - Date.parse(right.occurredAt)
-    || left.eventId.localeCompare(right.eventId);
-}
-
 async function eventCounts(db) {
   const rows = await db.many(
     "SELECT event_type, count(*)::int AS count FROM outbox_events GROUP BY event_type ORDER BY event_type"
@@ -331,8 +309,8 @@ test("A02 幂等键并发创建只落一单，同报价不同键只允许一次"
   t.diagnostic("same key concurrent orders=1; same quote different keys statuses=200,409");
 });
 
-test("A02-01 PostgreSQL 模式下内存会员支付回调回退到原内存处理", async t => {
-  const { port, server } = await boot(t);
+test("A02-01 PostgreSQL 双月卡回调仅使用数据库", async t => {
+  const { port, server, db } = await boot(t);
   const purchased = await request(port, "POST", "/api/v1/membership/purchases", {
     channel: "convenience",
     agreed: true
@@ -344,10 +322,9 @@ test("A02-01 PostgreSQL 模式下内存会员支付回调回退到原内存处�
     payChannel: "wechat_mock"
   }, idem(CUSTOMER, "member-pay-webhook"));
   assert.equal(prepared.status, 200, JSON.stringify(prepared.body));
-  const payment = server.h404State.payments.get(prepared.body.data.paymentId);
-  assert.ok(payment, "membership payment must remain in memory state");
-
-  const callback = await request(port, "POST", "/api/v1/webhooks/wechatpay", memoryReceipt(payment));
+  const payment = await db.one("SELECT * FROM payments WHERE id=$1", [prepared.body.data.paymentId]);
+  assert.equal(server.h404State.payments.size, 0);
+  const callback = await request(port, "POST", "/api/v1/webhooks/wechatpay", receiptFor(payment, "succeeded"));
   assert.equal(callback.status, 200, JSON.stringify(callback.body));
   assert.equal(callback.body.data.status, "succeeded");
   assert.equal(callback.body.data.duplicated, false);
@@ -368,16 +345,16 @@ test("A02-01 PostgreSQL 模式下内存会员支付回调回退到原内存处�
     payChannel: "alipay_mock"
   }, idem(CUSTOMER, "member-pay-alipay-webhook"));
   assert.equal(hotPrepared.status, 200, JSON.stringify(hotPrepared.body));
-  const hotPayment = server.h404State.payments.get(hotPrepared.body.data.paymentId);
-  const alipayCallback = await request(port, "POST", "/api/v1/webhooks/alipay", memoryReceipt(hotPayment));
+  const hotPayment = await db.one("SELECT * FROM payments WHERE id=$1", [hotPrepared.body.data.paymentId]);
+  const alipayCallback = await request(port, "POST", "/api/v1/webhooks/alipay", receiptFor(hotPayment, "succeeded"));
   assert.equal(alipayCallback.status, 200, JSON.stringify(alipayCallback.body));
   assert.equal(alipayCallback.body.data.status, "succeeded");
   const afterAlipay = await membershipMe(port);
   assert.equal(afterAlipay.items.find(row => row.channel === "hot_food").active, true);
-  t.diagnostic("memory membership webhooks wechat=200 alipay=200 membershipActive=true");
+  t.diagnostic("PG membership webhooks wechat=200 alipay=200 membershipActive=true");
 });
 
-test("A02-02 PostgreSQL 与内存 outbox 按同一可见性、排序和游标合并", async t => {
+test("A02-02 PostgreSQL outbox 可见性、排序和游标", async t => {
   const { db, port, server } = await boot(t);
   const q = await quote(port, "hot_food", [
     { skuId: "sku_hot_a_800", quantity: 1 },
@@ -390,31 +367,33 @@ test("A02-02 PostgreSQL 与内存 outbox 按同一可见性、排序和游标合
   const pgPaid = await succeed(port, prepared.body.data.paymentId);
   assert.equal(pgPaid.status, 200, JSON.stringify(pgPaid.body));
 
-  await activateConvenienceMembership(port, "outbox-memory-member");
+  await activateConvenienceMembership(port, "outbox-member-member");
   const noodleQuote = await quote(port, "convenience", [
     { skuId: "shop-noodles::普通桶", quantity: 2 }
   ], { noodleQty: 2 });
-  const memoryOrder = await create(port, noodleQuote.quoteId, {}, "outbox-memory-order");
-  assert.equal(memoryOrder.status, 200, JSON.stringify(memoryOrder.body));
-  const memoryPay = await prepare(port, memoryOrder.body.data.orderId);
-  assert.equal(memoryPay.status, 200, JSON.stringify(memoryPay.body));
-  const memoryPaid = await succeed(port, memoryPay.body.data.paymentId);
-  assert.equal(memoryPaid.status, 200, JSON.stringify(memoryPaid.body));
+  const memberOrder = await create(port, noodleQuote.quoteId, {}, "outbox-member-order");
+  assert.equal(memberOrder.status, 200, JSON.stringify(memberOrder.body));
+  const memberPay = await prepare(port, memberOrder.body.data.orderId);
+  assert.equal(memberPay.status, 200, JSON.stringify(memberPay.body));
+  const memberPaid = await succeed(port, memberPay.body.data.paymentId);
+  assert.equal(memberPaid.status, 200, JSON.stringify(memberPaid.body));
 
-  const available = await request(port, "GET", "/api/v1/deliveries/available?channel=convenience",
-    undefined, auth(RUNNER));
-  assert.equal(available.status, 200, JSON.stringify(available.body));
-  assert.equal(available.body.data.items.length, 1);
-  const claimed = await request(port, "POST", "/api/v1/deliveries/" +
-    available.body.data.items[0].taskId + "/claim", {}, idem(RUNNER, "outbox-runner-claim"));
-  assert.equal(claimed.status, 200, JSON.stringify(claimed.body));
-
+  // Delivery persistence is outside A03. Seed runner visibility in the same SQL outbox.
+  await db.query(`INSERT INTO users(id,status) VALUES('runner_user','active');
+    INSERT INTO runners(id,user_id,campus_id,status) VALUES('run_demo_001','runner_user','campus_demo','active');
+    INSERT INTO delivery_tasks(id,order_id,campus_id,channel,status,runner_id,pricing_revision)
+      SELECT 'task',id,campus_id,channel,'assigned','run_demo_001',pricing_revision FROM orders WHERE channel='convenience';
+    INSERT INTO outbox_events(event_id,event_type,schema_version,aggregate_type,aggregate_id,aggregate_version,payload,dedupe_key,status)
+      SELECT kind,kind,1,'delivery_task','task',v,'{"taskId":"task"}',kind,'pending'
+      FROM (VALUES ('delivery.task_opened',1),('delivery.claimed',2)) AS events(kind,v)`);
+  assert.equal(server.h404State.events.length, 0);
   const adminPage = await request(port, "GET", "/api/v1/events/outbox?pageSize=50",
     undefined, auth(ADMIN));
   assert.equal(adminPage.status, 200, JSON.stringify(adminPage.body));
   const all = adminPage.body.data.items;
   assert.equal(new Set(all.map(event => event.eventId)).size, all.length);
-  assert.deepEqual(all, [...all].sort(compareEvents));
+  assert.deepEqual(all.map(e => e.eventId), (await db.many(
+    "SELECT event_id FROM outbox_events ORDER BY created_at,event_id")).map(e => e.event_id));
   const types = new Set(all.map(event => event.eventType));
   for (const expected of ["membership.activated", "entitlement.updated", "payment.succeeded",
     "merchant.order_created", "merchant.accepted", "print.requested",
@@ -455,26 +434,26 @@ test("A02-02 PostgreSQL 与内存 outbox 按同一可见性、排序和游标合
   assert.deepEqual(afterDb.body.data.items.map(event => event.eventId),
     all.slice(dbIndex + 1, dbIndex + 5).map(event => event.eventId));
 
-  const memoryCursor = server.h404State.events.find(
+  const memberCursor = all.find(
     event => event.eventType === "membership.activated"
   ).eventId;
-  const memoryIndex = all.findIndex(event => event.eventId === memoryCursor);
-  assert.ok(memoryIndex >= 0);
-  const afterMemory = await request(port, "GET", "/api/v1/events/outbox?afterEventId=" +
-    encodeURIComponent(memoryCursor) + "&pageSize=4", undefined, auth(ADMIN));
-  assert.deepEqual(afterMemory.body.data.items.map(event => event.eventId),
-    all.slice(memoryIndex + 1, memoryIndex + 5).map(event => event.eventId));
+  const memberIndex = all.findIndex(event => event.eventId === memberCursor);
+  assert.ok(memberIndex >= 0);
+  const afterMember = await request(port, "GET", "/api/v1/events/outbox?afterEventId=" +
+    encodeURIComponent(memberCursor) + "&pageSize=4", undefined, auth(ADMIN));
+  assert.deepEqual(afterMember.body.data.items.map(event => event.eventId),
+    all.slice(memberIndex + 1, memberIndex + 5).map(event => event.eventId));
 
   const unknownCursor = await request(port, "GET", "/api/v1/events/outbox?afterEventId=evt_missing&pageSize=4",
     undefined, auth(ADMIN));
   assert.deepEqual(unknownCursor.body.data.items.map(event => event.eventId),
     all.slice(0, 4).map(event => event.eventId));
-  assert.equal((await db.one("SELECT count(*)::int AS n FROM outbox_events")).n, 7);
+  assert.equal((await db.one("SELECT count(*)::int AS n FROM outbox_events")).n, all.length);
   t.diagnostic("merged outbox admin=" + all.length + " byType merchant=" +
     merchantPage.body.data.items.length + " runner=" + runnerPage.body.data.items.length);
 });
 
-test("A02-03 活跃内存会员的普通订单回退内存路径并实际扣减免费泡面额度", async t => {
+test("A02-03 会员订单持久化并预留泡面额度", async t => {
   const { db, port, server } = await boot(t);
   await activateConvenienceMembership(port, "noodle-member");
   const freeQty = [];
@@ -490,17 +469,17 @@ test("A02-03 活跃内存会员的普通订单回退内存路径并实际扣减�
     serviceFees.push(q.noodleServiceFeeFen);
     const created = await create(port, q.quoteId, {}, "noodle-order-" + index);
     assert.equal(created.status, 200, JSON.stringify(created.body));
-    assert.ok(server.h404State.orders.has(created.body.data.orderId));
+    assert.equal(server.h404State.orders.size, 0);
   }
   assert.deepEqual(freeQty, [2, 2, 1, 0]);
   assert.deepEqual(paidQty, [0, 0, 1, 2]);
   assert.deepEqual(serviceFees, [0, 0, 100, 200]);
-  assert.equal((await db.one("SELECT count(*)::int AS n FROM orders")).n, 0);
+  assert.equal((await db.one("SELECT count(*)::int AS n FROM orders")).n, 4);
   const membership = await membershipMe(port);
   assert.equal(membership.items.find(row => row.channel === "convenience").remainingFreeNoodleUses, 0);
-  assert.equal(server.h404State.entitlements.values().next().value.granted, 5);
-  assert.equal(server.h404State.entitlements.values().next().value.reserved, 5);
-  t.diagnostic("member noodle freeQty=2,2,1,0 paidQty=0,0,1,2 remaining=0 pgOrders=0");
+  assert.equal(server.h404State.entitlements.size, 0);
+  assert.equal((await db.one("SELECT sum(quantity)::int n FROM entitlement_ledger WHERE action='reserve'")).n, 5);
+  t.diagnostic("member noodle freeQty=2,2,1,0 paidQty=0,0,1,2 remaining=0 pgOrders=4");
 });
 
 test("A02-04 迟到成功与异流水重复成功回调写入对账和待退款记录", async t => {
