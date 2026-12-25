@@ -70,12 +70,22 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
     });
   }
 
+  async function lockReleaseBatch(tx, orders) {
+    await tx.query(`SELECT id FROM skus WHERE id IN
+      (SELECT sku_id FROM order_items WHERE order_id=ANY($1)) ORDER BY id FOR UPDATE`,
+      [orders.map(o => o.id)]);
+  }
+
   // Serialize even the first purchase (there may be no cycle to lock yet).
-  async function lock(tx, user, requestId) {
+  async function lock(tx, user, requestId, deferSweep) {
     await tx.one("SELECT id FROM users WHERE id=$1 FOR UPDATE", [user]);
     const stale = await tx.many(`SELECT o.id FROM orders o JOIN quotes q ON q.id=o.quote_id
       LEFT JOIN memberships m ON m.id=o.membership_id WHERE o.customer_id=$1 AND o.payment_status='unpaid'
       AND (q.expires_at<=clock_timestamp() OR m.expires_at<=clock_timestamp() OR m.status<>'active')`, [user]);
+    if (stale.length) {
+      if (deferSweep) deferSweep();
+      await lockReleaseBatch(tx, stale);
+    }
     for (const o of stale) await close(tx, o.id, null, requestId);
     for (const p of await tx.many(`SELECT id FROM membership_purchases WHERE user_id=$1 AND order_id IS NULL
       AND payment_status='unpaid' AND created_at+interval '5 minutes'<=clock_timestamp()`, [user])) {
@@ -392,9 +402,34 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
       const provided = await tx.one(`SELECT o.id FROM orders o WHERE o.id=$1 AND
         (o.fulfillment_status IN ('ready','delivering','delivered') OR EXISTS
           (SELECT 1 FROM merchant_orders WHERE order_id=o.id AND kitchen_status='ready'))`, [r.order_id]);
-      await tx.query(`UPDATE orders SET payment_status='refunded',fulfillment_status='cancelled',
-        version=version+1,updated_at=now() WHERE id=$1`, [r.order_id]);
-      await tx.query("UPDATE merchant_orders SET kitchen_status='cancelled',version=version+1 WHERE order_id=$1", [r.order_id]);
+      const order = await tx.one(`UPDATE orders SET payment_status='refunded',fulfillment_status='cancelled',
+        version=version+1,updated_at=now() WHERE id=$1 RETURNING version`, [r.order_id]);
+      const stores = await tx.many(`SELECT id,merchant_id,kitchen_status FROM merchant_orders
+        WHERE order_id=$1 AND kitchen_status<>'cancelled' ORDER BY merchant_id FOR UPDATE`, [r.order_id]);
+      for (const store of stores) {
+        await tx.query(`UPDATE merchant_orders SET kitchen_status='cancelled',version=version+1,
+          updated_at=now() WHERE id=$1`, [store.id]);
+        const eventId = await insertOutbox(tx, {
+          eventType: "order.cancelled", aggregateType: "order", aggregateId: r.order_id,
+          aggregateVersion: order.version, merchantId: store.merchant_id, requestId,
+          dedupeKey: `order.cancelled:${r.order_id}:${order.version}:stop:${store.id}`,
+          data: { orderId: r.order_id, merchantOrderId: store.id, merchantId: store.merchant_id,
+            kitchenStatus: "cancelled" }
+        });
+        await tx.query(`INSERT INTO status_history(id,entity_type,entity_id,from_status,to_status,reason,event_id)
+          VALUES($1,'merchant_order',$2,$3,'cancelled','refund.succeeded',$4)`,
+          [id("hist"), store.id, store.kitchen_status, eventId]);
+        await tx.query(`INSERT INTO audit_logs(id,action,business_id,summary,before_diff,after_diff,request_id)
+          VALUES($1,'merchant_order.cancelled',$2,'退款成功，取消商家子单',$3,$4,$5)`,
+          [id("audit"), store.id, { kitchenStatus: store.kitchen_status },
+            { kitchenStatus: "cancelled", refundId: r.id }, requestId]);
+      }
+      await tx.query(`UPDATE escalation_tasks SET status='cancelled',cancelled_at=now()
+        WHERE business_type='merchant_order' AND status='pending'
+        AND stage IN ('closed','sold_out','capacity','timeout','rejected')
+        AND business_id IN (SELECT id FROM merchant_orders WHERE order_id=$1)`, [r.order_id]);
+      await tx.query(`UPDATE delivery_tasks SET status='cancelled',updated_at=now(),version=version+1
+        WHERE order_id=$1 AND status='unassigned'`, [r.order_id]);
       if (!provided) await settle(tx, r.order_id, "release", requestId);
     }
     return notifyRefund(tx, done, requestId);
@@ -452,7 +487,9 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
           HAVING sum(CASE WHEN action='reserve' THEN quantity WHEN action IN ('release','consume') THEN -quantity ELSE 0 END)>0
             OR sum(CASE WHEN action='consume' THEN quantity WHEN action='restore' THEN -quantity ELSE 0 END)>0
           LIMIT 1`, [m.id]);
-      for (const o of await tx.many("SELECT id FROM orders WHERE membership_id=$1 AND payment_status='unpaid'", [m.id])) {
+      const unpaid = await tx.many("SELECT id FROM orders WHERE membership_id=$1 AND payment_status='unpaid'", [m.id]);
+      await lockReleaseBatch(tx, unpaid);
+      for (const o of unpaid) {
         await close(tx, o.id, null, requestId);
       }
       if (review) {
@@ -472,7 +509,7 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
   }
 
   return { consumeNoodleEntitlement: transition("consume"), releaseNoodleEntitlement: transition("release"),
-    lock, context, me, history, purchase, activate, post, apply, close, refund, approve, retryExceptionRefund, syncRefund, currentRefund, dispatchRefund };
+    settle, lock, context, me, history, purchase, activate, post, apply, close, refund, approve, retryExceptionRefund, syncRefund, currentRefund, dispatchRefund };
 }
 
 module.exports = { memberships };

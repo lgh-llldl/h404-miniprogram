@@ -998,6 +998,17 @@ async function persistenceRoute(req, res, requestId, url, body) {
     const post = method === "POST";
     const read = method === "GET";
     const route = path.slice("/api/v1".length);
+    const merchant = post && path.match(/^\/api\/v1\/merchant\/orders\/([^/]+)\/(accept|reject|ready)$/);
+    const mode = method === "PATCH" && path === "/api/v1/merchant/settings/accept-mode";
+    if (merchant || mode || (read && path === "/api/v1/merchant/settings")) {
+      const auth = requireAuth(req, res, requestId, mode ? ["merchant", "admin"] : ["merchant"]);
+      if (!auth) return true;
+      const result = await persistence.merchantRequest(auth, merchant ? merchant[2] : mode ? "mode" : "settings",
+        merchant && merchant[1], body, idempotencyKey(), requestHash(), requestId,
+        /^Bearer (.+)$/.exec(req.headers.authorization)?.[1]);
+      send(res, result.status, result.body);
+      return true;
+    }
     const admin = route.startsWith("/admin/");
     const cancel = route.match(/^\/(orders|membership\/purchases)\/([^/]+)\/(cancel|refund)$/);
     const approve = route.match(/^\/admin\/refunds\/([^/]+)\/approve$/);

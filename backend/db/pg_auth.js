@@ -101,7 +101,7 @@ const subject = `SELECT r.id "roleId",r.user_id "userId",r.role,r.active,r.valid
  LEFT JOIN merchant_members m ON r.role='merchant' AND m.user_id=u.id AND m.merchant_id=r.scope_id AND m.active
  LEFT JOIN merchants s ON s.id=m.merchant_id
  LEFT JOIN runners d ON r.role='runner' AND d.user_id=u.id AND d.status='active' AND d.campus_id=r.scope_id
- WHERE u.status='active' AND r.active AND r.valid_from<=now() AND (r.expires_at IS NULL OR r.expires_at>now())
+ WHERE u.status='active' AND r.active AND r.valid_from<=clock_timestamp() AND (r.expires_at IS NULL OR r.expires_at>clock_timestamp())
  AND (r.role IN ('customer','admin') OR m.id IS NOT NULL OR d.id IS NOT NULL)`;
 
 async function authenticate(db, token) {
@@ -111,9 +111,24 @@ async function authenticate(db, token) {
     `SELECT principal.*, ss.fixture FROM (${subject}) principal
      JOIN sessions ss ON ss.role_id=principal."roleId"
      WHERE ss.token_hash=$1 AND ss.auth_mode=$2 AND ss.app_id=$3 AND (NOT ss.fixture OR $4)
-     AND ss.revoked_at IS NULL AND ss.expires_at>now()`,
+     AND ss.revoked_at IS NULL AND ss.expires_at>clock_timestamp()`,
     [hash(token), ...environment(), fixtures()],
   );
+}
+
+// Match review() lock order. Check validity in a fresh statement after any lock waits.
+async function lockMerchantActor(tx, auth, token) {
+  await tx.query("SELECT id FROM users WHERE id=$1 FOR SHARE", [auth.userId]);
+  await tx.query("SELECT id FROM user_roles WHERE id=$1 FOR SHARE", [auth.roleId]);
+  if (auth.role === "merchant") {
+    if (!await tx.one("SELECT id FROM merchant_members WHERE user_id=$1 AND merchant_id=$2 AND active FOR SHARE",
+      [auth.userId, auth.merchantId])) denied();
+  }
+  if (!token || !await tx.one("SELECT role_id FROM sessions WHERE token_hash=$1 AND role_id=$2 FOR SHARE",
+    [hash(token), auth.roleId])) denied();
+  const current = await authenticate(tx, token);
+  if (!current || current.roleId !== auth.roleId || current.userId !== auth.userId ||
+      current.role !== auth.role || current.merchantId !== auth.merchantId) denied();
 }
 
 async function login(db, path, b, auth, sourceToken) {
@@ -313,7 +328,12 @@ async function addresses(tx, user, match, method, b) {
 async function delivery(db, a, taskId, orderId) {
   const rows = await db.many(
     `SELECT t.id "taskId",t.order_id "orderId",t.status,t.channel,t.campus_id "campusId",
-    CASE WHEN t.runner_id=$1 OR $5 THEN o.address_snapshot END address
+    CASE WHEN t.runner_id=$1 OR $5 THEN o.address_snapshot END address,
+    CASE WHEN t.runner_id=$1 AND t.status IN ('assigned','picked_up','delivering') THEN ARRAY(
+      SELECT m.id FROM delivery_items di JOIN merchant_orders m ON m.id=di.merchant_order_id
+      WHERE di.task_id=t.id AND di.order_id=t.order_id AND m.order_id=t.order_id
+        AND m.kitchen_status='ready' ORDER BY m.id
+    ) END "readyMerchantOrderIds"
     FROM delivery_tasks t JOIN orders o ON o.id=t.order_id
     WHERE ($5 OR (t.campus_id=$2 AND ((t.runner_id=$1 AND t.status<>'cancelled') OR
       (t.runner_id IS NULL AND t.status='unassigned'))))
@@ -321,7 +341,10 @@ async function delivery(db, a, taskId, orderId) {
     AND ($3 IS NOT NULL OR $4 IS NOT NULL OR t.status='unassigned') ORDER BY t.created_at DESC`,
     [a.runnerId, a.campusId, taskId, orderId, a.role === "admin"],
   );
-  for (const row of rows) if (row.address == null) delete row.address;
+  for (const row of rows) {
+    if (row.address == null) delete row.address;
+    if (row.readyMerchantOrderIds == null) delete row.readyMerchantOrderIds;
+  }
   return taskId || orderId ? rows[0] || denied() : { items: rows };
 }
 
@@ -382,7 +405,7 @@ async function route(db, method, path, b, a, token, requestId) {
   }
   missing();
 }
-module.exports = { seed, authenticate, route, delivery };
+module.exports = { seed, authenticate, lockMerchantActor, route, delivery };
 
 const closed = new Set([
   "liveMerchantFulfillment",

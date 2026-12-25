@@ -52,3 +52,56 @@ test("无个人信息的备注原样保留", () => {
     "宿舍聚餐，分开装", "宿舍要干净", "宿舍：聚餐", "电话：联系"])
     assert.equal(merchantRemark(note), note);
 });
+
+test("normalized phone spans preserve adjacent original text", () => {
+  for (const number of ["１３８（００００）１２３４", "138/0000·1234", "138_0000.1234", "138•0000－1234"])
+    assert.equal(merchantRemark("🍜２份，12:30，￥8.50，" + number + "少辣"), "🍜２份，12:30，￥8.50，***少辣");
+  assert.equal(merchantRemark("联系138~0000~1234", { contactPhone: "１３８00001234" }), "联系***");
+});
+
+test("normalize address labels, snapshot fields and alternate phones without rewriting food notes", () => {
+  const address = { roomNo: "502", contactName: "Ａlice", contactPhone: "13900009999" };
+  for (const note of ["房间：５０２", "宿舍：５０２室"])
+    assert.equal(merchantRemark(note), note.slice(0, 3) + "***");
+  assert.equal(merchantRemark("🍜㍿５０２，Alice，备用联系138~0000~1234", address), "🍜㍿***，***，备用联系***");
+  for (const sep of ["～", "〜", "|", "−"])
+    assert.equal(merchantRemark(["138","0000","1234"].join(sep), address), "***");
+  const note = "２份，￥８.５０，12:30，少辣，３~４双筷子";
+  assert.equal(merchantRemark(note, address), note);
+});
+
+test("arbitrary Unicode separators in alternate phones and snapshot fields", () => {
+  const address = { roomNo: "502", contactName: "张三", bedLabel: "A2", contactPhone: "222333444" };
+  assert.equal(merchantRemark("送到5 0 2室，张 三收", address), "送到***室，***收");
+  assert.equal(merchantRemark("联系99★222/333/444*55", address), "联系***");
+  assert.equal(merchantRemark("13:00，￥18.50，￥12.00，少辣"), "13:00，￥18.50，￥12.00，少辣");
+  for (const sep of ["、", "*", "☀️", "🧂", "\u2060", "\u200b", "\u202f", "-", "。 +"]) {
+    for (const parts of [["138","0000","1234"], ["010","1234","5678"], ["222","333","444"]])
+      assert.equal(merchantRemark("备用联系" + parts.join(sep), address), "备用联系***");
+    assert.equal(merchantRemark("🍜㍿东" + sep + "苑，A" + sep + "2，张" + sep + "三收", address, "东苑"),
+      "🍜㍿***，***，***收");
+  }
+});
+
+test("preserve times, quantities and decimal prices", () => {
+  for (const note of ["12:30送到，2份，8.00元", "🍜２份，12:30，￥8.50，少辣", "12:30，8.50，少辣"])
+    assert.equal(merchantRemark(note), note);
+});
+
+test("local landlines retain adjacent quantities, prices and times", () => {
+  for (const [note, expected] of [
+    ["备用联系87654321，2份少辣", "备用联系***，2份少辣"],
+    ["备用联系8765-4321，3份", "备用联系***，3份"],
+    ["12:30，876 5432，￥8.50", "12:30，***，￥8.50"],
+    ["备用联系８７６５．４３２１，12:30", "备用联系***，12:30"],
+    ["备用联系8765*4321，12份", "备用联系***，12份"],
+  ]) assert.equal(merchantRemark(note), expected, note);
+});
+
+test("numeric snapshots preserve ordinary times and prices outside address context", () => {
+  const address = { roomNo: "123" };
+  for (const note of ["12:30送到，少辣", "12.30", "￥123", "123元", "１２：３０，￥１.２３"])
+    assert.equal(merchantRemark(note, address), note);
+  for (const room of ["1 2 3", "1.23", "1、2*3"])
+    assert.equal(merchantRemark("房间 " + room, address), "房间 ***");
+});

@@ -473,6 +473,7 @@ paths:
               required: [acceptMode]
               properties:
                 acceptMode: { type: string, enum: [auto, manual] }
+                merchantId: { type: string, description: 管理员切换时指定门店，商家仅使用服务端绑定 }
             example: { acceptMode: manual }
       responses:
         "200":

@@ -157,7 +157,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     initialized = true;
   }
 
-  async function beginIdempotency(tx, actorId, key, requestHash, resume = false) {
+  async function beginIdempotency(tx, actorId, key, requestHash, resume = false, authorize) {
     const inserted = await tx.query(
       `INSERT INTO idempotency_keys (actor_id, idempotency_key, request_hash)
        VALUES ($1, $2, $3)
@@ -165,12 +165,16 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
        RETURNING actor_id`,
       [actorId, key, requestHash]
     );
-    if (inserted.rowCount) return null;
+    if (inserted.rowCount) {
+      if (authorize) await authorize();
+      return null;
+    }
     const existing = await tx.one(
       `SELECT request_hash, http_status, response_body
        FROM idempotency_keys WHERE actor_id = $1 AND idempotency_key = $2 FOR UPDATE`,
       [actorId, key]
     );
+    if (authorize) await authorize();
     if (!existing || existing.request_hash !== requestHash) {
       fail("IDEMPOTENCY_CONFLICT", "同一幂等键对应不同请求", 409);
     }
@@ -232,7 +236,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
        JOIN order_items oi ON oi.id = ir.order_item_id
        JOIN skus s ON s.id = ir.sku_id
        WHERE oi.order_id = $1 AND ir.status = 'reserved'
-       ORDER BY ir.id
+       ORDER BY s.id, ir.id
        FOR UPDATE OF ir, s`,
       [orderId]
     );
@@ -279,22 +283,27 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
   const { plans } = require("../../data/vip-config");
   const passes = require("./pg_memberships").memberships({ adapter, db, id, insertOutbox, releaseReservations });
 
-  // A rejected operation must discard its writes (including any new idempotency
-  // key). After savepoint rollback, repeat only the expiry sweep under user lock.
+  // Roll back the provisional key before sweeping expired orders. Commit the
+  // sweep alone so no SKU lock survives into checkout, refund or fulfillment.
   async function withExpiryCleanup(requestId, work) {
-    const result = await db.withTransaction(async outer => {
-      let owner;
-      try {
-        return await outer.withTransaction(tx => work(tx, async user => {
-          await passes.lock(tx, user, requestId);
-          owner = user;
-        }));
-      } catch (error) {
-        if (!owner || !(error.status >= 400 && error.status < 500)) throw error;
-        await passes.lock(outer, owner, requestId);
-        return { rejection: error };
-      }
-    });
+    const retry = Symbol("expiry");
+    async function attempt() {
+      return db.withTransaction(async outer => {
+        let owner;
+        try {
+          return await outer.withTransaction(tx => work(tx, async user => {
+            owner = user;
+            await passes.lock(tx, user, requestId, () => { throw retry; });
+          }));
+        } catch (error) {
+          if (!owner || (error !== retry && !(error.status >= 400 && error.status < 500))) throw error;
+          await passes.lock(outer, owner, requestId);
+          return error === retry ? retry : { rejection: error };
+        }
+      });
+    }
+    let result = await attempt();
+    while (result === retry) result = await attempt();
     if (result?.rejection) throw result.rejection;
     return result;
   }
@@ -440,6 +449,9 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
           sha256(deliveryCode + ":" + orderId)]
       );
 
+      await kitchen.checkSubmission(tx, fresh.items);
+      await tx.query("SELECT id FROM skus WHERE id=ANY($1) ORDER BY id FOR UPDATE",
+        [fresh.items.map(item => item.skuId)]);
       const discountAllocations = allocateDiscountFen(fresh.items, fresh.discountFen);
       let freeLeft = fresh.noodleFreeQty;
       for (const [lineIndex, line] of fresh.items.entries()) {
@@ -590,28 +602,32 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     }
   }
 
+  const kitchen = require("./pg_merchant").merchantService({ settle: passes.settle, db, id, insertOutbox, beginIdempotency, finishIdempotency, envelope });
+
   async function createMerchantOrders(tx, order, requestId) {
-    const rows = await tx.many(
-      "SELECT * FROM order_items WHERE order_id = $1 ORDER BY created_at, id",
-      [order.id]
-    );
-    const byMerchant = new Map();
-    for (const row of rows) {
-      if (!byMerchant.has(row.merchant_id)) byMerchant.set(row.merchant_id, []);
-      byMerchant.get(row.merchant_id).push(row);
+    const stores = await tx.many("SELECT DISTINCT merchant_id FROM order_items WHERE order_id=$1", [order.id]);
+    // Acquire every store before the first automatic acceptance. SKU order
+    // is global across stores, matching checkout and batch release.
+    const locked = [];
+    for (const mid of stores.map(row => row.merchant_id).sort()) {
+      locked.push(await kitchen.lockStore(tx, mid));
     }
-    let preparing = false;
-    for (const [merchantId, items] of byMerchant) {
-      const merchant = await tx.one("SELECT * FROM merchants WHERE id = $1", [merchantId]);
-      if (!merchant) fail("ORDER_STATE_CONFLICT", "门店不存在");
+    const automatic = locked.filter(m => m.accept_mode === "auto").map(m => m.id);
+    if (automatic.length > 1) {
+      await tx.query(`SELECT id FROM skus WHERE id IN
+        (SELECT sku_id FROM order_items WHERE order_id=$1 AND merchant_id=ANY($2))
+        ORDER BY id FOR SHARE`, [order.id, automatic]);
+    }
+    for (const merchant of locked) {
+      const merchantId = merchant.id;
       const merchantOrderId = id("mo");
       const pickupCode = "P" + crypto.randomInt(100000, 1000000);
       const snapshot = merchant.accept_mode;
       const ruleVersion = merchant.accept_mode_version;
-      await tx.query(
+      const row = await tx.one(
         `INSERT INTO merchant_orders (id, order_id, merchant_id, channel, pickup_code,
-          kitchen_status, accept_mode_snapshot, accept_rule_version, version)
-         VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7, 1)`,
+          kitchen_status, accept_mode_snapshot, accept_rule_version, version, created_at)
+         VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7, 1, clock_timestamp()) RETURNING *`,
         [merchantOrderId, order.id, merchantId, order.channel, pickupCode, snapshot, ruleVersion]
       );
       await tx.query(
@@ -637,51 +653,11 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
           ruleVersion
         }
       });
-      if (merchant.accept_mode === "auto" && merchant.business_status === "open") {
-        await tx.query(
-          `UPDATE merchant_orders SET kitchen_status = 'accepted', accepted_at = now(),
-            accepted_by = 'system', accept_method = 'auto', updated_at = now(), version = 2
-           WHERE id = $1`,
-          [merchantOrderId]
-        );
-        preparing = true;
-        await insertOutbox(tx, {
-          eventType: "merchant.accepted",
-          aggregateType: "merchant_order",
-          aggregateId: merchantOrderId,
-          aggregateVersion: 2,
-          merchantId,
-          requestId,
-          dedupeKey: "merchant.accepted:" + merchantOrderId + ":2:print",
-          data: {
-            merchantOrderId,
-            orderId: order.id,
-            merchantId,
-            channel: order.channel,
-            kitchenStatus: "accepted",
-            acceptMode: snapshot,
-            pickupCode,
-            ruleVersion
-          }
-        });
-        await insertOutbox(tx, {
-          eventType: "print.requested",
-          aggregateType: "merchant_order",
-          aggregateId: merchantOrderId,
-          aggregateVersion: 2,
-          merchantId,
-          requestId,
-          dedupeKey: "print.requested:" + merchantOrderId + ":2:printer_mock",
-          data: { merchantOrderId, merchantId, pickupCode, reprint: false, mock: true }
-        });
+      if (snapshot === "auto") {
+        await kitchen.transition(tx, row, "accepted", "system", requestId, null, merchant);
       }
     }
-    if (preparing) {
-      await tx.query(
-        "UPDATE orders SET fulfillment_status = 'preparing', updated_at = now() WHERE id = $1 AND fulfillment_status = 'paid'",
-        [order.id]
-      );
-    }
+    await kitchen.aggregate(tx, order, requestId);
   }
 
   function receiptDigest(receipt) {
@@ -923,8 +899,12 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
   }
 
   async function loadOrder(orderId) {
-    const order = await db.one(`SELECT o.*, b.name building_name, p.id purchase_id,coalesce(p.price_fen,0) pass_fen
+    const order = await db.one(`SELECT o.*, dt.id delivery_task_id, dt.status delivery_status, b.name building_name, p.id purchase_id,coalesce(p.price_fen,0) pass_fen
       FROM orders o LEFT JOIN buildings b ON b.id=o.address_snapshot->>'buildingId'
+      LEFT JOIN LATERAL (
+        SELECT id,status FROM delivery_tasks WHERE order_id=o.id
+        ORDER BY (status='cancelled'), created_at DESC, id DESC LIMIT 1
+      ) dt ON true
       LEFT JOIN membership_purchases p ON p.order_id=o.id WHERE o.id=$1`, [orderId]);
     if (!order) return null;
     const items = await db.many("SELECT * FROM order_items WHERE order_id = $1 ORDER BY created_at, id", [orderId]);
@@ -982,8 +962,8 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
         kitchenStatus: row.kitchen_status,
         pickupCode: canSeePickup ? row.pickup_code : undefined
       })),
-      deliveryTaskId: null,
-      deliveryStatus: null
+      deliveryTaskId: order.delivery_task_id,
+      deliveryStatus: order.delivery_status
     };
   }
 
@@ -1087,9 +1067,16 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     if (auth.role === "merchant") {
       const fields = ["merchantOrderId", "orderId", "merchantId", "channel", "kitchenStatus",
         "acceptMode", "pickupCode", "ruleVersion", "reprint", "mock"];
+      if (row.event_type === "merchant.accept_mode_changed") fields.push("acceptModeVersion");
+      if (row.event_type === "merchant.accept_paused" && ["closed", "sold_out", "capacity"].includes(row.payload.reason))
+        fields.push("reason");
       event.data = Object.fromEntries(fields.filter(key =>
         ["string", "number", "boolean"].includes(typeof row.payload[key])
       ).map(key => [key, row.payload[key]]));
+    } else if (auth.role === "runner" && row.event_type === "merchant.ready") {
+      const fields = ["merchantOrderId", "orderId", "merchantId", "channel", "kitchenStatus"];
+      event.data = Object.fromEntries(fields.filter(key => typeof row.payload[key] === "string")
+        .map(key => [key, row.payload[key]]));
     } else if (row.unassigned) {
       const fields = ["taskId", "orderId", "channel", "campusId",
         "merchantCount", "quotedRewardFen", "tripOrderCount"];
@@ -1107,9 +1094,13 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
       return { clause: "oe.merchant_id = $1", params: [auth.merchantId] };
     }
     return {
-      join: "JOIN delivery_tasks dt ON dt.id=oe.payload->>'taskId'",
+      join: `LEFT JOIN delivery_items di ON oe.event_type='merchant.ready'
+        AND di.merchant_order_id=oe.aggregate_id AND di.order_id=oe.payload->>'orderId'
+        JOIN delivery_tasks dt ON dt.id=CASE WHEN oe.event_type='merchant.ready'
+          THEN di.task_id ELSE oe.payload->>'taskId' END`,
       select: ", dt.runner_id IS NULL AS unassigned",
-      clause: `oe.event_type LIKE 'delivery.%' AND dt.campus_id=$2 AND dt.status<>'cancelled'
+      clause: `(oe.event_type LIKE 'delivery.%' OR (oe.event_type='merchant.ready'
+        AND dt.order_id=di.order_id AND dt.status IN ('assigned','picked_up','delivering'))) AND dt.campus_id=$2 AND dt.status<>'cancelled'
         AND (dt.runner_id=$1 OR (oe.event_type='delivery.task_opened'
           AND dt.runner_id IS NULL AND dt.status='unassigned'))`,
       params: [auth.runnerId, auth.campusId]
@@ -1162,6 +1153,8 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     syncRefund: passes.syncRefund,
     retryExceptionRefund: passes.retryExceptionRefund,
     init, quote, operation, listPlans,
+    merchantRequest: kitchen.merchantRequest,
+    sweepMerchantAcceptTimeouts: kitchen.sweepMerchantAcceptTimeouts,
     consumeNoodleEntitlement: passes.consumeNoodleEntitlement,
     releaseNoodleEntitlement: passes.releaseNoodleEntitlement,
     createOrder,

@@ -28,6 +28,8 @@
         "merchant.rejected",
         "merchant.ready",
         "merchant.timeout",
+        "merchant.accept_paused",
+        "merchant.accept_mode_changed",
         "delivery.task_opened",
         "delivery.claimed",
         "delivery.picked_up",
