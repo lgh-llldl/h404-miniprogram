@@ -1,9 +1,10 @@
 "use strict";
+const { exceptionMarker } = require("./payment/shared");
 
 const { plans } = require("../../data/vip-config");
 const { fail } = require("../mock/lib/quote");
 
-function memberships({ db, id, insertOutbox, releaseReservations }) {
+function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
   const availableSql = `coalesce(sum(CASE
       WHEN action IN ('grant','release','restore') THEN quantity
       WHEN action IN ('reserve','expire') THEN -quantity ELSE 0 END),0)::int`;
@@ -134,8 +135,12 @@ function memberships({ db, id, insertOutbox, releaseReservations }) {
       FROM membership_purchases p JOIN membership_plans plan ON plan.id=p.plan_id
       LEFT JOIN memberships m ON m.purchase_id=p.id
       LEFT JOIN payments b ON b.membership_purchase_id=p.id
-      LEFT JOIN refunds r ON r.membership_purchase_id=p.id AND r.payment_id=b.id
-      WHERE ($1::text IS NULL OR p.user_id=$1) ORDER BY p.created_at DESC LIMIT $2 OFFSET $3`, [user, limit, offset]);
+      LEFT JOIN LATERAL (
+        SELECT id,status FROM refunds WHERE membership_purchase_id=p.id AND payment_id=b.id
+          AND id NOT LIKE 'exc:%' AND refund_no NOT LIKE 'exc:%'
+        ORDER BY (status='failed'),created_at DESC,id DESC LIMIT 1
+      ) r ON true
+      WHERE ($1::text IS NULL OR p.user_id=$1) ORDER BY p.created_at DESC,p.id DESC LIMIT $2 OFFSET $3`, [user, limit, offset]);
     const { total } = await tx.one(`SELECT count(*)::int total FROM membership_purchases
       WHERE $1::text IS NULL OR user_id=$1`, [user]);
     return { items: rows.map(view), total };
@@ -198,7 +203,185 @@ function memberships({ db, id, insertOutbox, releaseReservations }) {
       status: r.status === "pending" ? "pending_review" : r.status, review: r.status === "pending", mock: true };
   }
 
+  async function auditMissingTrade(tx, r, requestId) {
+    await tx.query(`INSERT INTO audit_logs(id,action,business_id,summary,request_id)
+      VALUES($1,'refund.missing_trade',$2,'渠道交易号缺失，需人工核查',$3)`, [id("audit"), r.id, requestId]);
+  }
+
+  async function priorRefunds(tx, r) {
+    return await tx.one(`SELECT coalesce(sum(amount_fen),0)::int total FROM refunds
+      WHERE payment_id=$1 AND id NOT LIKE 'exc:%' AND refund_no NOT LIKE 'exc:%' AND id<>$2 AND status IN ('succeeded','refund_pending')`, [r.payment_id, r.id]);
+  }
+
   async function finishRefund(tx, r, requestId) {
+    const payment = await tx.one("SELECT * FROM payments WHERE id=$1 FOR UPDATE", [r.payment_id]);
+    if (!payment || payment.status !== "succeeded" || payment.channel !== r.channel ||
+        (r.order_id && payment.order_id !== r.order_id) ||
+        (r.membership_purchase_id && payment.membership_purchase_id !== r.membership_purchase_id))
+      fail("ORDER_STATE_CONFLICT", "退款渠道或原单不匹配");
+    const prior = await priorRefunds(tx, r);
+    const { paymentInput, guardRefund } = require("./payment/shared");
+    const input = { ...paymentInput(payment, adapter), refundedFen: prior.total,
+      refundFen: r.amount_fen, refundNo: r.refund_no };
+    guardRefund(input);
+    if (adapter.provider !== "wechat_v3")
+      return applyRefund(tx, r, payment, await adapter.refund(input), requestId);
+
+    if (!input.channelTradeNo?.trim()) return refundView(r);
+    if (r.status === "pending") {
+      r = await tx.one("UPDATE refunds SET status='refund_pending',version=version+1 WHERE id=$1 RETURNING *", [r.id]);
+      await notifyRefund(tx, r, requestId);
+    } else {
+      if (r.membership_purchase_id) {
+        await tx.query("UPDATE memberships SET status='refund_pending',version=version+1 WHERE purchase_id=$1 AND status='active'", [r.membership_purchase_id]);
+        await tx.query("UPDATE membership_purchases SET payment_status='refund_pending',membership_status='refund_pending',version=version+1 WHERE id=$1", [r.membership_purchase_id]);
+      } else {
+        await tx.query("UPDATE orders SET payment_status='refund_pending',version=version+1 WHERE id=$1", [r.order_id]);
+      }
+    }
+    return { data: refundView(r), dispatch: { ...input, version: r.version } };
+  }
+
+  async function loadRefund(rid) {
+    const r = await db.one(`SELECT *, updated_at + $2 * interval '1 millisecond' <= clock_timestamp() AS expired
+      FROM refunds WHERE id=$1 AND payment_id IS NOT NULL`, [rid, adapter.refundLeaseMs]);
+    if (!r) fail("NOT_FOUND", "退款单不存在", 404);
+    return { r, payment: await checkAdapter(db, r) };
+  }
+
+  async function checkAdapter(tx, r) {
+    const payment = require("./payment/shared").paymentInput(
+      await tx.one("SELECT * FROM payments WHERE id=$1", [r.payment_id]), adapter);
+    if (payment.channel !== r.channel) fail("ORDER_STATE_CONFLICT", "退款渠道不匹配", 409);
+    return payment;
+  }
+
+  async function currentRefund(rid) {
+    return refundView((await loadRefund(rid)).r);
+  }
+
+  // Only a verified CLOSED may create a successor. Replaying the same retry
+  // always selects the same successor, even after it reaches a terminal state.
+  async function retryExceptionRefund(rid, requestId = require("node:crypto").randomUUID()) {
+    require("./payment/shared").requireOutsideTransaction(db, adapter);
+    const next = await db.withTransaction(async tx => {
+      const r = await tx.one("SELECT * FROM refunds WHERE id=$1 FOR UPDATE", [rid]);
+      if (adapter.provider !== "wechat_v3" || !r?.id.startsWith("exc:") || r.status !== "failed")
+        fail("ORDER_STATE_CONFLICT", "仅可重试已关闭的异常退款");
+      await checkAdapter(tx, r);
+      const nextId = require("./payment/shared").exceptionSuccessor(rid);
+      const suffix = nextId.split(":")[2];
+      const created = await tx.one(`INSERT INTO refunds(id,refund_no,order_id,membership_purchase_id,
+        payment_id,amount_fen,reason,channel,status)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,'refund_pending') ON CONFLICT(id) DO NOTHING RETURNING *`,
+        [nextId, "RX" + suffix, r.order_id, r.membership_purchase_id, r.payment_id, r.amount_fen, r.reason, r.channel]);
+      if (created) await notifyRefund(tx, created, requestId);
+      return nextId;
+    });
+    return syncRefund(next, requestId);
+  }
+
+  async function syncRefund(rid, requestId = require("node:crypto").randomUUID()) {
+    require("./payment/shared").requireOutsideTransaction(db, adapter);
+    const { r, payment } = await loadRefund(rid);
+    if (r.status !== "refund_pending") return refundView(r);
+    const input = { ...payment,
+      refundFen: r.amount_fen, refundNo: r.refund_no };
+    if (adapter.provider === "mock" && !exceptionMarker(r)) return refundView(r);
+    if (exceptionMarker(r)) {
+      input.channelTradeNo = await require("./payment/shared").refundTrade(db, r, payment.channelTradeNo);
+      if (!input.channelTradeNo) fail("ORDER_STATE_CONFLICT", "异常交易流水缺失");
+      input.amountFen = r.amount_fen;
+      input.refundedFen = 0;
+      if (adapter.provider === "mock") {
+        return db.withTransaction(async tx => {
+          const locked = await tx.one("SELECT * FROM refunds WHERE id=$1 FOR UPDATE", [rid]);
+          if (locked.status !== "refund_pending") return refundView(locked);
+          const original = await tx.one("SELECT * FROM payments WHERE id=$1", [locked.payment_id]);
+          return applyRefund(tx, locked, original, await adapter.refund(input), requestId);
+        });
+      }
+    } else {
+      input.refundedFen = (await priorRefunds(db, r)).total;
+    }
+    if (!input.channelTradeNo?.trim()) {
+      await auditMissingTrade(db, r, requestId);
+      return refundView(r);
+    }
+    input.version = r.version;
+    input.canTakeOver = r.version === 1 || r.expired;
+    const firstException = rid.startsWith("exc:") && r.version === 1;
+    return dispatchRefund(input, requestId, !firstException);
+  }
+
+  async function dispatchRefund(input, requestId, query = false) {
+    let report = query ? await adapter.queryRefund(input) : null;
+    if (!query || report.status === "not_found") {
+      // Commit the claim before transport. A concurrent claim or result invalidates this snapshot.
+      report = await require("./payment/shared").boundedSend(async claim => {
+        const claimed = await db.one(`UPDATE refunds SET version=version+1,updated_at=clock_timestamp()
+          WHERE refund_no=$1 AND version=$2 AND status='refund_pending'
+            AND channel_refund_no IS NULL
+            AND ($3 OR ($4 AND updated_at + $5 * interval '1 millisecond' <= clock_timestamp()))
+          RETURNING version`, [input.refundNo, input.version, !query || input.version === 1,
+            input.canTakeOver, adapter.refundLeaseMs]);
+        if (!claimed) return null;
+        const verify = () => db.one(`SELECT $3::numeric -
+            extract(epoch FROM clock_timestamp() - updated_at) * 1000 AS remaining
+          FROM refunds WHERE refund_no=$1 AND version=$2 AND status='refund_pending'
+            AND channel_refund_no IS NULL`, [input.refundNo, claimed.version, adapter.refundLeaseMs]);
+        return adapter.refund({ ...input, sendClaim: { ...claim, verify } });
+      });
+      if (!report)
+        return refundView(await db.one("SELECT * FROM refunds WHERE refund_no=$1", [input.refundNo]));
+    }
+    return db.withTransaction(async tx => {
+      await tx.one(`SELECT u.id FROM users u JOIN (
+        SELECT customer_id AS owner FROM orders WHERE id=$1 UNION SELECT user_id FROM membership_purchases WHERE id=$2
+      ) t ON u.id=t.owner FOR UPDATE OF u`, [input.orderId, input.membershipPurchaseId]);
+      const r = await tx.one("SELECT * FROM refunds WHERE refund_no=$1 FOR UPDATE", [input.refundNo]);
+      if (r.status !== "refund_pending") return refundView(r);
+      const payment = await tx.one("SELECT * FROM payments WHERE id=$1 FOR UPDATE", [r.payment_id]);
+      return applyRefund(tx, r, payment, report, requestId);
+    });
+  }
+
+  async function applyRefund(tx, r, payment, report, requestId) {
+    const expected = { ...r, payment_no: payment.payment_no,
+      channel_trade_no: await require("./payment/shared").refundTrade(tx, r, payment.channel_trade_no),
+      status: report.status === "processing" ? "refund_pending" : "succeeded",
+      channel_refund_no: r.channel_refund_no ?? report.channelRefundNo };
+    const { reconcileRefund, sameRefund } = require("./payment/shared");
+    const result = reconcileRefund(expected, report);
+    await require("./payment/records").record(tx, r, report, result, true);
+    if (report.status === "abnormal")
+      await tx.query(`INSERT INTO audit_logs(id,action,business_id,summary,request_id)
+        VALUES($1,'refund.abnormal',$2,'ABNORMAL 需人工核查',$3)`, [id("audit"), r.id, requestId]);
+    // Only an authenticated CLOSED for this exact attempt can release the reserved amount.
+    const closed = report.status === "closed" && sameRefund(expected, report);
+    const status = result === "matched" ? "succeeded" : closed ? "failed" : "refund_pending";
+    if (status === r.status && r.channel_refund_no) return refundView(r);
+    const done = await tx.one(`UPDATE refunds SET status=$2,channel_refund_no=$3,version=version+1,updated_at=now()
+      WHERE id=$1 RETURNING *`, [r.id, status, expected.channel_refund_no]);
+    if (exceptionMarker(r)) {
+      await tx.query(`INSERT INTO audit_logs(id,action,business_id,summary,request_id)
+        VALUES($1,'refund.exception',$2,$3,$4)`, [id("audit"), r.id, report.status, requestId]);
+      return notifyRefund(tx, done, requestId);
+    }
+    if (closed) {
+      if (r.membership_purchase_id) {
+        const m = await tx.one(`UPDATE memberships SET status=CASE
+          WHEN status='expired' OR expires_at<=clock_timestamp() THEN 'expired' ELSE 'active' END,
+          version=version+1 WHERE purchase_id=$1 RETURNING id,status`, [r.membership_purchase_id]);
+        if (m.status === "expired")
+          await post(tx, m.id, "expire", await balance(tx, m.id), null, requestId, "expiry");
+        await tx.query(`UPDATE membership_purchases SET payment_status='paid',membership_status=$2,
+          version=version+1 WHERE id=$1`, [r.membership_purchase_id, m.status]);
+      } else {
+        await tx.query("UPDATE orders SET payment_status='paid',version=version+1 WHERE id=$1", [r.order_id]);
+      }
+    }
+    if (status !== "succeeded") return notifyRefund(tx, done, requestId);
     if (r.membership_purchase_id) {
       const m = await tx.one(`UPDATE memberships SET status='refunded',version=version+1,updated_at=now()
         WHERE purchase_id=$1 RETURNING *`, [r.membership_purchase_id]);
@@ -214,8 +397,6 @@ function memberships({ db, id, insertOutbox, releaseReservations }) {
       await tx.query("UPDATE merchant_orders SET kitchen_status='cancelled',version=version+1 WHERE order_id=$1", [r.order_id]);
       if (!provided) await settle(tx, r.order_id, "release", requestId);
     }
-    const done = await tx.one(`UPDATE refunds SET status='succeeded',version=version+1,updated_at=now()
-      WHERE id=$1 RETURNING *`, [r.id]);
     return notifyRefund(tx, done, requestId);
   }
 
@@ -229,7 +410,8 @@ function memberships({ db, id, insertOutbox, releaseReservations }) {
   async function approve(tx, rid, reason, actor, requestId) {
     const r = await tx.one("SELECT * FROM refunds WHERE id=$1 AND payment_id IS NOT NULL FOR UPDATE", [rid]);
     if (!r) fail("NOT_FOUND", "退款单不存在", 404);
-    if (r.status === "succeeded") return refundView(r);
+    await checkAdapter(tx, r);
+    if (["succeeded", "refund_pending", "failed"].includes(r.status)) return refundView(r);
     if (r.status !== "pending") fail("ORDER_STATE_CONFLICT", "退款状态异常");
     if (typeof reason !== "string" || !reason.trim()) fail("VALIDATION_ERROR", "人工审核须注明原因", 400);
     await tx.query(`INSERT INTO audit_logs(id,actor_id,action,business_id,summary,request_id)
@@ -248,14 +430,19 @@ function memberships({ db, id, insertOutbox, releaseReservations }) {
     }
     if (onlyClose) fail("ORDER_STATE_CONFLICT", "已支付");
     const column = pass ? "membership_purchase_id" : "order_id";
-    const old = await tx.one(`SELECT * FROM refunds WHERE ${column}=$1 AND payment_id IS NOT NULL`, [target]);
-    if (old) return refundView(old);
+    const old = await tx.one(`SELECT * FROM refunds WHERE ${column}=$1 AND payment_id IS NOT NULL AND id NOT LIKE 'exc:%' AND refund_no NOT LIKE 'exc:%' AND status<>'failed'`, [target]);
+    if (old) {
+      await checkAdapter(tx, old);
+      return refundView(old);
+    }
     if (row.payment_status !== "paid") fail("ORDER_STATE_CONFLICT", "不可退款");
     const pay = await tx.one(`SELECT * FROM payments WHERE ${column}=$1 AND status='succeeded' FOR UPDATE`, [target]);
+    require("./payment/shared").paymentInput(pay, adapter);
+    const missingTrade = adapter.provider === "wechat_v3" && !pay.channel_trade_no?.trim();
     let review;
     if (pass) {
       const m = await tx.one("SELECT * FROM memberships WHERE purchase_id=$1 FOR UPDATE", [target]);
-      review = m.status === "expired" || m.used_delivery_waiver || m.used_min_waiver || m.used_noodle_free ||
+      review = missingTrade || m.status === "expired" || m.used_delivery_waiver || m.used_min_waiver || m.used_noodle_free ||
         !!await tx.one(`SELECT 1 FROM orders WHERE membership_id=$1 AND paid_at IS NOT NULL
           UNION ALL SELECT 1 FROM entitlement_ledger WHERE membership_id=$1
           HAVING sum(CASE WHEN action='reserve' THEN quantity WHEN action IN ('release','consume') THEN -quantity ELSE 0 END)>0
@@ -269,18 +456,19 @@ function memberships({ db, id, insertOutbox, releaseReservations }) {
         await tx.query("UPDATE membership_purchases SET payment_status='refund_pending',membership_status='refund_pending',version=version+1 WHERE id=$1", [target]);
       }
     } else {
-      review = !!await tx.one("SELECT id FROM merchant_orders WHERE order_id=$1 AND kitchen_status<>'pending' LIMIT 1", [target]);
+      review = missingTrade || !!await tx.one("SELECT id FROM merchant_orders WHERE order_id=$1 AND kitchen_status<>'pending' LIMIT 1", [target]);
       if (review) await tx.query("UPDATE orders SET payment_status='refund_pending',version=version+1 WHERE id=$1", [target]);
     }
     const r = await tx.one(`INSERT INTO refunds(id,refund_no,${column},payment_id,amount_fen,reason,channel,status)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`, [id("rf"), id("R"), target, pay.id,
       pass ? row.price_fen : row.total_fen, reason || "顾客申请售后", pay.channel, review ? "pending" : "refund_pending"]);
+    if (missingTrade) await auditMissingTrade(tx, r, requestId);
     const data = await notifyRefund(tx, r, requestId);
     return review ? data : finishRefund(tx, r, requestId);
   }
 
   return { consumeNoodleEntitlement: transition("consume"), releaseNoodleEntitlement: transition("release"),
-    lock, context, me, history, purchase, activate, post, apply, close, refund, approve };
+    lock, context, me, history, purchase, activate, post, apply, close, refund, approve, retryExceptionRefund, syncRefund, currentRefund, dispatchRefund };
 }
 
 module.exports = { memberships };
