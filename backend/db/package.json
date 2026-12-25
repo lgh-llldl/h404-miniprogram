@@ -1,0 +1,16 @@
+{
+  "name": "h404-pg-foundation",
+  "private": true,
+  "description": "H404 A 组 PostgreSQL 迁移、测试夹具与数据访问层",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "migrate": "node cli.js migrate",
+    "status": "node cli.js status",
+    "seed": "node cli.js seed",
+    "health": "node health.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}

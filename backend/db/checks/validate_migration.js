@@ -1,14 +1,7 @@
 #!/usr/bin/env node
 "use strict";
 
-const fs = require("fs");
-const path = require("path");
-const { spawnSync } = require("child_process");
-
-const ROOT = path.resolve(__dirname, "../../..");
-const SQL_PATH = path.join(ROOT, "backend/db/migrations/0001_init.sql");
-
-const COMBINED_PATH = path.join(path.dirname(SQL_PATH), "0002_combined_membership.sql");
+const { filesIn, migrate } = require("../migrate");
 
 const REQUIRED_TABLES = [
   "users", "user_roles", "campuses", "buildings", "addresses",
@@ -45,21 +38,43 @@ const REQUIRED_SNIPPETS = [
   "production_publish', FALSE"
 ];
 
+// main 的双会员迁移与 A01 的持久化守卫都必须保留。两组检查取并集，
+// 不因同一文件的机械冲突牺牲任一侧的保护。
+const COMBINED_SNIPPETS = [
+  "quotes_pass_leg", "membership_one_pending_purchase", "payments_has_target",
+  "payments_one_order_charge", "payments_one_pass_charge", "check_mock_payment_legs",
+  "refunds_by_payment", "check_noodle_posting", "noodle_balance"
+];
+
+const PERSISTENCE_SNIPPETS = [
+  "DROP CONSTRAINT delivery_items_merchant_order_id_key",
+  "payments_one_succeeded_order_idx", "payments_one_succeeded_mp_idx",
+  "delivery_items_task_order_fk", "delivery_items_merchant_order_fk",
+  "refunds_membership_target_check"
+];
+
 function fail(message) {
   console.error("SQL CHECK FAIL:", message);
   process.exitCode = 1;
 }
 
-function main() {
-  const sql = fs.readFileSync(SQL_PATH, "utf8");
-  const combined = fs.readFileSync(COMBINED_PATH, "utf8");
-  for (const needle of ["quotes_pass_leg", "membership_one_pending_purchase", "payments_has_target",
-    "payments_one_order_charge", "payments_one_pass_charge", "check_mock_payment_legs", "refunds_by_payment", "check_noodle_posting", "noodle_balance"]) {
-    if (!combined.includes(needle)) fail("missing combined payment protection " + needle);
+async function main() {
+  const files = await filesIn();
+  const baseline = files.find(file => file.version === "0001_init");
+  const combined = files.find(file => file.version === "0002_combined_membership");
+  const guards = files.find(file => file.version === "0003_persistence_guards");
+  if (!baseline) fail("missing 0001_init");
+  for (const needle of COMBINED_SNIPPETS) {
+    if (!combined?.sql.includes(needle)) fail("missing combined payment protection " + needle);
   }
-  const sqlNoComments = sql.replace(/--.*$/gm, "");
+  for (const snippet of PERSISTENCE_SNIPPETS) {
+    if (!guards?.sql.includes(snippet)) fail("missing 0003 guard: " + snippet);
+  }
+
+  const sql = baseline?.sql || "";
+  const sqlNoComments = files.map(file => file.sql).join("\n").replace(/--.*$/gm, "");
   if (/CREATE TABLE\s+snapshot\b/i.test(sqlNoComments)) fail("forbidden snapshot table");
-  if (/\b(REAL|DOUBLE PRECISION|FLOAT4|FLOAT8|MONEY)\b/.test(sqlNoComments) || /\bFLOAT\b/.test(sqlNoComments)) fail("floating or money type found");
+  if (/\b(REAL|DOUBLE PRECISION|FLOAT4|FLOAT8|MONEY|FLOAT)\b/i.test(sqlNoComments)) fail("floating or money type found");
   if (/price\s+(NUMERIC|DECIMAL)/i.test(sqlNoComments)) fail("decimal money column found");
 
   for (const table of REQUIRED_TABLES) {
@@ -73,48 +88,29 @@ function main() {
   const fenColumns = sql.match(/\b\w+_fen\b/g) || [];
   if (fenColumns.length < 20) fail("too few *_fen columns");
 
-  const psql = spawnSync("psql", ["--version"], { encoding: "utf8" });
-  if (psql.status === 0) {
-    const db = "h404_mig_check_" + Date.now();
-    const env = Object.assign({}, process.env);
-    const drop = spawnSync("psql", ["-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", "DROP DATABASE IF EXISTS " + db], { encoding: "utf8", env });
-    const created = spawnSync("psql", ["-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", "CREATE DATABASE " + db], { encoding: "utf8", env });
-    if (created.status !== 0) {
-      const sudoCreate = spawnSync("sudo", ["-u", "postgres", "psql", "-v", "ON_ERROR_STOP=1", "-c", "DROP DATABASE IF EXISTS " + db], { encoding: "utf8" });
-      const sudoDb = spawnSync("sudo", ["-u", "postgres", "psql", "-v", "ON_ERROR_STOP=1", "-c", "CREATE DATABASE " + db], { encoding: "utf8" });
-      if (sudoDb.status !== 0) {
-        console.log(sudoCreate.stderr || created.stderr);
-        fail("could not create check database");
-        return;
-      }
-      const applied = spawnSync("sudo", ["-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1", "-f", SQL_PATH, "-f", COMBINED_PATH], { encoding: "utf8" });
-      if (applied.status !== 0) {
-        console.error(applied.stderr);
-        fail("psql rejected migrations");
-      } else {
-        const gates = spawnSync("sudo", ["-u", "postgres", "psql", "-d", db, "-tAc", "SELECT COUNT(*) FROM feature_gates WHERE enabled AND gate_key LIKE 'live_%' OR gate_key IN ('auto_voice_call','production_publish') AND enabled"], { encoding: "utf8" });
-        if (String(gates.stdout).trim() !== "0") fail("live feature gate is open");
-        console.log("psql applied 0001 and 0002");
-      }
-      spawnSync("sudo", ["-u", "postgres", "psql", "-c", "DROP DATABASE IF EXISTS " + db], { encoding: "utf8" });
-    } else {
-      if (drop.status !== 0) {
-        /* ignore */
-      }
-      const applied = spawnSync("psql", ["-d", db, "-v", "ON_ERROR_STOP=1", "-f", SQL_PATH, "-f", COMBINED_PATH], { encoding: "utf8", env });
-      if (applied.status !== 0) {
-        console.error(applied.stderr);
-        fail("psql rejected migrations");
-      } else {
-        console.log("psql applied 0001 and 0002");
-      }
-      spawnSync("psql", ["-d", "postgres", "-c", "DROP DATABASE IF EXISTS " + db], { encoding: "utf8", env });
+  if (process.exitCode) return;
+  if (process.env.H404_PG_TEST_DATABASE_URL !== undefined) {
+    // 显式配置测试库时必须实跑全部迁移，失败不降级。随机 schema 只清理本用例创建的对象。
+    const { createTestSchema } = require("./isolated_schema");
+    const { pool, db, close } = await createTestSchema();
+    try {
+      const applied = await migrate(pool);
+      const gates = await db.one(`SELECT count(*)::int AS closed FROM feature_gates
+        WHERE NOT enabled AND gate_key IN ('live_merchant_fulfillment', 'live_membership_billing',
+          'live_payment', 'live_settlement', 'auto_voice_call', 'production_publish')`);
+      if (gates.closed !== 6) fail("live feature gate missing or open");
+      console.log("PostgreSQL applied", applied.map(row => row.version).join(", "));
+    } finally {
+      await close();
     }
   } else {
-    console.log("psql not available; structural checks only");
+    console.log("H404_PG_TEST_DATABASE_URL unset; structural checks only:", files.map(f => f.version).join(", "));
   }
 
   if (!process.exitCode) console.log("sql migration check ok");
 }
 
-main();
+main().catch(error => {
+  const code = /^[A-Z0-9_]{5,40}$/.test(error.code) ? error.code : "MIGRATION_CHECK_ERROR";
+  fail(code);
+});
