@@ -63,7 +63,9 @@ async function main() {
   const baseline = files.find(file => file.version === "0001_init");
   const combined = files.find(file => file.version === "0002_combined_membership");
   const guards = files.find(file => file.version === "0003_persistence_guards");
+  const membershipReview = files.find(file => file.version === "0004_membership_refund_review");
   if (!baseline) fail("missing 0001_init");
+  if (!membershipReview?.sql.includes("pending_review")) fail("missing 0004 membership refund review status");
   for (const needle of COMBINED_SNIPPETS) {
     if (!combined?.sql.includes(needle)) fail("missing combined payment protection " + needle);
   }

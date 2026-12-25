@@ -943,10 +943,20 @@ function persistenceFailure(res, requestId, err) {
     return true;
   }
   if (err.code === "23505") {
-    const code = err.constraint === "payments_one_order_charge"
-      ? "PAYMENT_PENDING" : "ORDER_STATE_CONFLICT";
+    const pending = [
+      "payments_one_order_charge",
+      "payments_one_pass_charge",
+      "membership_one_pending_purchase"
+    ].includes(err.constraint);
+    const active = err.constraint === "memberships_one_open_per_channel"
+      || err.constraint === "memberships_purchase_id_key";
+    const code = pending ? "PAYMENT_PENDING"
+      : active ? "MEMBER_ALREADY_ACTIVE" : "ORDER_STATE_CONFLICT";
     const message = err.constraint === "quotes_pkey"
-      ? "该报价已提交" : "数据库唯一约束拒绝了重复写入";
+      ? "该报价已提交"
+      : pending ? "同一月卡已有待付款或售后申请"
+        : active ? "有效期内禁止重复购买"
+          : "数据库唯一约束拒绝了重复写入";
     send(res, 409, envelope(code, message, null, requestId));
     return true;
   }
@@ -992,13 +1002,53 @@ async function persistenceRoute(req, res, requestId, url, body, state, service) 
   const idempotencyKey = () => req.headers["idempotency-key"];
 
   try {
+    if (method === "GET" && path === "/api/v1/membership/me") {
+      const auth = requireAuth(req, res, requestId, ["customer"]);
+      if (!auth) return true;
+      const result = await persistence.me(auth.userId, requestId);
+      send(res, result.status, result.body);
+      return true;
+    }
+
+    if (method === "GET" && (path === "/api/v1/membership/purchases" || path === "/api/v1/admin/membership/purchases")) {
+      const admin = path.startsWith("/api/v1/admin/");
+      const auth = requireAuth(req, res, requestId, [admin ? "admin" : "customer"]);
+      if (!auth) return true;
+      const limit = Math.max(1, Math.min(50, Number(url.searchParams.get("pageSize")) || 20));
+      const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
+      const result = await persistence.history({
+        userId: auth.userId, admin, limit, offset, requestId
+      });
+      send(res, result.status, result.body);
+      return true;
+    }
+
+    if (method === "POST" && path === "/api/v1/checkout/quote") {
+      const auth = requireAuth(req, res, requestId, ["customer"]);
+      if (!auth) return true;
+      const result = await persistence.quote({ userId: auth.userId, input: body, requestId });
+      send(res, result.status, result.body);
+      return true;
+    }
+
+    if (method === "POST" && path === "/api/v1/membership/purchases") {
+      const auth = requireAuth(req, res, requestId, ["customer"]);
+      if (!auth) return true;
+      const key = idempotencyKey();
+      if (!key) {
+        send(res, 400, envelope("VALIDATION_ERROR", "缺少 Idempotency-Key", null, requestId));
+        return true;
+      }
+      const result = await persistence.purchase({
+        userId: auth.userId, body, idempotencyKey: key, requestHash: requestHash(), requestId
+      });
+      send(res, result.status, result.body);
+      return true;
+    }
+
     if (method === "POST" && path === "/api/v1/orders") {
       const auth = requireAuth(req, res, requestId, ["customer"]);
       if (!auth) return true;
-      const quote = state.quotes.get(body.quoteId);
-      if (quote && (quote.pricing.buyPass || quote.pricing.memberActive || quote.pricing.noodleFreeQty > 0)) {
-        return false;
-      }
       const key = idempotencyKey();
       if (!key) {
         send(res, 400, envelope("VALIDATION_ERROR", "缺少 Idempotency-Key", null, requestId));
@@ -1007,9 +1057,8 @@ async function persistenceRoute(req, res, requestId, url, body, state, service) 
       const result = await persistence.createOrder({
         userId: auth.userId,
         quoteId: body.quoteId,
-        quote,
         remark: body.remark || "",
-        membership: membershipContext(service, auth.userId, quote?.input?.channel),
+        agreed: body.agreed,
         idempotencyKey: key,
         requestHash: requestHash(),
         requestId
@@ -1018,9 +1067,8 @@ async function persistenceRoute(req, res, requestId, url, body, state, service) 
       return true;
     }
 
-    const pay = path.match(/^\/api\/v1\/orders\/([^/]+)\/pay$/);
+    const pay = path.match(/^\/api\/v1\/(orders|membership\/purchases)\/([^/]+)\/pay$/);
     if (method === "POST" && pay) {
-      if (state.orders.has(pay[1])) return false;
       const auth = requireAuth(req, res, requestId, ["customer"]);
       if (!auth) return true;
       const key = idempotencyKey();
@@ -1030,8 +1078,54 @@ async function persistenceRoute(req, res, requestId, url, body, state, service) 
       }
       const result = await persistence.preparePayment({
         userId: auth.userId,
-        orderId: pay[1],
+        orderId: pay[1] === "orders" ? pay[2] : null,
+        purchaseId: pay[1] === "orders" ? null : pay[2],
         payChannel: body.payChannel,
+        idempotencyKey: key,
+        requestHash: requestHash(),
+        requestId
+      });
+      send(res, result.status, result.body);
+      return true;
+    }
+
+    const cancel = path.match(/^\/api\/v1\/(orders|membership\/purchases)\/([^/]+)\/(cancel|refund)$/);
+    if (method === "POST" && cancel && (cancel[1] !== "orders" || cancel[3] === "cancel" || cancel[3] === "refund")) {
+      const auth = requireAuth(req, res, requestId, ["customer"]);
+      if (!auth) return true;
+      const key = idempotencyKey();
+      if (!key) {
+        send(res, 400, envelope("VALIDATION_ERROR", "缺少 Idempotency-Key", null, requestId));
+        return true;
+      }
+      const standalone = cancel[1] !== "orders";
+      const result = await persistence.refundTarget({
+        userId: auth.userId,
+        targetId: cancel[2],
+        standalone,
+        reason: body.reason,
+        onlyClose: standalone && cancel[3] === "cancel",
+        idempotencyKey: key,
+        requestHash: requestHash(),
+        requestId
+      });
+      send(res, result.status, result.body);
+      return true;
+    }
+
+    const approve = path.match(/^\/api\/v1\/admin\/refunds\/([^/]+)\/approve$/);
+    if (method === "POST" && approve) {
+      const auth = requireAuth(req, res, requestId, ["admin"]);
+      if (!auth) return true;
+      const key = idempotencyKey();
+      if (!key) {
+        send(res, 400, envelope("VALIDATION_ERROR", "缺少 Idempotency-Key", null, requestId));
+        return true;
+      }
+      const result = await persistence.approve({
+        refundId: approve[1],
+        actorId: auth.actorId,
+        reason: body.reason,
         idempotencyKey: key,
         requestHash: requestHash(),
         requestId
@@ -1042,7 +1136,6 @@ async function persistenceRoute(req, res, requestId, url, body, state, service) 
 
     const simulate = path.match(/^\/api\/v1\/mock\/payments\/([^/]+)\/(succeed|fail|cancel|pending)$/);
     if (method === "POST" && simulate) {
-      if (state.payments.has(simulate[1])) return false;
       const auth = requireAuth(req, res, requestId, ["customer"]);
       if (!auth) return true;
       const outcomes = { succeed: "succeeded", fail: "failed", cancel: "cancelled", pending: "pending" };
@@ -1056,9 +1149,22 @@ async function persistenceRoute(req, res, requestId, url, body, state, service) 
       return true;
     }
 
+    if (method === "POST" && path === "/api/v1/mock/membership/activate") {
+      const auth = requireAuth(req, res, requestId, ["customer"]);
+      if (!auth) return true;
+      if (!req.socket.server.allowFixtures) {
+        send(res, 403, envelope("FORBIDDEN", "测试夹具未启用", null, requestId));
+        return true;
+      }
+      const result = await persistence.activateFixture({
+        userId: auth.userId, channel: body.channel, requestId
+      });
+      send(res, result.status, result.body);
+      return true;
+    }
+
     const webhook = path.match(/^\/api\/v1\/webhooks\/(wechatpay|alipay)$/);
     if (method === "POST" && webhook) {
-      if (body && typeof body.paymentId === "string" && state.payments.has(body.paymentId)) return false;
       const result = await persistence.callback(
         body,
         webhook[1] === "wechatpay" ? "wechat_mock" : "alipay_mock",
@@ -1072,19 +1178,12 @@ async function persistenceRoute(req, res, requestId, url, body, state, service) 
       const auth = requireAuth(req, res, requestId, ["customer"]);
       if (!auth) return true;
       const data = await persistence.listOrdersForCustomer(auth.userId, auth);
-      const seen = new Set(data.items.map((row) => row.orderId));
-      for (const order of state.orders.values()) {
-        if (order.customerId === auth.userId && !seen.has(order.orderId)) {
-          data.items.push(publicOrder(order, auth));
-        }
-      }
       send(res, 200, envelope("OK", "成功", data, requestId));
       return true;
     }
 
     const orderMatch = path.match(/^\/api\/v1\/orders\/([^/]+)$/);
     if (method === "GET" && orderMatch) {
-      if (state.orders.has(orderMatch[1])) return false;
       const auth = requireAuth(req, res, requestId);
       if (!auth) return true;
       const data = await persistence.getOrder(orderMatch[1], auth);
@@ -1096,20 +1195,29 @@ async function persistenceRoute(req, res, requestId, url, body, state, service) 
       const auth = requireAuth(req, res, requestId, ["merchant"]);
       if (!auth) return true;
       const data = await persistence.listMerchantOrders(auth.merchantId);
-      const seen = new Set(data.items.map((row) => row.merchantOrderId));
-      for (const row of state.merchantOrders.values()) {
-        if (row.merchantId === auth.merchantId && !seen.has(row.merchantOrderId)) {
-          data.items.push({
-            merchantOrderId: row.merchantOrderId,
-            orderId: row.orderId,
-            kitchenStatus: row.kitchenStatus,
-            pickupCode: row.pickupCode,
-            acceptMode: row.acceptMode,
-            items: row.items
-          });
-        }
-      }
       send(res, 200, envelope("OK", "成功", data, requestId));
+      return true;
+    }
+
+    const merchantReady = path.match(/^\/api\/v1\/merchant\/orders\/([^/]+)\/ready$/);
+    if (method === "POST" && merchantReady) {
+      const auth = requireAuth(req, res, requestId, ["merchant"]);
+      if (!auth) return true;
+      if (!(await persistence.hasMerchantOrder(merchantReady[1]))) return false;
+      const key = idempotencyKey();
+      if (!key) {
+        send(res, 400, envelope("VALIDATION_ERROR", "缺少 Idempotency-Key", null, requestId));
+        return true;
+      }
+      const result = await persistence.merchantReady({
+        merchantId: auth.merchantId,
+        merchantOrderId: merchantReady[1],
+        idempotencyKey: key,
+        requestHash: requestHash(),
+        requestId
+      });
+      if (!result) return false;
+      send(res, result.status, result.body);
       return true;
     }
 
@@ -1117,10 +1225,6 @@ async function persistenceRoute(req, res, requestId, url, body, state, service) 
       const auth = requireAuth(req, res, requestId, ["admin"]);
       if (!auth) return true;
       const data = await persistence.listOrdersForAdmin(auth);
-      const seen = new Set(data.items.map((row) => row.orderId));
-      for (const order of state.orders.values()) {
-        if (!seen.has(order.orderId)) data.items.push(publicOrder(order, auth));
-      }
       send(res, 200, envelope("OK", "成功", data, requestId));
       return true;
     }

@@ -4,6 +4,8 @@ const crypto = require("node:crypto");
 const { loadCatalog } = require("../mock/lib/catalog");
 const { calculate, fail } = require("../mock/lib/quote");
 const { signature } = require("../mock/lib/commerce");
+const { plans } = require("../../data/vip-config");
+const membershipDb = require("./pg_membership");
 
 const SESSION_MS = 5 * 60000;
 const PAY_CHANNELS = new Set(["wechat_mock", "alipay_mock"]);
@@ -96,6 +98,7 @@ function createOrderPersistence({ db }) {
     };
   }
   const pricingState = { catalog, merchants };
+  const quotes = new Map();
   let initialized = false;
 
   async function seedReferenceData(tx) {
@@ -290,26 +293,198 @@ function createOrderPersistence({ db }) {
     return eventId;
   }
 
+  function helpers(requestId) {
+    return {
+      id,
+      requestId,
+      insertOutbox,
+      releaseReservations,
+      releaseNoodles: (tx, order) => membershipDb.releaseNoodles(tx, order, insertOutbox, requestId, id)
+    };
+  }
+
+  async function withExpiry(fn) {
+    return db.withTransaction(async tx => {
+      await membershipDb.expireDue(tx, helpers("expire"));
+      return fn(tx);
+    });
+  }
+
+  async function currentMember(tx, userId, channel, lock) {
+    const membership = await membershipDb.loadActiveMembership(tx, userId, channel, { lock });
+    const remaining = await membershipDb.remainingUses(tx, membership);
+    return { membership, remaining, context: membershipDb.memberContext(membership, remaining) };
+  }
+
+  async function quote({ userId, input, requestId }) {
+    return withExpiry(async tx => {
+      for (const [key, stored] of quotes) {
+        if (Date.parse(stored.expiresAt) + SESSION_MS <= Date.now()) quotes.delete(key);
+      }
+      const current = await currentMember(tx, userId, input.channel, false);
+      const pricing = calculate(
+        pricingState, userId, input, current.context.member, current.remaining
+      );
+      if (pricing.shortfallFen && input.preview !== true) {
+        const { shortfallFen, subtotalFen, minimumSubtotalFen } = pricing;
+        throw Object.assign(new Error("未达起送金额"), {
+          code: "MIN_SUBTOTAL_NOT_MET", status: 400,
+          data: { shortfallFen, subtotalFen, minimumSubtotalFen }
+        });
+      }
+      const quoteId = id("q");
+      const expiresAt = iso(Date.now() + SESSION_MS);
+      quotes.set(quoteId, { pricing, input, expiresAt, userId });
+      const { userId: owner, membershipId, ...view } = pricing;
+      return { status: 200, body: envelope("OK", "成功", { ...view, quoteId, expiresAt }, requestId) };
+    });
+  }
+
+  async function me(userId, requestId) {
+    return withExpiry(async tx => {
+      const data = await membershipDb.membershipView(tx, userId);
+      return { status: 200, body: envelope("OK", "成功", data, requestId) };
+    });
+  }
+
+  async function purchaseView(tx, purchase) {
+    const pay = await tx.one(
+      `SELECT * FROM payments WHERE membership_purchase_id = $1
+       ORDER BY (status = 'succeeded') DESC, created_at DESC LIMIT 1`,
+      [purchase.id]
+    );
+    const membership = await tx.one("SELECT * FROM memberships WHERE purchase_id = $1", [purchase.id]);
+    const remaining = await membershipDb.remainingUses(tx, membership && membership.status === "active" ? membership : null);
+    const refunded = pay
+      ? await tx.one(
+        `SELECT COALESCE(sum(amount_fen), 0)::int AS refunded FROM refunds
+         WHERE payment_id = $1 AND status = 'succeeded'`,
+        [pay.id]
+      )
+      : { refunded: 0 };
+    const usage = membership
+      ? await tx.many(
+        `SELECT action, quantity, order_id, created_at FROM entitlement_ledger
+         WHERE membership_id = $1 ORDER BY created_at, id`,
+        [membership.id]
+      )
+      : [];
+    const plan = plans[purchase.channel];
+    return {
+      purchaseId: purchase.id,
+      purchaseNo: purchase.purchase_no,
+      userId: purchase.user_id,
+      channel: purchase.channel,
+      orderId: purchase.order_id,
+      passId: plan.passId,
+      planId: purchase.plan_id,
+      priceFen: purchase.price_fen,
+      durationSeconds: plan.durationSeconds,
+      freeUses: plan.noodleFreeUsesPerPeriod || 0,
+      paymentStatus: purchase.payment_status,
+      membershipStatus: purchase.membership_status,
+      membershipId: membership ? membership.id : null,
+      paymentId: pay ? pay.id : null,
+      createdAt: iso(purchase.created_at),
+      paidAt: purchase.paid_at ? iso(purchase.paid_at) : null,
+      expiresAt: membership && membership.expires_at ? iso(membership.expires_at) : null,
+      mockBilling: true,
+      remainingFreeNoodleUses: remaining,
+      usage: usage.map(row => ({
+        action: row.action,
+        orderId: row.order_id,
+        quantity: row.quantity,
+        occurredAt: iso(row.created_at)
+      })),
+      payChannel: pay ? pay.channel : undefined,
+      amountFen: pay ? pay.amount_fen : purchase.price_fen,
+      refundedFen: refunded.refunded,
+      refundStatus: pay && refunded.refunded
+        ? (refunded.refunded === pay.amount_fen ? "refunded" : "partially_refunded")
+        : undefined
+    };
+  }
+
+  async function createPurchase(tx, userId, body, orderId) {
+    const { channel, passId } = body;
+    if (typeof channel !== "string" || !Object.hasOwn(plans, channel) || (passId && passId !== plans[channel].passId)) {
+      fail("CHANNEL_MISMATCH", "月卡与业务不符", 400);
+    }
+    if (body.agreed !== true) fail("AGREEMENT_REQUIRED", "请先阅读并同意会员服务协议", 400);
+    await membershipDb.lockChannelMembership(tx, userId, channel);
+    const active = await membershipDb.loadActiveMembership(tx, userId, channel, { lock: true });
+    if (active) fail("MEMBER_ALREADY_ACTIVE", "有效期内禁止重复购买");
+    const busy = await tx.one(
+      `SELECT id FROM membership_purchases
+       WHERE user_id = $1 AND channel = $2 AND payment_status IN ('unpaid', 'refund_pending')
+       FOR UPDATE`,
+      [userId, channel]
+    );
+    if (busy) fail("PAYMENT_PENDING", "同一月卡已有待付款或售后申请");
+    const plan = plans[channel];
+    const purchaseId = id("mp");
+    const purchase = await tx.one(
+      `INSERT INTO membership_purchases (id, purchase_no, user_id, plan_id, channel, price_fen,
+        payment_status, membership_status, rule_version, order_id, agreed_at)
+       VALUES ($1, $2, $3, $4, $5, 399, 'unpaid', 'pending_payment', 1, $6, now())
+       RETURNING *`,
+      [purchaseId, "M" + crypto.randomBytes(7).toString("hex").toUpperCase(), userId,
+        plan.planId, channel, orderId || null]
+    );
+    return purchase;
+  }
+
+  async function purchase({ userId, body, idempotencyKey, requestHash, requestId }) {
+    if (!idempotencyKey) fail("VALIDATION_ERROR", "缺少 Idempotency-Key", 400);
+    return withExpiry(async tx => {
+      const replay = await beginIdempotency(tx, userId, idempotencyKey, requestHash);
+      if (replay) return replay;
+      const created = await createPurchase(tx, userId, body, null);
+      const data = await purchaseView(tx, created);
+      const response = envelope("OK", "成功", data, requestId);
+      await finishIdempotency(tx, userId, idempotencyKey, 200, response);
+      return { status: 200, body: response };
+    });
+  }
+
+  async function history({ userId, admin, limit, offset, requestId }) {
+    return withExpiry(async tx => {
+      const rows = admin
+        ? await tx.many("SELECT * FROM membership_purchases ORDER BY created_at DESC, id DESC")
+        : await tx.many(
+          "SELECT * FROM membership_purchases WHERE user_id = $1 ORDER BY created_at DESC, id DESC",
+          [userId]
+        );
+      const items = [];
+      for (const row of rows.slice(offset, offset + limit)) {
+        items.push(await purchaseView(tx, row));
+      }
+      return { status: 200, body: envelope("OK", "成功", { items, total: rows.length }, requestId) };
+    });
+  }
+
   async function createOrder(input) {
     const {
-      userId, quoteId, quote, remark, membership,
+      userId, quoteId, remark, agreed,
       idempotencyKey, requestHash, requestId
     } = input;
     if (!idempotencyKey) fail("VALIDATION_ERROR", "缺少 Idempotency-Key", 400);
-    if (!quote || quote.pricing.userId !== userId) fail("NOT_FOUND", "报价不存在", 404);
 
-    const result = await db.withTransaction(async tx => {
+    const result = await withExpiry(async tx => {
       const replay = await beginIdempotency(tx, userId, idempotencyKey, requestHash);
       if (replay) return replay;
 
+      const quote = quotes.get(quoteId);
+      if (!quote || quote.pricing.userId !== userId) fail("NOT_FOUND", "报价不存在", 404);
       if (Date.parse(quote.expiresAt) <= Date.now()) fail("QUOTE_EXPIRED", "报价已过期，请重新确认");
       if (quote.orderId) fail("ORDER_STATE_CONFLICT", "该报价已提交");
 
-      const member = membership && membership.membershipId
-        ? { membershipId: membership.membershipId, channel: quote.input.channel }
-        : null;
-      const available = membership ? membership.remainingFreeUses : 0;
-      const fresh = calculate(pricingState, userId, { ...quote.input, preview: true }, member, available);
+      await membershipDb.lockChannelMembership(tx, userId, quote.input.channel);
+      const current = await currentMember(tx, userId, quote.input.channel, true);
+      const fresh = calculate(
+        pricingState, userId, { ...quote.input, preview: true },
+        current.context.member, current.remaining
+      );
       if (fresh.noodleFreeQty !== quote.pricing.noodleFreeQty) {
         fail("ENTITLEMENT_CHANGED", "泡面额度变化，请重新确认");
       }
@@ -317,26 +492,26 @@ function createOrderPersistence({ db }) {
         fail("QUOTE_CHANGED", "报价已变更，请重新确认");
       }
       if (!fresh.eligible) fail("MIN_SUBTOTAL_NOT_MET", "未达起送金额", 400);
-      if (fresh.buyPass || fresh.passFen) {
-        fail("ORDER_STATE_CONFLICT", "A02 普通订单不处理合购月卡", 409);
-      }
+      if (fresh.buyPass && agreed !== true) fail("AGREEMENT_REQUIRED", "请先阅读并同意会员服务协议", 400);
 
       const orderId = id("ord");
       const orderNo = "H" + crypto.randomBytes(7).toString("hex").toUpperCase();
       const deliveryCode = String(crypto.randomInt(100000, 1000000));
       const expiresAt = quote.expiresAt;
+      const plan = plans[fresh.channel];
 
       await tx.query(
         `INSERT INTO quotes (id, user_id, channel, address_id, coupon_id, subtotal_fen,
           discount_fen, delivery_fee_fen, noodle_service_fee_fen, total_fen,
           minimum_subtotal_fen, member_active, merchant_count, pricing_revision,
-          noodle_qty, noodle_free_qty, noodle_paid_qty, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+          noodle_qty, noodle_free_qty, noodle_paid_qty, expires_at, add_on_plan_id, pass_fen)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
         [quoteId, userId, fresh.channel, fresh.addressId, fresh.couponId || null,
           fresh.subtotalFen, fresh.discountFen, fresh.deliveryFeeFen,
           fresh.noodleServiceFeeFen, fresh.goodsTotalFen, fresh.minimumSubtotalFen,
           fresh.memberActive, fresh.merchantCount, fresh.pricingRevision, fresh.noodleQty,
-          fresh.noodleFreeQty, fresh.noodlePaidQty, expiresAt]
+          fresh.noodleFreeQty, fresh.noodlePaidQty, expiresAt,
+          fresh.buyPass ? plan.planId : null, fresh.passFen]
       );
       for (const line of fresh.items) {
         await tx.query(
@@ -348,11 +523,7 @@ function createOrderPersistence({ db }) {
         );
       }
 
-      let membershipId = null;
-      if (fresh.membershipId) {
-        const stored = await tx.one("SELECT id FROM memberships WHERE id = $1", [fresh.membershipId]);
-        membershipId = stored ? stored.id : null;
-      }
+      const membershipId = current.membership ? current.membership.id : null;
       await tx.query(
         `INSERT INTO orders (id, order_no, customer_id, campus_id, address_id, channel,
           quote_id, coupon_id, subtotal_fen, discount_fen, delivery_fee_fen,
@@ -364,7 +535,7 @@ function createOrderPersistence({ db }) {
         [orderId, orderNo, userId, CAMPUS_ID, fresh.addressId, fresh.channel,
           quoteId, fresh.couponId || null, fresh.subtotalFen, fresh.discountFen,
           fresh.deliveryFeeFen, fresh.noodleServiceFeeFen, fresh.goodsTotalFen,
-          fresh.pricingRevision, membershipId, fresh.memberActive,
+          fresh.pricingRevision, membershipId, fresh.memberActive || fresh.buyPass,
           sha256(deliveryCode + ":" + orderId)]
       );
 
@@ -390,9 +561,19 @@ function createOrderPersistence({ db }) {
         await reserveInventory(tx, orderId, itemId, line.skuId, line.quantity, line.unitPriceFen, expiresAt);
       }
 
+      let membershipPurchaseId;
+      if (fresh.buyPass) {
+        const created = await createPurchase(tx, userId, { ...fresh, agreed: true }, orderId);
+        membershipPurchaseId = created.id;
+      } else if (membershipId && fresh.noodleFreeQty > 0) {
+        const order = await tx.one("SELECT * FROM orders WHERE id = $1", [orderId]);
+        order.noodle_free_qty = fresh.noodleFreeQty;
+        await membershipDb.reserveNoodles(tx, order, current.membership, insertOutbox, requestId, id);
+      }
+
       const data = {
         orderId,
-        membershipPurchaseId: undefined,
+        membershipPurchaseId,
         paymentStatus: "unpaid",
         totalFen: fresh.totalFen,
         passFen: fresh.passFen,
@@ -400,31 +581,52 @@ function createOrderPersistence({ db }) {
       };
       const body = envelope("OK", "成功", data, requestId);
       await finishIdempotency(tx, userId, idempotencyKey, 200, body);
-      return { status: 200, body, replayed: false };
+      return { status: 200, body, replayed: false, quoteId };
     });
-    if (!result.replayed) quote.orderId = result.body.data.orderId;
+    if (!result.replayed && result.quoteId) {
+      const stored = quotes.get(result.quoteId);
+      if (stored) stored.orderId = result.body.data.orderId;
+    }
     return result;
   }
 
   async function preparePayment(input) {
-    const { userId, orderId, payChannel, idempotencyKey, requestHash, requestId } = input;
+    const { userId, orderId, purchaseId, payChannel, idempotencyKey, requestHash, requestId } = input;
     if (!idempotencyKey) fail("VALIDATION_ERROR", "缺少 Idempotency-Key", 400);
     if (!PAY_CHANNELS.has(payChannel)) fail("VALIDATION_ERROR", "仅支持模拟支付", 400);
 
-    return db.withTransaction(async tx => {
+    return withExpiry(async tx => {
       const replay = await beginIdempotency(tx, userId, idempotencyKey, requestHash);
       if (replay) return replay;
 
-      const order = await tx.one("SELECT * FROM orders WHERE id = $1 FOR UPDATE", [orderId]);
-      if (!order || order.customer_id !== userId) fail("NOT_FOUND", "订单不存在", 404);
-      if (order.payment_status !== "unpaid") fail("ORDER_STATE_CONFLICT", "订单不可支付");
+      let order = null;
+      let purchase = null;
+      if (orderId) {
+        order = await tx.one("SELECT * FROM orders WHERE id = $1 FOR UPDATE", [orderId]);
+        if (!order || order.customer_id !== userId) fail("NOT_FOUND", "订单不存在", 404);
+        if (order.payment_status !== "unpaid") fail("ORDER_STATE_CONFLICT", "订单不可支付");
+        purchase = await tx.one("SELECT * FROM membership_purchases WHERE order_id = $1 FOR UPDATE", [orderId]);
+      } else {
+        purchase = await tx.one("SELECT * FROM membership_purchases WHERE id = $1 FOR UPDATE", [purchaseId]);
+        if (!purchase || purchase.user_id !== userId) fail("NOT_FOUND", "订单不存在", 404);
+        if (purchase.payment_status !== "unpaid" || purchase.order_id) {
+          fail("ORDER_STATE_CONFLICT", "订单不可单独支付");
+        }
+      }
 
-      let payment = await tx.one(
-        `SELECT * FROM payments
-         WHERE order_id = $1 AND status IN ('created', 'pending', 'succeeded')
-         FOR UPDATE`,
-        [orderId]
-      );
+      let payment = order
+        ? await tx.one(
+          `SELECT * FROM payments
+           WHERE order_id = $1 AND status IN ('created', 'pending', 'succeeded')
+           FOR UPDATE`,
+          [order.id]
+        )
+        : await tx.one(
+          `SELECT * FROM payments
+           WHERE membership_purchase_id = $1 AND status IN ('created', 'pending', 'succeeded')
+           FOR UPDATE`,
+          [purchase.id]
+        );
       if (payment && payment.channel !== payChannel) {
         fail("PAYMENT_PENDING", "请先结束上一笔模拟付款");
       }
@@ -432,12 +634,14 @@ function createOrderPersistence({ db }) {
         const paymentId = id("pay");
         const paymentNo = "PAY" + crypto.randomBytes(7).toString("hex").toUpperCase();
         const channelTradeNo = id("trade");
+        const amountFen = (order ? order.total_fen : 0) + (purchase ? purchase.price_fen : 0);
         payment = await tx.one(
           `INSERT INTO payments (id, payment_no, order_id, membership_purchase_id, channel,
             channel_trade_no, amount_fen, currency, status, mock)
-           VALUES ($1, $2, $3, NULL, $4, $5, $6, 'CNY', 'pending', TRUE)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'CNY', 'pending', TRUE)
            RETURNING *`,
-          [paymentId, paymentNo, orderId, payChannel, channelTradeNo, order.total_fen]
+          [paymentId, paymentNo, order ? order.id : null, purchase ? purchase.id : null,
+            payChannel, channelTradeNo, amountFen]
         );
       }
       const data = {
@@ -454,7 +658,7 @@ function createOrderPersistence({ db }) {
     });
   }
 
-  async function closePayment(tx, order, payment, result) {
+  async function closePayment(tx, order, purchase, payment, result, requestId) {
     const paymentStatus = result === "failed" ? "failed" : "closed";
     await tx.query(
       `UPDATE payments SET status = $2, updated_at = now(), version = version + 1
@@ -462,12 +666,20 @@ function createOrderPersistence({ db }) {
       [payment.id, paymentStatus]
     );
     if (order && order.payment_status === "unpaid") {
+      await membershipDb.releaseNoodles(tx, order, insertOutbox, requestId, id);
       await tx.query(
         `UPDATE orders SET payment_status = 'closed', fulfillment_status = 'cancelled',
           updated_at = now(), version = version + 1 WHERE id = $1`,
         [order.id]
       );
       await releaseReservations(tx, order.id);
+    }
+    if (purchase && purchase.payment_status === "unpaid") {
+      await tx.query(
+        `UPDATE membership_purchases SET payment_status = 'closed', updated_at = now(), version = version + 1
+         WHERE id = $1`,
+        [purchase.id]
+      );
     }
   }
 
@@ -574,7 +786,7 @@ function createOrderPersistence({ db }) {
     return "recon_" + sha256(paymentId + ":" + tradeNo + ":" + result).slice(0, 24);
   }
 
-  async function recordPaymentException(tx, order, payment, receipt, result, requestId) {
+  async function recordPaymentException(tx, order, purchase, payment, receipt, result, requestId) {
     const reconciliationId = reconciliationKey(payment.id, receipt.channelTradeNo, result);
     const existing = await tx.one(
       "SELECT id FROM payment_reconciliations WHERE id = $1",
@@ -594,13 +806,13 @@ function createOrderPersistence({ db }) {
     );
     const reason = result === "late" ? "迟到支付核对" : "重复支付核对";
     const insertedRefund = await tx.query(
-      `INSERT INTO refunds (id, refund_no, order_id, membership_purchase_id, amount_fen,
+      `INSERT INTO refunds (id, refund_no, order_id, membership_purchase_id, payment_id, amount_fen,
         reason, channel, status, mock)
-       VALUES ($1, $2, $3, NULL, $4, $5, $6, 'refund_pending', TRUE)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'refund_pending', TRUE)
        ON CONFLICT (id) DO NOTHING
        RETURNING id`,
       [refundId, "R" + sha256(payment.id + ":" + receipt.channelTradeNo).toUpperCase().slice(0, 24),
-        order.id, payment.amount_fen, reason, payment.channel]
+        order ? order.id : null, order ? null : purchase.id, payment.id, payment.amount_fen, reason, payment.channel]
     );
     if (insertedRefund.rowCount) {
       await insertOutbox(tx, {
@@ -613,8 +825,8 @@ function createOrderPersistence({ db }) {
         data: {
           refundId,
           paymentId: payment.id,
-          orderId: order.id,
-          membershipPurchaseId: null,
+          orderId: order ? order.id : null,
+          membershipPurchaseId: purchase ? purchase.id : null,
           amountFen: payment.amount_fen,
           status: "refund_pending",
           review: false,
@@ -625,29 +837,85 @@ function createOrderPersistence({ db }) {
     return { duplicated: false, refundId, status: "refund_pending" };
   }
 
+  async function activateMembership(tx, purchase, payment, requestId) {
+    const existing = await tx.one("SELECT * FROM memberships WHERE purchase_id = $1", [purchase.id]);
+    if (existing) return existing;
+    // 账本触发器用事务 now() 判断有效期。start_at 必须取同一事务时钟，不能用更晚的 JS 时间。
+    const membership = await tx.one(
+      `INSERT INTO memberships (id, user_id, channel, purchase_id, status, start_at, expires_at)
+       VALUES ($1, $2, $3, $4, 'active', now(), now() + interval '2592000 seconds')
+       RETURNING *`,
+      [id("mem"), purchase.user_id, purchase.channel, purchase.id]
+    );
+    await tx.query(
+      `UPDATE membership_purchases SET payment_status = 'paid', membership_status = 'active',
+        paid_at = $2, updated_at = now(), version = version + 1 WHERE id = $1`,
+      [purchase.id, membership.start_at]
+    );
+    const plan = plans[purchase.channel];
+    await insertOutbox(tx, {
+      eventType: "membership.activated",
+      aggregateType: "membership",
+      aggregateId: membership.id,
+      aggregateVersion: 1,
+      requestId,
+      data: {
+        membershipId: membership.id,
+        membershipPurchaseId: purchase.id,
+        paymentId: payment.id,
+        passId: plan.passId,
+        userId: membership.user_id,
+        channel: membership.channel,
+        startAt: iso(membership.start_at),
+        expiresAt: iso(membership.expires_at),
+        priceFen: purchase.price_fen,
+        mock: true
+      }
+    });
+    if (plan.noodleFreeUsesPerPeriod) {
+      await membershipDb.grantNoodles(
+        tx, membership, plan.noodleFreeUsesPerPeriod, insertOutbox, requestId, id
+      );
+    }
+    return membership;
+  }
+
   async function callback(receipt, channel, requestId) {
     verifyReceipt(receipt);
-    const head = await db.one("SELECT order_id FROM payments WHERE id = $1", [receipt.paymentId]);
+    const head = await db.one(
+      "SELECT order_id, membership_purchase_id FROM payments WHERE id = $1",
+      [receipt.paymentId]
+    );
     if (!head) fail("NOT_FOUND", "支付单不存在", 404);
-    if (!head.order_id) fail("ORDER_STATE_CONFLICT", "A02 仅处理普通订单支付");
 
-    return db.withTransaction(async tx => {
-      const order = await tx.one("SELECT * FROM orders WHERE id = $1 FOR UPDATE", [head.order_id]);
+    return withExpiry(async tx => {
+      let order = null;
+      let purchase = null;
+      if (head.order_id) {
+        order = await tx.one("SELECT * FROM orders WHERE id = $1 FOR UPDATE", [head.order_id]);
+      }
+      if (head.membership_purchase_id) {
+        purchase = await tx.one(
+          "SELECT * FROM membership_purchases WHERE id = $1 FOR UPDATE",
+          [head.membership_purchase_id]
+        );
+      }
       const payment = await tx.one("SELECT * FROM payments WHERE id = $1 FOR UPDATE", [receipt.paymentId]);
-      if (!order || !payment) fail("NOT_FOUND", "支付单不存在", 404);
+      if (!payment || (!order && !purchase)) fail("NOT_FOUND", "支付单不存在", 404);
       const commonMatch = receipt.mock === true && receipt.currency === "CNY"
         && receipt.channel === channel && payment.channel === channel
         && normalizeNullable(receipt.orderId) === payment.order_id
         && normalizeNullable(receipt.membershipPurchaseId) === payment.membership_purchase_id
         && typeof receipt.channelTradeNo === "string";
       if (!commonMatch) fail("ORDER_STATE_CONFLICT", "交易信息不匹配");
-      if (receipt.amountFen !== payment.amount_fen || payment.amount_fen !== order.total_fen) {
+      const expectedAmount = (order ? order.total_fen : 0) + (purchase ? purchase.price_fen : 0);
+      if (receipt.amountFen !== payment.amount_fen || payment.amount_fen !== expectedAmount) {
         fail("PAYMENT_AMOUNT_MISMATCH", "回调金额不符");
       }
       const tradeMatches = receipt.channelTradeNo === payment.channel_trade_no;
       const base = {
         paymentId: payment.id,
-        orderId: order.id,
+        orderId: payment.order_id,
         membershipPurchaseId: payment.membership_purchase_id,
         amountFen: payment.amount_fen,
         mock: true
@@ -659,7 +927,7 @@ function createOrderPersistence({ db }) {
         );
         if (foreign) fail("ORDER_STATE_CONFLICT", "渠道流水已关联其他支付");
         const exception = await recordPaymentException(
-          tx, order, payment, receipt, "duplicate", requestId
+          tx, order, purchase, payment, receipt, "duplicate", requestId
         );
         return { status: 200, body: envelope("OK", "成功", {
           ...base, status: exception.status, duplicated: exception.duplicated,
@@ -673,7 +941,7 @@ function createOrderPersistence({ db }) {
         }, requestId) };
       }
       if (receipt.result === "failed" || receipt.result === "cancelled") {
-        if (payment.status === "pending") await closePayment(tx, order, payment, receipt.result);
+        if (payment.status === "pending") await closePayment(tx, order, purchase, payment, receipt.result, requestId);
         return { status: 200, body: envelope("OK", "成功", {
           ...base, status: payment.status === "pending"
             ? (receipt.result === "failed" ? "failed" : "closed")
@@ -681,10 +949,15 @@ function createOrderPersistence({ db }) {
         }, requestId) };
       }
       if (receipt.result !== "succeeded") fail("VALIDATION_ERROR", "模拟回调状态无效", 400);
-      if (payment.status !== "pending" || order.payment_status !== "unpaid") {
+
+      const unpaidOk = payment.status === "pending"
+        && (!order || order.payment_status === "unpaid")
+        && (!purchase || purchase.payment_status === "unpaid");
+      if (!unpaidOk) {
         if ((payment.status === "failed" || payment.status === "closed")
-          && (order.payment_status === "closed" || order.payment_status === "cancelled")) {
-          const exception = await recordPaymentException(tx, order, payment, receipt, "late", requestId);
+          && (!order || order.payment_status === "closed" || order.payment_status === "cancelled")
+          && (!purchase || purchase.payment_status === "closed")) {
+          const exception = await recordPaymentException(tx, order, purchase, payment, receipt, "late", requestId);
           return { status: 200, body: envelope("OK", "成功", {
             ...base, status: exception.status, duplicated: exception.duplicated,
             refundId: exception.refundId
@@ -693,51 +966,124 @@ function createOrderPersistence({ db }) {
         fail("ORDER_STATE_CONFLICT", "订单状态不可确认支付");
       }
 
-      const paidAt = new Date();
-      await tx.query(
-        `UPDATE payments SET status = 'succeeded', paid_at = $2, updated_at = now(),
-          version = version + 1 WHERE id = $1`,
-        [payment.id, paidAt]
-      );
-      const updatedOrder = await tx.one(
-        `UPDATE orders SET payment_status = 'paid', fulfillment_status = 'paid',
-          paid_at = $2, updated_at = now(), version = version + 1
-         WHERE id = $1 RETURNING *`,
-        [order.id, paidAt]
-      );
-      await confirmReservations(tx, order.id);
-      const paymentEvent = {
-        paymentId: payment.id,
-        orderId: order.id,
-        amountFen: payment.amount_fen,
-        channel: order.channel,
-        payChannel: payment.channel,
-        goodsTotalFen: order.total_fen,
-        passFen: 0,
-        mock: true
-      };
-      if (payment.membership_purchase_id) {
-        paymentEvent.membershipPurchaseId = payment.membership_purchase_id;
+      const channelName = (order || purchase).channel;
+      const userId = order ? order.customer_id : purchase.user_id;
+      await membershipDb.lockChannelMembership(tx, userId, channelName);
+      const active = await membershipDb.loadActiveMembership(tx, userId, channelName, { lock: true });
+      if (purchase && active) {
+        await closePayment(tx, order, purchase, payment, "conflict", requestId);
+        const exception = await recordPaymentException(tx, order, purchase, payment, receipt, "late", requestId);
+        return { status: 200, body: envelope("OK", "成功", {
+          ...base, status: "refund_pending", duplicated: exception.duplicated, refundId: exception.refundId
+        }, requestId) };
       }
-      await insertOutbox(tx, {
-        eventType: "payment.succeeded",
-        aggregateType: "order",
-        aggregateId: order.id,
-        aggregateVersion: updatedOrder.version,
-        requestId,
-        data: paymentEvent
-      });
-      await createMerchantOrders(tx, updatedOrder, requestId);
+      if (order && order.membership_id && (!active || active.id !== order.membership_id)) {
+        await closePayment(tx, order, purchase, payment, "conflict", requestId);
+        const exception = await recordPaymentException(tx, order, purchase, payment, receipt, "late", requestId);
+        return { status: 200, body: envelope("OK", "成功", {
+          ...base, status: "refund_pending", duplicated: exception.duplicated, refundId: exception.refundId
+        }, requestId) };
+      }
+
+      const paidPayment = await tx.one(
+        `UPDATE payments SET status = 'succeeded', paid_at = now(), updated_at = now(),
+          version = version + 1 WHERE id = $1 RETURNING *`,
+        [payment.id]
+      );
+
+      let membership = active;
+      if (purchase) {
+        membership = await activateMembership(tx, purchase, paidPayment, requestId);
+      }
+
+      if (order) {
+        if (membership) {
+          await tx.query(
+            `UPDATE orders SET membership_id = $2, member_active_snapshot = TRUE, updated_at = now()
+             WHERE id = $1`,
+            [order.id, membership.id]
+          );
+          order.membership_id = membership.id;
+        }
+        const updatedOrder = await tx.one(
+          `UPDATE orders SET payment_status = 'paid', fulfillment_status = 'paid',
+            paid_at = now(), updated_at = now(), version = version + 1
+           WHERE id = $1 RETURNING *`,
+          [order.id]
+        );
+        const noodleQty = await tx.one(
+          "SELECT COALESCE(sum(noodle_free_qty), 0)::int AS qty FROM order_items WHERE order_id = $1",
+          [order.id]
+        );
+        updatedOrder.noodle_free_qty = noodleQty.qty;
+        if (membership && noodleQty.qty > 0) {
+          await membershipDb.reserveNoodles(tx, updatedOrder, membership, insertOutbox, requestId, id);
+        }
+        if (membership) {
+          await membershipDb.markMembershipUsage(tx, updatedOrder, membership, insertOutbox, requestId);
+        }
+        await confirmReservations(tx, order.id);
+        const paymentEvent = {
+          paymentId: payment.id,
+          orderId: order.id,
+          amountFen: payment.amount_fen,
+          channel: order.channel,
+          payChannel: payment.channel,
+          goodsTotalFen: order.total_fen,
+          passFen: purchase ? purchase.price_fen : 0,
+          mock: true
+        };
+        if (payment.membership_purchase_id) {
+          paymentEvent.membershipPurchaseId = payment.membership_purchase_id;
+        }
+        await insertOutbox(tx, {
+          eventType: "payment.succeeded",
+          aggregateType: "order",
+          aggregateId: order.id,
+          aggregateVersion: updatedOrder.version,
+          requestId,
+          data: paymentEvent
+        });
+        await createMerchantOrders(tx, updatedOrder, requestId);
+      } else {
+        await insertOutbox(tx, {
+          eventType: "payment.succeeded",
+          aggregateType: "membership_purchase",
+          aggregateId: purchase.id,
+          aggregateVersion: 2,
+          requestId,
+          data: {
+            paymentId: payment.id,
+            membershipPurchaseId: purchase.id,
+            amountFen: payment.amount_fen,
+            channel: purchase.channel,
+            payChannel: payment.channel,
+            goodsTotalFen: 0,
+            passFen: purchase.price_fen,
+            mock: true
+          }
+        });
+      }
+
       return { status: 200, body: envelope("OK", "成功", {
-        ...base, status: "succeeded", duplicated: false
+        ...base, status: "succeeded", duplicated: false,
+        membership: membership ? {
+          membershipId: membership.id,
+          userId: membership.user_id,
+          channel: membership.channel,
+          startAt: iso(membership.start_at),
+          expiresAt: iso(membership.expires_at)
+        } : null
       }, requestId) };
     });
   }
 
   async function simulate({ userId, paymentId, result, requestId }) {
     const payment = await db.one(
-      `SELECT p.*, o.customer_id
-       FROM payments p JOIN orders o ON o.id = p.order_id
+      `SELECT p.*, COALESCE(o.customer_id, mp.user_id) AS customer_id
+       FROM payments p
+       LEFT JOIN orders o ON o.id = p.order_id
+       LEFT JOIN membership_purchases mp ON mp.id = p.membership_purchase_id
        WHERE p.id = $1`,
       [paymentId]
     );
@@ -756,6 +1102,341 @@ function createOrderPersistence({ db }) {
     return callback(receipt, payment.channel, requestId);
   }
 
+  async function refundTarget({ userId, targetId, standalone, reason, onlyClose, idempotencyKey, requestHash, requestId }) {
+    if (!idempotencyKey) fail("VALIDATION_ERROR", "缺少 Idempotency-Key", 400);
+    return withExpiry(async tx => {
+      const replay = await beginIdempotency(tx, userId, idempotencyKey, requestHash);
+      if (replay) return replay;
+
+      let order = null;
+      let purchase = null;
+      if (standalone) {
+        purchase = await tx.one("SELECT * FROM membership_purchases WHERE id = $1 FOR UPDATE", [targetId]);
+        if (!purchase || purchase.user_id !== userId) fail("NOT_FOUND", "订单不存在", 404);
+        if (purchase.order_id) {
+          order = await tx.one("SELECT * FROM orders WHERE id = $1 FOR UPDATE", [purchase.order_id]);
+        }
+      } else {
+        order = await tx.one("SELECT * FROM orders WHERE id = $1 FOR UPDATE", [targetId]);
+        if (!order || order.customer_id !== userId) fail("NOT_FOUND", "订单不存在", 404);
+        purchase = await tx.one("SELECT * FROM membership_purchases WHERE order_id = $1 FOR UPDATE", [order.id]);
+      }
+
+      const paymentStatus = standalone ? purchase.payment_status : order.payment_status;
+      if (paymentStatus === "unpaid") {
+        const payment = await tx.one(
+          `SELECT * FROM payments WHERE ${standalone ? "membership_purchase_id" : "order_id"} = $1
+           AND status IN ('created','pending') FOR UPDATE`,
+          [standalone ? purchase.id : order.id]
+        );
+        if (payment) await closePayment(tx, order, purchase, payment, "cancelled", requestId);
+        else if (order) {
+          await membershipDb.releaseNoodles(tx, order, insertOutbox, requestId, id);
+          await releaseReservations(tx, order.id);
+          await tx.query(
+            `UPDATE orders SET payment_status = 'closed', fulfillment_status = 'cancelled',
+              updated_at = now(), version = version + 1 WHERE id = $1`,
+            [order.id]
+          );
+          if (purchase && purchase.payment_status === "unpaid") {
+            await tx.query(
+              `UPDATE membership_purchases SET payment_status = 'closed', updated_at = now() WHERE id = $1`,
+              [purchase.id]
+            );
+          }
+        } else if (purchase) {
+          await tx.query(
+            `UPDATE membership_purchases SET payment_status = 'closed', updated_at = now() WHERE id = $1`,
+            [purchase.id]
+          );
+        }
+        const body = envelope("OK", "成功", { paymentStatus: "closed" }, requestId);
+        await finishIdempotency(tx, userId, idempotencyKey, 200, body);
+        return { status: 200, body };
+      }
+      if (onlyClose) fail("ORDER_STATE_CONFLICT", "支付状态已更新，请核对订单");
+      if (paymentStatus !== "paid") fail("ORDER_STATE_CONFLICT", "订单不可退款");
+
+      const existing = await tx.one(
+        `SELECT * FROM refunds WHERE ${standalone ? "membership_purchase_id" : "order_id"} = $1
+         AND status <> 'failed' ORDER BY created_at DESC LIMIT 1`,
+        [standalone ? purchase.id : order.id]
+      );
+      if (existing) {
+        const body = envelope("OK", "成功", {
+          refundId: existing.id,
+          paymentId: existing.payment_id,
+          orderId: existing.order_id,
+          membershipPurchaseId: existing.membership_purchase_id,
+          amountFen: existing.amount_fen,
+          status: existing.status,
+          review: existing.status === "pending_review",
+          mock: true
+        }, requestId);
+        await finishIdempotency(tx, userId, idempotencyKey, 200, body);
+        return { status: 200, body };
+      }
+
+      const payment = await tx.one(
+        `SELECT * FROM payments WHERE ${standalone ? "membership_purchase_id" : "order_id"} = $1
+         AND status = 'succeeded' FOR UPDATE`,
+        [standalone ? purchase.id : order.id]
+      );
+      if (!payment) fail("ORDER_STATE_CONFLICT", "订单不可退款");
+
+      let review = false;
+      let amountFen;
+      if (standalone) {
+        const membership = await tx.one("SELECT * FROM memberships WHERE purchase_id = $1 FOR UPDATE", [purchase.id]);
+        review = await membershipDb.membershipUsed(tx, membership);
+        const unpaid = await tx.many(
+          `SELECT * FROM orders WHERE membership_id = $1 AND payment_status = 'unpaid' FOR UPDATE`,
+          [membership.id]
+        );
+        for (const pending of unpaid) {
+          const pendingPay = await tx.one(
+            `SELECT * FROM payments WHERE order_id = $1 AND status IN ('created','pending') FOR UPDATE`,
+            [pending.id]
+          );
+          if (pendingPay) await closePayment(tx, pending, null, pendingPay, "cancelled", requestId);
+          else {
+            await membershipDb.releaseNoodles(tx, pending, insertOutbox, requestId, id);
+            await releaseReservations(tx, pending.id);
+            await tx.query(
+              `UPDATE orders SET payment_status = 'closed', fulfillment_status = 'cancelled',
+                updated_at = now() WHERE id = $1`,
+              [pending.id]
+            );
+          }
+        }
+        await tx.query(
+          `UPDATE memberships SET status = 'refund_pending', updated_at = now(), version = version + 1 WHERE id = $1`,
+          [membership.id]
+        );
+        await tx.query(
+          `UPDATE membership_purchases SET payment_status = 'refund_pending', membership_status = 'refund_pending',
+            updated_at = now(), version = version + 1 WHERE id = $1`,
+          [purchase.id]
+        );
+        amountFen = purchase.price_fen;
+      } else {
+        const kitchens = await tx.many(
+          "SELECT kitchen_status FROM merchant_orders WHERE order_id = $1",
+          [order.id]
+        );
+        review = kitchens.some(row => ["accepted", "preparing", "ready"].includes(row.kitchen_status));
+        if (!review) {
+          await membershipDb.releaseNoodles(tx, order, insertOutbox, requestId, id);
+          await tx.query(
+            `UPDATE merchant_orders SET kitchen_status = 'cancelled', updated_at = now()
+             WHERE order_id = $1 AND kitchen_status <> 'ready'`,
+            [order.id]
+          );
+          await tx.query(
+            `UPDATE orders SET fulfillment_status = 'cancelled', updated_at = now() WHERE id = $1`,
+            [order.id]
+          );
+        }
+        await tx.query(
+          `UPDATE orders SET payment_status = 'refund_pending', updated_at = now(), version = version + 1 WHERE id = $1`,
+          [order.id]
+        );
+        amountFen = order.total_fen;
+      }
+
+      const refundId = id("rf");
+      const status = review ? "pending_review" : "refund_pending";
+      await tx.query(
+        `INSERT INTO refunds (id, refund_no, order_id, membership_purchase_id, payment_id, amount_fen,
+          reason, channel, status, mock)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE)`,
+        [refundId, "R" + crypto.randomBytes(7).toString("hex").toUpperCase(),
+          standalone ? null : order.id, standalone ? purchase.id : null,
+          payment.id, amountFen, reason || "顾客申请售后", payment.channel, status]
+      );
+      await insertOutbox(tx, {
+        eventType: "refund.updated",
+        aggregateType: "refund",
+        aggregateId: refundId,
+        aggregateVersion: 1,
+        requestId,
+        data: {
+          refundId,
+          paymentId: payment.id,
+          orderId: standalone ? null : order.id,
+          membershipPurchaseId: standalone ? purchase.id : null,
+          amountFen,
+          status,
+          review,
+          mock: true
+        }
+      });
+      const data = {
+        refundId, paymentId: payment.id,
+        orderId: standalone ? null : order.id,
+        membershipPurchaseId: standalone ? purchase.id : null,
+        amountFen, status, review, mock: true
+      };
+      const body = envelope("OK", "成功", data, requestId);
+      await finishIdempotency(tx, userId, idempotencyKey, 200, body);
+      return { status: 200, body };
+    });
+  }
+
+  async function approve({ refundId, actorId, reason, idempotencyKey, requestHash, requestId }) {
+    if (!idempotencyKey) fail("VALIDATION_ERROR", "缺少 Idempotency-Key", 400);
+    return withExpiry(async tx => {
+      const replay = await beginIdempotency(tx, actorId, idempotencyKey, requestHash);
+      if (replay) return replay;
+      const refund = await tx.one("SELECT * FROM refunds WHERE id = $1 FOR UPDATE", [refundId]);
+      if (!refund) fail("NOT_FOUND", "退款单不存在", 404);
+      if (refund.status === "succeeded") {
+        const body = envelope("OK", "成功", {
+          refundId: refund.id, status: refund.status, amountFen: refund.amount_fen, mock: true
+        }, requestId);
+        await finishIdempotency(tx, actorId, idempotencyKey, 200, body);
+        return { status: 200, body };
+      }
+      if (refund.status === "pending_review" && (typeof reason !== "string" || !reason.trim())) {
+        fail("VALIDATION_ERROR", "人工审核须注明原因", 400);
+      }
+      const payment = await tx.one("SELECT * FROM payments WHERE id = $1 FOR UPDATE", [refund.payment_id]);
+      const refunded = await tx.one(
+        `SELECT COALESCE(sum(amount_fen), 0)::int AS n FROM refunds
+         WHERE payment_id = $1 AND status = 'succeeded'`,
+        [payment.id]
+      );
+      if (refunded.n + refund.amount_fen > payment.amount_fen) {
+        fail("ORDER_STATE_CONFLICT", "超过原实付金额");
+      }
+
+      if (refund.membership_purchase_id) {
+        const purchase = await tx.one(
+          "SELECT * FROM membership_purchases WHERE id = $1 FOR UPDATE",
+          [refund.membership_purchase_id]
+        );
+        const membership = await tx.one(
+          "SELECT * FROM memberships WHERE purchase_id = $1 FOR UPDATE",
+          [purchase.id]
+        );
+        const balance = membership ? await membershipDb.ledgerBalance(tx, membership.id) : { reserved: 0 };
+        if (balance.reserved) fail("ORDER_STATE_CONFLICT", "请先核实在途泡面服务");
+        if (membership) {
+          await membershipDb.expireRemaining(tx, membership, insertOutbox, requestId, id, "revoke");
+          await tx.query(
+            `UPDATE memberships SET status = 'refunded', updated_at = now(), version = version + 1 WHERE id = $1`,
+            [membership.id]
+          );
+        }
+        await tx.query(
+          `UPDATE membership_purchases SET payment_status = 'refunded', membership_status = 'refunded',
+            updated_at = now(), version = version + 1 WHERE id = $1`,
+          [purchase.id]
+        );
+      } else if (refund.order_id) {
+        const order = await tx.one("SELECT * FROM orders WHERE id = $1 FOR UPDATE", [refund.order_id]);
+        await membershipDb.releaseNoodles(tx, order, insertOutbox, requestId, id);
+        await tx.query(
+          `UPDATE orders SET payment_status = 'refunded', fulfillment_status = CASE
+             WHEN fulfillment_status = 'delivered' THEN fulfillment_status ELSE 'cancelled' END,
+            updated_at = now(), version = version + 1 WHERE id = $1`,
+          [order.id]
+        );
+      }
+
+      await tx.query(
+        `UPDATE refunds SET status = 'succeeded', updated_at = now(), version = version + 1 WHERE id = $1`,
+        [refund.id]
+      );
+      await insertOutbox(tx, {
+        eventType: "refund.updated",
+        aggregateType: "refund",
+        aggregateId: refund.id,
+        aggregateVersion: 2,
+        requestId,
+        data: {
+          refundId: refund.id,
+          paymentId: payment.id,
+          orderId: refund.order_id,
+          membershipPurchaseId: refund.membership_purchase_id,
+          amountFen: refund.amount_fen,
+          status: "succeeded",
+          review: refund.status === "pending_review",
+          mock: true
+        }
+      });
+      const body = envelope("OK", "成功", {
+        refundId: refund.id,
+        paymentId: payment.id,
+        orderId: refund.order_id,
+        membershipPurchaseId: refund.membership_purchase_id,
+        amountFen: refund.amount_fen,
+        status: "succeeded",
+        mock: true
+      }, requestId);
+      await finishIdempotency(tx, actorId, idempotencyKey, 200, body);
+      return { status: 200, body };
+    });
+  }
+
+  async function merchantReady({ merchantId, merchantOrderId, idempotencyKey, requestHash, requestId }) {
+    if (!idempotencyKey) fail("VALIDATION_ERROR", "缺少 Idempotency-Key", 400);
+    return withExpiry(async tx => {
+      const replay = await beginIdempotency(tx, merchantId, idempotencyKey, requestHash);
+      if (replay) return replay;
+      const row = await tx.one("SELECT * FROM merchant_orders WHERE id = $1 FOR UPDATE", [merchantOrderId]);
+      if (!row) return null;
+      if (row.merchant_id !== merchantId) fail("FORBIDDEN", "不能操作其他商家订单", 403);
+      if (row.kitchen_status !== "accepted" && row.kitchen_status !== "preparing") {
+        fail("ORDER_STATE_CONFLICT", "当前状态不可出餐");
+      }
+      const order = await tx.one("SELECT * FROM orders WHERE id = $1 FOR UPDATE", [row.order_id]);
+      await membershipDb.consumeNoodles(tx, order, insertOutbox, requestId, id);
+      const updated = await tx.one(
+        `UPDATE merchant_orders SET kitchen_status = 'ready', ready_at = now(),
+          updated_at = now(), version = version + 1 WHERE id = $1 RETURNING *`,
+        [row.id]
+      );
+      await insertOutbox(tx, {
+        eventType: "merchant.ready",
+        aggregateType: "merchant_order",
+        aggregateId: row.id,
+        aggregateVersion: updated.version,
+        merchantId,
+        requestId,
+        data: { merchantOrderId: row.id, kitchenStatus: "ready" }
+      });
+      const body = envelope("OK", "成功", {
+        merchantOrderId: row.id, kitchenStatus: "ready"
+      }, requestId);
+      await finishIdempotency(tx, merchantId, idempotencyKey, 200, body);
+      return { status: 200, body };
+    });
+  }
+
+  async function activateFixture({ userId, channel, requestId }) {
+    const created = await purchase({
+      userId,
+      body: { channel, agreed: true },
+      idempotencyKey: "fixture-purchase-" + channel + "-" + Date.now() + "-" + Math.random(),
+      requestHash: sha256("fixture-purchase-" + channel + "-" + Math.random()),
+      requestId
+    });
+    const purchaseId = created.body.data.purchaseId;
+    const paid = await preparePayment({
+      userId,
+      purchaseId,
+      payChannel: "wechat_mock",
+      idempotencyKey: "fixture-pay-" + purchaseId,
+      requestHash: sha256("fixture-pay-" + purchaseId),
+      requestId
+    });
+    const settled = await simulate({
+      userId, paymentId: paid.body.data.paymentId, result: "succeeded", requestId
+    });
+    return { status: 200, body: envelope("OK", "成功", settled.body.data.membership, requestId) };
+  }
+
   async function loadOrder(orderId) {
     const order = await db.one("SELECT * FROM orders WHERE id = $1", [orderId]);
     if (!order) return null;
@@ -769,7 +1450,9 @@ function createOrderPersistence({ db }) {
        ORDER BY (status = 'succeeded') DESC, created_at DESC LIMIT 1`,
       [orderId]
     );
-    return { order, items, merchantOrders, payment };
+    const purchase = await db.one("SELECT * FROM membership_purchases WHERE order_id = $1", [orderId]);
+    const quote = order.quote_id ? await db.one("SELECT pass_fen FROM quotes WHERE id = $1", [order.quote_id]) : null;
+    return { order, items, merchantOrders, payment, purchase, quote };
   }
 
   function itemView(row) {
@@ -787,8 +1470,9 @@ function createOrderPersistence({ db }) {
   }
 
   function publicOrder(record, auth) {
-    const { order, items, merchantOrders, payment } = record;
+    const { order, items, merchantOrders, payment, purchase, quote } = record;
     const canSeePickup = auth.role === "merchant" || auth.role === "admin";
+    const passFen = quote ? quote.pass_fen : (purchase ? purchase.price_fen : 0);
     return {
       orderId: order.id,
       orderNo: order.order_no,
@@ -799,10 +1483,10 @@ function createOrderPersistence({ db }) {
       discountFen: order.discount_fen,
       deliveryFeeFen: order.delivery_fee_fen,
       noodleServiceFeeFen: order.noodle_service_fee_fen,
-      totalFen: order.total_fen,
+      totalFen: order.total_fen + passFen,
       goodsTotalFen: order.total_fen,
-      passFen: 0,
-      membershipPurchaseId: null,
+      passFen,
+      membershipPurchaseId: purchase ? purchase.id : null,
       paymentId: payment ? payment.id : null,
       noodleFreeQty: items.reduce((sum, row) => sum + row.noodle_free_qty, 0),
       noodlePaidQty: items.reduce((sum, row) => sum + row.noodle_paid_qty, 0),
@@ -955,8 +1639,6 @@ function createOrderPersistence({ db }) {
     const params = [...scope.params];
     const conditions = [scope.clause];
     if (cursor && cursor.fromDatabase) {
-      // JS Date truncates PostgreSQL microseconds. Resolve the sort tuple in SQL
-      // so the cursor row itself can never be returned after a timestamp round trip.
       params.push(cursor.eventId);
       conditions.push(`(oe.created_at, oe.event_id) > (
         SELECT c.created_at, c.event_id FROM outbox_events c WHERE c.event_id = $${params.length}
@@ -980,18 +1662,32 @@ function createOrderPersistence({ db }) {
     };
   }
 
+  async function hasMerchantOrder(merchantOrderId) {
+    const row = await db.one("SELECT id FROM merchant_orders WHERE id = $1", [merchantOrderId]);
+    return !!row;
+  }
+
   return {
     init,
+    quote,
+    me,
+    purchase,
+    history,
     createOrder,
     preparePayment,
     simulate,
     callback,
+    refundTarget,
+    approve,
+    merchantReady,
+    activateFixture,
     getOrder,
     listOrdersForCustomer,
     listOrdersForAdmin,
     listMerchantOrders,
     listOutboxEvents,
-    loadOrder
+    loadOrder,
+    hasMerchantOrder
   };
 }
 
