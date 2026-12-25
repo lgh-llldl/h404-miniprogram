@@ -6,8 +6,9 @@ const { fork } = require("node:child_process");
 const { once } = require("node:events");
 const { randomUUID } = require("node:crypto");
 const { isolated } = require("./isolated");
-async function setup(t, initial = "1", initialApp) {
-  const { db, schema, pool } = await isolated(t);
+async function setup(t, initial = "1", initialApp, beforeIdentity = false) {
+  const { db, schema, pool } = await isolated(t, { empty: beforeIdentity });
+  if (beforeIdentity) for (const file of (await require("../migrate").filesIn()).slice(0,8)) await db.query(file.sql);
   let child, port;
   async function stop() {
     if (child && child.exitCode === null && !child.signalCode) {

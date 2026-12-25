@@ -14,7 +14,7 @@ const baseline = path.join(__dirname, "../migrations/0001_init.sql");
 test("空库 status 无副作用，并发 migrate 只执行一次，重跑不改时间戳", async t => {
   const { db, pool, schema } = await isolated(t, { empty: true });
   const files = await status(pool);
-  assert.deepEqual(files.map(file => file.version), ["0001_init", "0002_combined_membership", "0003_persistence_guards", "0004_quote_snapshot", "0005_auth"]);
+  assert.deepEqual(files.map(file => file.version), ["0001_init", "0002_combined_membership", "0003_persistence_guards", "0004_quote_snapshot", "0005_auth", "0006_ledger", "0007_finance_guards", "0008_finance_review", "0009_payable_identity", "0010_payable_review", "0011_reversal_review", "0012_paid_mock_review", "0013_posting_evidence", "0014_balance_plan", "0015_settlement_eligibility"]);
   assert.ok(files.every(file => file.status === "pending"));
   assert.deepEqual(await db.many("SELECT * FROM pg_tables WHERE schemaname = current_schema()"), []);
   const runs = await Promise.all([runChild("migrate", schema), runChild("migrate", schema)]);

@@ -308,13 +308,20 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     return result;
   }
 
-  async function operation({ userId, key, hash, requestId }, action, ...args) {
+  async function operation({ userId, key, hash, requestId, refundFen, auth, token }, action, ...args) {
     require("./payment/shared").requireOutsideTransaction(db, adapter);
     const response = await withExpiryCleanup(requestId, async (tx, lock) => {
+      const authorize = action === "approve" ? async () => {
+        if (auth?.role !== "admin" || auth.userId !== userId || args[2] !== userId)
+          fail("FORBIDDEN", "无审批权限", 403);
+        await authService.lockMerchantActor(tx, auth, token);
+      } : null;
       if (key) {
-        const replay = await beginIdempotency(tx, userId, key, hash);
+        const replay = await beginIdempotency(tx, userId, key, hash, false, authorize);
         if (replay) return replay;
-      }
+      } else if (authorize) await authorize();
+      if (action === "approve" || action === "refund")
+        await tx.query("SELECT pg_advisory_xact_lock_shared(404,708)");
       let owner = args[0];
       if (action === "approve") {
         const target = await tx.one(`SELECT coalesce(o.customer_id,p.user_id) AS owner FROM refunds r
@@ -323,7 +330,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
         owner = target?.owner;
       }
       if (owner) await lock(owner);
-      const outcome = await passes[action](tx, ...args, requestId);
+      const outcome = await passes[action](tx, ...args, requestId, refundFen);
       const data = outcome.dispatch ? outcome.data : outcome;
       const body = envelope("OK", "成功", data, requestId);
       if (key) await finishIdempotency(tx, userId, key, 200, body);
@@ -634,6 +641,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
         "UPDATE order_items SET merchant_order_id = $3 WHERE order_id = $1 AND merchant_id = $2",
         [order.id, merchantId, merchantOrderId]
       );
+      await tx.query("SELECT price_store($1)", [merchantOrderId]);
       await insertOutbox(tx, {
         eventType: "merchant.order_created",
         aggregateType: "merchant_order",
@@ -679,6 +687,9 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     const digest = sha256(payment.id + ":" + receipt.channelTradeNo).slice(0, 24);
     const refundId = wx ? "exc:" + reconciliationId : "rf_" + digest;
     const refundNo = wx ? "R" + digest.toUpperCase() : "exc:" + reconciliationId;
+    await tx.query(`SELECT book('exception_receipt','reconciliation',$1,
+      coalesce($2,(SELECT channel FROM membership_purchases WHERE id=$3)),$4)`,
+      [reconciliationId, order?.channel, payment.membership_purchase_id, receipt.amountFen]);
     if (existing) {
       const lookup = id => tx.one("SELECT id,status FROM refunds WHERE id=$1 AND payment_id=$2", [id, payment.id]);
       let refund = await lookup(refundId);
@@ -755,6 +766,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     if (!head) fail("NOT_FOUND", "支付单不存在", 404);
 
     const outcome = await withExpiryCleanup(requestId, async (tx, lock) => {
+      await tx.query("SELECT pg_advisory_xact_lock_shared(404,708)");
       await lock(head.user_id);
       const pass = await tx.one("SELECT * FROM membership_purchases WHERE id=$1 FOR UPDATE", [head.membership_purchase_id]);
       const order = await tx.one("SELECT * FROM orders WHERE id = $1 FOR UPDATE", [head.order_id]);
@@ -1153,6 +1165,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     syncRefund: passes.syncRefund,
     retryExceptionRefund: passes.retryExceptionRefund,
     init, quote, operation, listPlans,
+    finance: require("./pg_ledger")({ db, beginIdempotency, finishIdempotency, envelope }),
     merchantRequest: kitchen.merchantRequest,
     sweepMerchantAcceptTimeouts: kitchen.sweepMerchantAcceptTimeouts,
     consumeNoodleEntitlement: passes.consumeNoodleEntitlement,

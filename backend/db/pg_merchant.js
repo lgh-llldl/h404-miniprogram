@@ -144,15 +144,15 @@ function merchantService({ settle, db, id, insertOutbox, beginIdempotency, finis
     if (active.length !== rows.length || active.some((r) => r.kitchen_status === "pending")) return;
     if (await tx.one("SELECT id FROM delivery_tasks WHERE order_id=$1", [o.id])) return;
     const tier = await tx.one(
-      "SELECT reward_fen, order_count FROM runner_trip_fee_tiers WHERE channel=$1 AND pricing_revision=$2 AND order_count=1",
-      [o.channel, o.pricing_revision],
+      "SELECT reward_fen, order_count, pricing_revision FROM runner_trip_fee_tiers WHERE channel=$1 AND order_count=1 ORDER BY pricing_revision DESC LIMIT 1",
+      [o.channel],
     );
-    if (!tier) fail("CONFIG_ERROR", "缺少订单版本对应的单笔配送费率", 500);
+    if (!tier) fail("CONFIG_ERROR", "缺少当前单笔配送费率", 500);
     const taskId = id("tsk");
     await tx.query(
-      `INSERT INTO delivery_tasks(id,order_id,campus_id,channel,status,pricing_revision)
-      VALUES($1,$2,$3,$4,'unassigned',$5)`,
-      [taskId, o.id, o.campus_id, o.channel, o.pricing_revision],
+      `INSERT INTO delivery_tasks(id,order_id,campus_id,channel,status,pricing_revision,quoted_reward_fen)
+      VALUES($1,$2,$3,$4,'unassigned',$5,$6)`,
+      [taskId, o.id, o.campus_id, o.channel, tier.pricing_revision, tier.reward_fen],
     );
     for (const m of active)
       await tx.query(
@@ -239,7 +239,7 @@ function merchantService({ settle, db, id, insertOutbox, beginIdempotency, finis
         if (action === "reject" && !reason) fail("VALIDATION_ERROR", "拒单原因必填", 400);
         const legal = action === "ready" ? ["accepted", "preparing"] : ["pending"];
         if (
-          o.payment_status !== "paid" ||
+          !["paid", "partially_refunded"].includes(o.payment_status) ||
           !["paid", "preparing"].includes(o.fulfillment_status) ||
           !legal.includes(m.kitchen_status)
         )
@@ -269,7 +269,7 @@ function merchantService({ settle, db, id, insertOutbox, beginIdempotency, finis
           ((scope_type='merchant' AND scope_id=m.merchant_id) OR (scope_type='channel' AND scope_id=m.channel)
            OR (scope_type='global' AND scope_id=''))
           ORDER BY CASE scope_type WHEN 'merchant' THEN 1 WHEN 'channel' THEN 2 ELSE 3 END,revision DESC LIMIT 1
-        ) c WHERE o.payment_status='paid' AND o.fulfillment_status IN ('paid','preparing') AND m.kitchen_status='pending' AND c.seconds>=0
+        ) c WHERE o.payment_status IN ('paid','partially_refunded') AND o.fulfillment_status IN ('paid','preparing') AND m.kitchen_status='pending' AND c.seconds>=0
         AND m.created_at+c.seconds*interval '1 second'<=now() ORDER BY o.id,m.id FOR UPDATE OF o,m SKIP LOCKED`);
       let count = 0;
       for (const m of rows) {

@@ -135,7 +135,7 @@ test("PG01-03 main 0002 拒绝同一业务单重复未关闭支付，合并迁�
   await openAttempts(db);
   const before = await db.many("SELECT * FROM payments ORDER BY id");
   await assert.rejects(migrate(pool), { code: "23505", constraint: "payments_one_order_charge" });
-  assert.deepEqual((await status(pool)).map(x => x.status), ["applied", "pending", "pending", "pending", "pending"]);
+  assert.deepEqual((await status(pool)).map(x => x.status), ["applied", ...Array(14).fill("pending")]);
   assert.deepEqual(await db.many("SELECT * FROM payments ORDER BY id"), before);
   assert.deepEqual(await db.one(`SELECT to_regclass('delivery_items_merchant_order_id_key') IS NOT NULL AS original,
     to_regclass('payments_one_succeeded_order_idx') IS NULL AS rolled_back`), { original: true, rolled_back: true });
@@ -255,4 +255,17 @@ test("A05 historical orders retain immutable migration provenance", async t => {
   assert.equal(row.address_snapshot.snapshotSource, "migration_backfill");
   assert.equal(row.address_snapshot.roomNo, "101");
   await assert.rejects(db.query("UPDATE orders SET address_snapshot='{}' WHERE id='o1'"), /immutable/);
+});
+
+test("A07 legacy order, purchase, payment and refund channels", async t => {
+  const { db, pool } = await fixture(t,true);
+  await attempts(db);
+  await db.query(`INSERT INTO refunds(id,refund_no,order_id,amount_fen,reason,channel,status)
+    VALUES('rf','rf','o1',100,'fixture','wechat_mock','pending');
+    INSERT INTO settlement_entries(id,business_ref_type,business_ref_id,counterparty_type,counterparty_id,
+      entry_type,amount_fen,settlement_key,status)
+    SELECT ref,kind,ref,'platform','H404','refund',-100,ref,'recorded'
+    FROM (VALUES ('order','o1'),('membership_purchase','mp'),('payment','a1'),('payment','b1'),('refund','rf')) v(kind,ref)`);
+  await migrate(pool);
+  assert.equal((await db.many("SELECT FROM settlement_entries WHERE channel='hot_food'")).length,5);
 });
