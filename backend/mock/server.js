@@ -113,10 +113,11 @@ function readBody(req) {
 }
 
 function requestIdOf(req) {
-  return req.headers["x-request-id"] || id("req");
+  return req.serverRequestId ??= id("req");
 }
 
 function parseAuth(req) {
+  if (req.socket.server.h404Persistence) return req.pgAuth;
   const header = req.headers.authorization || "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (token === "mock-customer-usr_customer_demo") {
@@ -241,7 +242,7 @@ function publicOrder(order, auth) {
     noodleFreeQty: order.noodleFreeQty,
     noodlePaidQty: order.noodlePaidQty,
     memberActive: order.memberActive,
-    items: order.items,
+    items: order.items.map(item => ({ ...item, remark: order.remark })),
     merchantOrders: merchantOrders.map((row) => ({
       merchantOrderId: row.merchantOrderId,
       merchantId: row.merchantId,
@@ -256,8 +257,10 @@ function publicOrder(order, auth) {
   if (auth && auth.role === "customer" && auth.userId === order.customerId && order.paymentStatus === "paid") {
     view.deliveryCode = order.deliveryCode;
   }
+  if (auth?.role === "admin") view.address = order.addressSnapshot;
   if (auth && auth.role === "runner" && task && task.runnerId === auth.runnerId) {
-    view.address = { buildingHint: "1号楼", roomNo: "312", bedLabel: "上铺A" };
+    const { buildingHint, roomNo, bedLabel } = order.addressSnapshot;
+    view.address = { buildingHint, roomNo, bedLabel };
   }
   return view;
 }
@@ -299,7 +302,6 @@ function maybeOpenDelivery(order, requestId) {
       orderId: order.orderId,
       channel: order.channel,
       campusId: task.campusId,
-      buildingHint: task.buildingHint,
       merchantCount: task.merchantCount,
       quotedRewardFen: PRICING[order.channel].tripFeeFen[1],
       tripOrderCount: 1
@@ -387,7 +389,7 @@ function releasePaidOrder(order, payment, requestId) {
       kitchenStatus: "pending",
       acceptMode: merchant.acceptMode,
       acceptRuleVersion: merchant.acceptModeVersion,
-      items,
+      items: items.map(item => ({ ...item, remark: require("./lib/remarks").merchantRemark(order.remark, order.addressSnapshot) })),
       version: 1,
       createdAt: nowIso()
     };
@@ -538,6 +540,25 @@ async function handle(req, res) {
     }
   }
 
+  if (persistence) {
+    const token = /^Bearer (.+)$/.exec(req.headers.authorization)?.[1];
+    req.pgAuth = await persistence.authenticate(token);
+    if (token && !req.pgAuth) return send(res,401,envelope("UNAUTHORIZED","凭证无效",null,requestId));
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      return send(res,400,envelope("VALIDATION_ERROR","需要 JSON 对象",null,requestId));
+    const user = url.searchParams.get("userId") ?? body.userId;
+    if (req.pgAuth?.role === "customer" && user != null && user !== req.pgAuth.userId)
+      return send(res,403,envelope("FORBIDDEN","无权限",null,requestId));
+    if (path.startsWith("/api/v1/")) {
+      try {
+        const data = await persistence.authRoute(method,path.slice(7),body,req.pgAuth,token,requestId);
+        if (data !== undefined) return send(res,200,envelope("OK","成功",data,requestId));
+      } catch (err) {
+        if (persistenceFailure(res,requestId,err)) return;
+        throw err;
+      }
+    }
+  }
   if (method === "POST" && path.endsWith("/pay")) {
     try {
       require("../db/payment").guard(body || {}, req.headers["x-client-context"]);
@@ -546,7 +567,7 @@ async function handle(req, res) {
     }
   }
 
-  if (method === "POST" && path === "/api/v1/auth/wechat") {
+  if (!persistence && method === "POST" && path === "/api/v1/auth/wechat") {
     if (!body.code) return send(res, 400, envelope("VALIDATION_ERROR", "缺少 code", null, requestId));
     return send(res, 200, envelope("OK", "成功", {
       token: "mock-customer-usr_customer_demo",
@@ -557,7 +578,7 @@ async function handle(req, res) {
     }, requestId));
   }
 
-  if (method === "POST" && path === "/api/v1/auth/workbench") {
+  if (!persistence && method === "POST" && path === "/api/v1/auth/workbench") {
     const role = body.role;
     const actorId = body.actorId;
     if (role === "merchant" && state.merchants[actorId]) {
@@ -613,6 +634,8 @@ async function handle(req, res) {
     if (persistence) {
       let cursor = req.headers["last-event-id"];
       while (!res.destroyed) {
+        const current = await persistence.authenticate(req.headers.authorization.slice(7));
+        if (!current || current.actorId !== auth.actorId) return res.end();
         const { items } = await persistence.listOutboxEvents(auth, { afterEventId: cursor, pageSize: 50 });
         for (const event of items) {
           cursor = event.eventId;
@@ -794,7 +817,6 @@ async function handle(req, res) {
         orderId: task.orderId,
         channel: task.channel,
         campusId: task.campusId,
-        buildingHint: task.buildingHint,
         merchantCount: task.merchantCount,
         quotedRewardFen: PRICING[task.channel].tripFeeFen[1],
         status: task.status
@@ -1024,7 +1046,7 @@ async function persistenceRoute(req, res, requestId, url, body) {
         userId: auth.userId,
         quoteId: body.quoteId,
         agreed: body.agreed,
-        remark: body.remark || "",
+        remark: body.remark,
         idempotencyKey: key,
         requestHash: requestHash(),
         requestId

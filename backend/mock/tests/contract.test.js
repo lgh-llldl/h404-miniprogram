@@ -46,6 +46,8 @@ function idem(token, key) {
   return Object.assign({ "Idempotency-Key": key }, auth(token));
 }
 
+const remark = "少辣 1号楼 312 上铺A 130-0000 0000，联系人：张三，电话：13812345678，床位A，联系人王（少辣）/分开装，联系人（张三），宿舍：3栋 502室，联系人：张三加鸡蛋，宿舍聚会请多给几双筷子";
+
 async function quoteAndPay(port, token, items, extra) {
   const quote = await request(port, "POST", "/api/v1/checkout/quote", Object.assign({
     channel: extra && extra.channel ? extra.channel : "hot_food",
@@ -55,11 +57,11 @@ async function quoteAndPay(port, token, items, extra) {
     noodleQty: extra && extra.noodleQty ? extra.noodleQty : 0
   }, extra && extra.channel ? { channel: extra.channel } : {}), auth(token));
   assert.strictEqual(quote.body.code, "OK", JSON.stringify(quote.body));
-  const created = await request(port, "POST", "/api/v1/orders", { quoteId: quote.body.data.quoteId }, idem(token, "ord-" + quote.body.data.quoteId));
+  const created = await request(port, "POST", "/api/v1/orders", { quoteId: quote.body.data.quoteId, remark }, idem(token, "ord-" + quote.body.data.quoteId));
   assert.strictEqual(created.body.code, "OK", JSON.stringify(created.body));
   const pay = await request(port, "POST", "/api/v1/orders/" + created.body.data.orderId + "/pay", { payChannel: extra && extra.payChannel ? extra.payChannel : "wechat_mock" }, idem(token, "pay-" + created.body.data.orderId));
   assert.strictEqual(pay.body.code, "OK", JSON.stringify(pay.body));
-  const paid = await request(port, "POST", "/api/v1/mock/payments/" + pay.body.data.paymentId + "/succeed", {});
+  const paid = await request(port, "POST", "/api/v1/mock/payments/" + pay.body.data.paymentId + "/succeed", {}, { "X-Request-Id": "Tester-13000000000" });
   assert.strictEqual(paid.body.code, "OK", JSON.stringify(paid.body));
   return { quote: quote.body.data, orderId: created.body.data.orderId, paymentId: pay.body.data.paymentId };
 }
@@ -178,6 +180,12 @@ async function main() {
 
     await request(port, "POST", "/api/v1/mock/reset", {});
 
+    for (const invalid of [false, null, {}, "x".repeat(501)]) {
+      const response = await request(port, "POST", "/api/v1/orders", { remark: invalid },
+        idem(customer, "bad-remark-" + String(invalid).length));
+      assert.strictEqual(response.status, 400);
+      assert.strictEqual(response.body.code, "VALIDATION_ERROR");
+    }
     const paid = await quoteAndPay(port, customer, [{ skuId: "sku_hot_test_1500", quantity: 1 }]);
     const replay = await request(port, "POST", "/api/v1/mock/payments/" + paid.paymentId + "/succeed", {});
     assert.strictEqual(replay.body.data.duplicated, true);
@@ -194,6 +202,41 @@ async function main() {
     const taskId = available.body.data.items[0].taskId;
     assert.ok(!JSON.stringify(available.body.data.items[0]).includes("312"));
     assert.ok(!available.body.data.items[0].roomNo);
+    const opened = await request(port, "GET", "/api/v1/events/outbox", undefined, auth(runner1));
+    assert.ok(opened.body.data.items.some(event => event.data.taskId === taskId));
+    const detail = token => request(port, "GET", "/api/v1/orders/" + paid.orderId, undefined, auth(token));
+    for (const token of [admin, customer])
+      assert.strictEqual((await detail(token)).body.data.items[0].remark, remark);
+    assert.deepStrictEqual((await detail(admin)).body.data.address, {
+      buildingId: "building_demo_001", buildingHint: "1号楼", roomNo: "312", bedLabel: "上铺A"
+    });
+    const mine = await detail(merchantA);
+    for (const view of [mine.body.data, merchantOrders.body.data.items[0]])
+      assert.strictEqual(view.items[0].remark, "少辣 *** *** *** ***，联系人：***，电话：***，床位***，联系人***（少辣）/分开装，联系人（***），宿舍：***，联系人：***加鸡蛋，宿舍聚会请多给几双筷子");
+    for (const token of [merchantA, runner1]) {
+      const poll = await request(port, "GET", "/api/v1/events/outbox", undefined, auth(token));
+      const events = poll.body.data.items;
+      assert.ok(events.length);
+      assert.doesNotMatch(JSON.stringify(events), /remark|少辣|张三|13812345678|Tester|13000000000|1号楼|上铺A|130-0000/);
+      const stream = await fetch("http://127.0.0.1:" + port + "/api/v1/events/stream", {
+        headers: auth(token), signal: AbortSignal.timeout(4000)
+      });
+      const reader = stream.body.getReader();
+      let frames = "";
+      try {
+        while (!frames.includes(events.at(-1).eventId)) {
+          const chunk = await reader.read();
+          assert.ok(!chunk.done);
+          frames += Buffer.from(chunk.value).toString();
+        }
+        assert.doesNotMatch(frames, /remark|少辣|张三|13812345678|Tester|13000000000|1号楼|上铺A|130-0000/);
+      } finally {
+        await reader.cancel();
+      }
+    }
+    for (const response of [mine, merchantOrders, available, opened]) {
+      assert.doesNotMatch(JSON.stringify(response.body.data), /buildingHint|1号楼|roomNo|bedLabel|contactName|contactPhone|address/i);
+    }
 
     const [claimA, claimB] = await Promise.all([
       request(port, "POST", "/api/v1/deliveries/" + taskId + "/claim", {}, idem(runner1, "claim-a-" + taskId)),

@@ -660,6 +660,8 @@ test("A04 微信 v3 离线签名、验签解密、双开关和传输异常", asy
           const review = await request();
           assert.equal(review.status, "pending_review");
           assert.equal((await run("approve", review.refundId, "审核", "adm_demo")).status, "pending_review");
+          const audit = await db.one("SELECT after_diff FROM audit_logs WHERE action='refund.approve' AND business_id=$1", [review.refundId]);
+          assert.deepEqual(audit.after_diff, { status: "pending" });
           assert.equal((await db.one("SELECT business_id FROM audit_logs WHERE action='refund.missing_trade'")).business_id, review.refundId);
           assert.equal(refunds.length, 0);
           return;

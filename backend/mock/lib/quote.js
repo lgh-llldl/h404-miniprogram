@@ -7,10 +7,10 @@ function fail(code, message, status = 409) {
 }
 
 // Validate SKU and merchant facts again when the customer submits a quote.
-function calculate(state, userId, body, member, available, plan = plans[body.channel], couponFen = body.couponId === "c2" ? 200 : 0) {
+function calculate(state, userId, body, member, available, plan = plans[body.channel], couponFen = body.couponId === "c2" ? 200 : 0, verifiedAddress = "addr_demo_001") {
   const { channel, addressId, couponId = null, noodleQty = 0, buyPass = false } = body;
   if (!Object.hasOwn(plans, channel) || typeof channel !== "string") fail("CHANNEL_MISMATCH", "业务频道无效", 400);
-  if (addressId !== "addr_demo_001" || !Array.isArray(body.items) || !body.items.length || body.items.length > 200 ||
+  if (addressId !== verifiedAddress || !Array.isArray(body.items) || !body.items.length || body.items.length > 200 ||
       typeof buyPass !== "boolean" || (body.passId && body.passId !== plan.passId)) {
     fail("VALIDATION_ERROR", "地址、商品或月卡无效", 400);
   }

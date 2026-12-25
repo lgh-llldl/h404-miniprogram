@@ -414,15 +414,19 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
     if (["succeeded", "refund_pending", "failed"].includes(r.status)) return refundView(r);
     if (r.status !== "pending") fail("ORDER_STATE_CONFLICT", "退款状态异常");
     if (typeof reason !== "string" || !reason.trim()) fail("VALIDATION_ERROR", "人工审核须注明原因", 400);
-    await tx.query(`INSERT INTO audit_logs(id,actor_id,action,business_id,summary,request_id)
-      VALUES($1,$2,'refund.approve',$3,$4,$5)`, [id("audit"), actor, rid, reason.trim(), requestId]);
-    return finishRefund(tx, r, requestId);
+    const result = await finishRefund(tx, r, requestId);
+    const { status } = await tx.one("SELECT status FROM refunds WHERE id=$1", [rid]);
+    await tx.query(`INSERT INTO audit_logs(id,actor_id,action,business_id,summary,request_id,before_diff,after_diff)
+      VALUES($1,$2,'refund.approve',$3,$4,$5,'{"status":"pending"}',$6)`, [id("audit"), actor, rid, reason.trim(), requestId, { status }]);
+    return result;
   }
 
   async function refund(tx, user, target, pass, onlyClose, reason, requestId) {
     const row = await tx.one(pass
       ? "SELECT * FROM membership_purchases WHERE id=$1 AND user_id=$2 FOR UPDATE"
       : "SELECT * FROM orders WHERE id=$1 AND customer_id=$2 FOR UPDATE", [target, user]);
+    if (!row && await tx.one(pass ? "SELECT id FROM membership_purchases WHERE id=$1" :
+      "SELECT id FROM orders WHERE id=$1",[target])) fail("FORBIDDEN","无权限",403);
     if (!row) fail("NOT_FOUND", "订单不存在", 404);
     if (row.payment_status === "unpaid") {
       await close(tx, pass ? row.order_id : target, pass ? target : null, requestId);

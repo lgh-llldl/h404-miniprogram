@@ -135,7 +135,7 @@ test("PG01-03 main 0002 拒绝同一业务单重复未关闭支付，合并迁�
   await openAttempts(db);
   const before = await db.many("SELECT * FROM payments ORDER BY id");
   await assert.rejects(migrate(pool), { code: "23505", constraint: "payments_one_order_charge" });
-  assert.deepEqual((await status(pool)).map(x => x.status), ["applied", "pending", "pending", "pending"]);
+  assert.deepEqual((await status(pool)).map(x => x.status), ["applied", "pending", "pending", "pending", "pending"]);
   assert.deepEqual(await db.many("SELECT * FROM payments ORDER BY id"), before);
   assert.deepEqual(await db.one(`SELECT to_regclass('delivery_items_merchant_order_id_key') IS NOT NULL AS original,
     to_regclass('payments_one_succeeded_order_idx') IS NULL AS rolled_back`), { original: true, rolled_back: true });
@@ -236,4 +236,23 @@ test("PG01-08 会员退款与商品退款分别可写，会员退款不能引用
   const check = { code: "23514", constraint: "refunds_membership_target_check" };
   await assert.rejects(db.query("UPDATE refunds SET merchant_order_id='mo1' WHERE id='r2'"), check);
   await assert.rejects(db.query("UPDATE refunds SET order_item_id='oi' WHERE id='r2'"), check);
+});
+
+test("A05 rejects historical orders referencing another customer's address", async t => {
+  const { db, pool } = await fixture(t, true);
+  await db.query("UPDATE orders SET customer_id='runner_user' WHERE id='o2'");
+  await assert.rejects(migrate(pool), /Historical order address ownership mismatch/);
+  const row = await db.one("SELECT to_jsonb(o) AS original FROM orders o WHERE id='o2'");
+  assert.equal(row.original.customer_id, "runner_user");
+  assert.equal(row.original.address_id, "addr");
+  assert.equal("address_snapshot" in row.original, false);
+});
+
+test("A05 historical orders retain immutable migration provenance", async t => {
+  const { db, pool } = await fixture(t, true);
+  await migrate(pool);
+  const row = await db.one("SELECT address_snapshot FROM orders WHERE id='o1'");
+  assert.equal(row.address_snapshot.snapshotSource, "migration_backfill");
+  assert.equal(row.address_snapshot.roomNo, "101");
+  await assert.rejects(db.query("UPDATE orders SET address_snapshot='{}' WHERE id='o1'"), /immutable/);
 });

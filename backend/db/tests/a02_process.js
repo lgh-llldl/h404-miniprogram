@@ -1,4 +1,5 @@
 "use strict";
+process.env.H404_MOCK_FIXTURES = "1";
 
 const http = require("node:http");
 const { createPool } = require("../pool");
