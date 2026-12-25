@@ -1,4 +1,5 @@
 "use strict";
+process.env.H404_MOCK_FIXTURES = "1";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -379,9 +380,7 @@ test("A02-02 PostgreSQL outbox 可见性、排序和游标", async t => {
   assert.equal(memberPaid.status, 200, JSON.stringify(memberPaid.body));
 
   // Delivery persistence is outside A03. Seed runner visibility in the same SQL outbox.
-  await db.query(`INSERT INTO users(id,status) VALUES('runner_user','active');
-    INSERT INTO runners(id,user_id,campus_id,status) VALUES('run_demo_001','runner_user','campus_demo','active');
-    INSERT INTO delivery_tasks(id,order_id,campus_id,channel,status,runner_id,pricing_revision)
+  await db.query(`INSERT INTO delivery_tasks(id,order_id,campus_id,channel,status,runner_id,pricing_revision)
       SELECT 'task',id,campus_id,channel,'assigned','run_demo_001',pricing_revision FROM orders WHERE channel='convenience';
     INSERT INTO outbox_events(event_id,event_type,schema_version,aggregate_type,aggregate_id,aggregate_version,payload,dedupe_key,status)
       SELECT kind,kind,1,'delivery_task','task',v,'{"taskId":"task"}',kind,'pending'

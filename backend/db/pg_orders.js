@@ -6,6 +6,7 @@ const { loadCatalog } = require("../mock/lib/catalog");
 const { calculate, fail } = require("../mock/lib/quote");
 const { signature } = require("../mock/lib/commerce");
 
+const authService = require("./pg_auth");
 const SESSION_MS = 5 * 60000;
 const PAY_CHANNELS = new Set(["wechat_mock", "alipay_mock"]);
 const CAMPUS_ID = "campus_demo";
@@ -137,6 +138,7 @@ function createOrderPersistence({ db }) {
       );
     }
 
+    await authService.seed(tx, Object.keys(catalog.merchants));
     const productIds = new Set();
     for (const sku of catalog.skus) {
       if (!productIds.has(sku.productId)) {
@@ -337,7 +339,10 @@ function createOrderPersistence({ db }) {
         fail(submitting ? "QUOTE_CHANGED" : "VALIDATION_ERROR", "优惠券无效", submitting ? 409 : 400);
       couponFen = coupon.discount_fen;
     }
-    const fresh = calculate(pricingState, user, input, member, available, planView(row), couponFen);
+    const address = await tx.one("SELECT * FROM addresses WHERE id=$1 AND status='active' FOR SHARE",[input.addressId]);
+    if (!address) fail("VALIDATION_ERROR","地址无效",400);
+    if (address.user_id !== user) fail("FORBIDDEN","无权限",403);
+    const fresh = calculate(pricingState, user, input, member, available, planView(row), couponFen, address.id);
     return { fresh, planId: row.id, couponFen };
   }
 
@@ -392,6 +397,8 @@ function createOrderPersistence({ db }) {
 
       await passes.lock(tx, userId, requestId);
       const q = await tx.one("SELECT * FROM quotes WHERE id=$1 AND user_id=$2 FOR UPDATE", [quoteId, userId]);
+      if (!q && await tx.one("SELECT id FROM quotes WHERE id=$1 AND user_id<>$2",[quoteId,userId]))
+        fail("FORBIDDEN","无权限",403);
       if (!q?.pricing_snapshot) fail("NOT_FOUND", "报价不存在", 404);
       if (q.expires_at <= new Date()) fail("QUOTE_EXPIRED", "报价已过期，请重新确认");
       if (await tx.one("SELECT id FROM orders WHERE quote_id=$1 LIMIT 1", [quoteId]))
@@ -478,6 +485,9 @@ function createOrderPersistence({ db }) {
       const pass = await tx.one(`SELECT * FROM membership_purchases WHERE user_id=$1 AND
         (order_id=$2 OR (id=$3 AND order_id IS NULL)) FOR UPDATE`, [userId, orderId, input.purchaseId]);
       const target = orderId ? order : pass;
+      if (!target && await tx.one(orderId ? "SELECT id FROM orders WHERE id=$1" :
+        "SELECT id FROM membership_purchases WHERE id=$1 AND user_id<>$2",orderId?[orderId]:[input.purchaseId,userId]))
+        fail("FORBIDDEN","无权限",403);
       if (!target) fail("NOT_FOUND", "订单不存在", 404);
       if (target.payment_status !== "unpaid") fail("ORDER_STATE_CONFLICT", "订单不可支付");
       let payment = await tx.one(`SELECT * FROM payments WHERE (order_id=$1 OR membership_purchase_id=$2)
@@ -791,7 +801,8 @@ function createOrderPersistence({ db }) {
        WHERE p.id = $1`,
       [paymentId]
     );
-    if (!payment || payment.customer_id !== userId) fail("NOT_FOUND", "支付单不存在", 404);
+    if (payment && payment.customer_id !== userId) fail("FORBIDDEN","无权限",403);
+    if (!payment) fail("NOT_FOUND", "支付单不存在", 404);
     if (result === "pending") {
       return { status: 200, body: envelope("OK", "成功", {
         paymentId: payment.id,
@@ -895,10 +906,10 @@ function createOrderPersistence({ db }) {
       const mine = record.merchantOrders.find(row => row.merchant_id === auth.merchantId);
       if (!mine) fail("FORBIDDEN", "不能查看其他商家订单", 403);
       const items = record.items.filter(row => row.merchant_id === auth.merchantId);
-      return merchantOrderView(mine, items);
+      return {...merchantOrderView(mine, items), address:record.order.address_snapshot};
     }
-    if (auth.role === "runner") fail("FORBIDDEN", "未领取该任务", 403);
-    return publicOrder(record, auth);
+    if (auth.role === "runner") return authService.delivery(db,auth,null,orderId);
+    return {...publicOrder(record, auth),address:record.order.address_snapshot};
   }
 
   async function listOrdersForCustomer(userId, auth) {
@@ -971,14 +982,13 @@ function createOrderPersistence({ db }) {
       return { clause: "oe.merchant_id = $1", params: [auth.merchantId] };
     }
     return {
-      clause: `oe.event_type LIKE 'delivery.%' AND (
-        oe.event_type = 'delivery.task_opened'
-        OR EXISTS (
-          SELECT 1 FROM delivery_tasks dt
-          WHERE dt.id = oe.payload->>'taskId' AND dt.runner_id = $1
-        )
+      clause: `oe.event_type LIKE 'delivery.%' AND EXISTS (
+        SELECT 1 FROM delivery_tasks dt WHERE dt.id=oe.payload->>'taskId'
+          AND dt.campus_id=$2 AND dt.status<>'cancelled'
+          AND (dt.runner_id=$1 OR (oe.event_type='delivery.task_opened'
+            AND dt.runner_id IS NULL AND dt.status='unassigned'))
       )`,
-      params: [auth.runnerId]
+      params: [auth.runnerId, auth.campusId]
     };
   }
 
@@ -1001,8 +1011,7 @@ function createOrderPersistence({ db }) {
     const params = [...scope.params];
     const conditions = [scope.clause, "oe.published_seq IS NOT NULL"];
     const cursor = afterEventId && await db.one(
-      `SELECT oe.published_seq FROM outbox_events oe
-       WHERE ${scope.clause} AND oe.event_id=$${params.length + 1}`, [...params, afterEventId]);
+      "SELECT published_seq FROM outbox_events WHERE event_id=$1", [afterEventId]);
     if (cursor) {
       params.push(cursor.published_seq);
       conditions.push(`oe.published_seq > $${params.length}`);
@@ -1023,6 +1032,8 @@ function createOrderPersistence({ db }) {
   }
 
   return {
+    authenticate: token => authService.authenticate(db,token),
+    authRoute: (...args) => authService.route(db,...args),
     init, quote, operation, listPlans,
     consumeNoodleEntitlement: passes.consumeNoodleEntitlement,
     releaseNoodleEntitlement: passes.releaseNoodleEntitlement,

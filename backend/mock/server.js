@@ -117,6 +117,7 @@ function requestIdOf(req) {
 }
 
 function parseAuth(req) {
+  if (req.socket.server.h404Persistence) return req.pgAuth;
   const header = req.headers.authorization || "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (token === "mock-customer-usr_customer_demo") {
@@ -538,7 +539,26 @@ async function handle(req, res) {
     }
   }
 
-  if (method === "POST" && path === "/api/v1/auth/wechat") {
+  if (persistence) {
+    const token = /^Bearer (.+)$/.exec(req.headers.authorization)?.[1];
+    req.pgAuth = await persistence.authenticate(token);
+    if (token && !req.pgAuth) return send(res,401,envelope("UNAUTHORIZED","凭证无效",null,requestId));
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      return send(res,400,envelope("VALIDATION_ERROR","需要 JSON 对象",null,requestId));
+    const user = url.searchParams.get("userId") ?? body.userId;
+    if (req.pgAuth?.role === "customer" && user != null && user !== req.pgAuth.userId)
+      return send(res,403,envelope("FORBIDDEN","无权限",null,requestId));
+    if (path.startsWith("/api/v1/")) {
+      try {
+        const data = await persistence.authRoute(method,path.slice(7),body,req.pgAuth,token,requestId);
+        if (data !== undefined) return send(res,200,envelope("OK","成功",data,requestId));
+      } catch (err) {
+        if (persistenceFailure(res,requestId,err)) return;
+        throw err;
+      }
+    }
+  }
+  if (!persistence && method === "POST" && path === "/api/v1/auth/wechat") {
     if (!body.code) return send(res, 400, envelope("VALIDATION_ERROR", "缺少 code", null, requestId));
     return send(res, 200, envelope("OK", "成功", {
       token: "mock-customer-usr_customer_demo",
@@ -549,7 +569,7 @@ async function handle(req, res) {
     }, requestId));
   }
 
-  if (method === "POST" && path === "/api/v1/auth/workbench") {
+  if (!persistence && method === "POST" && path === "/api/v1/auth/workbench") {
     const role = body.role;
     const actorId = body.actorId;
     if (role === "merchant" && state.merchants[actorId]) {
@@ -605,6 +625,8 @@ async function handle(req, res) {
     if (persistence) {
       let cursor = req.headers["last-event-id"];
       while (!res.destroyed) {
+        const current = await persistence.authenticate(req.headers.authorization.slice(7));
+        if (!current || current.actorId !== auth.actorId) return res.end();
         const { items } = await persistence.listOutboxEvents(auth, { afterEventId: cursor, pageSize: 50 });
         for (const event of items) {
           cursor = event.eventId;

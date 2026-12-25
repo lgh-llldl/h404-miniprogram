@@ -1,4 +1,5 @@
 "use strict";
+process.env.H404_MOCK_FIXTURES = "1";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");

@@ -1,0 +1,421 @@
+"use strict";
+const { randomUUID, randomBytes, createHash } = require("node:crypto");
+const { fail } = require("../mock/lib/quote");
+const hash = (token) => createHash("sha256").update(token).digest("hex");
+const mock = () => (process.env.H404_WECHAT_LOGIN_MODE || "mock") === "mock";
+const fixtures = () => mock() && process.env.H404_MOCK_FIXTURES === "1";
+const environment = () => [
+  process.env.H404_WECHAT_LOGIN_MODE || "mock",
+  process.env.H404_WECHAT_APP_ID || (mock() ? "mock" : ""),
+];
+const invalid = () => fail("VALIDATION_ERROR", "参数无效", 400);
+const denied = () => fail("FORBIDDEN", "无权限", 403);
+const missing = () => fail("NOT_FOUND", "记录不存在", 404);
+const required = (v) =>
+  typeof v === "string" && v.trim() && v.length <= 128 && !v.includes("\0") ? v.trim() : invalid();
+
+async function identity(code) {
+  if (mock()) return ["mock", code];
+  const {
+    H404_WECHAT_LOGIN_MODE: mode,
+    H404_WECHAT_APP_ID: appid,
+    H404_WECHAT_APP_SECRET: secret,
+  } = process.env;
+  if (mode !== "wechat" || !appid || !secret || appid === "mock")
+    fail("LOGIN_DISABLED", "微信登录未配置", 503);
+  const query = new URLSearchParams({ appid, secret, js_code: code, grant_type: "authorization_code" });
+  const res = await fetch("https://api.weixin.qq.com/sns/jscode2session?" + query, {
+    signal: AbortSignal.timeout(5000),
+    redirect: "error",
+  });
+  const data = await res.json();
+  if (!res.ok || data.errcode || !data.openid) fail("UNAUTHORIZED", "微信登录失败", 401);
+  return [appid, data.openid];
+}
+
+async function bind(tx, role, user, scope, runner = randomUUID()) {
+  if (role === "merchant") {
+    await tx.query("UPDATE merchant_members SET active=false WHERE user_id=$1", [user]);
+    await tx.query(
+      `INSERT INTO merchant_members(id,user_id,merchant_id,permission_scope)
+      VALUES($1,$2,$3,'operate') ON CONFLICT(merchant_id,user_id) DO UPDATE SET active=true`,
+      [randomUUID(), user, scope],
+    );
+  } else if (role === "runner") {
+    await tx.query(
+      `INSERT INTO runners(id,user_id,campus_id,status) VALUES($1,$2,$3,'active')
+      ON CONFLICT(user_id) DO UPDATE SET status='active',campus_id=excluded.campus_id`,
+      [runner, user, scope],
+    );
+  }
+}
+
+async function seed(tx, merchants) {
+  if (!mock()) return;
+  await tx.query(`INSERT INTO user_wechat_identities(id,user_id,app_id,openid)
+    VALUES('demo','usr_customer_demo','mock','customer') ON CONFLICT DO NOTHING`);
+  for (const [role, actor] of [
+    ["customer", "usr_customer_demo"],
+    ["admin", "adm_demo"],
+    ["runner", "run_demo_001"],
+    ["runner", "run_demo_002"],
+    ...merchants.map((m) => ["merchant", m]),
+  ]) {
+    if (role !== "customer" && !fixtures()) continue;
+    const user = ["merchant", "runner"].includes(role) ? "usr_" + actor : actor;
+    const rid = role === "customer" ? "role_customer_demo" : "demo_" + actor;
+    const scope = role === "merchant" ? actor : role === "runner" ? "campus_demo" : null;
+    await tx.query("INSERT INTO users(id,status) VALUES($1,'active') ON CONFLICT DO NOTHING", [user]);
+    const added = await tx.one(
+      `INSERT INTO user_roles(id,user_id,role,scope_id) VALUES($1,$2,$3,$4)
+      ON CONFLICT DO NOTHING RETURNING id`,
+      [rid, user, role, scope],
+    );
+    if (added) await bind(tx, role, user, scope, actor);
+    await tx.query(
+      `INSERT INTO sessions(token_hash,role_id,auth_mode,app_id,fixture,expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '30 days')
+      ON CONFLICT DO NOTHING`,
+      [hash("mock-" + role + "-" + actor), rid, ...environment(), role !== "customer"],
+    );
+  }
+}
+
+const subject = `SELECT r.id "roleId",r.user_id "userId",r.role,r.active,r.valid_from "validFrom",r.expires_at "expiresAt",
+ CASE r.role WHEN 'merchant' THEN r.scope_id WHEN 'runner' THEN d.id ELSE r.user_id END "actorId",
+ m.merchant_id "merchantId",d.id "runnerId",coalesce(s.campus_id,d.campus_id,'campus_demo') "campusId",
+ coalesce(m.permission_scope, CASE r.role WHEN 'admin' THEN 'all' WHEN 'runner' THEN 'delivery' ELSE 'own' END) "permissionScope"
+ FROM user_roles r JOIN users u ON u.id=r.user_id
+ LEFT JOIN merchant_members m ON r.role='merchant' AND m.user_id=u.id AND m.merchant_id=r.scope_id AND m.active
+ LEFT JOIN merchants s ON s.id=m.merchant_id
+ LEFT JOIN runners d ON r.role='runner' AND d.user_id=u.id AND d.status='active' AND d.campus_id=r.scope_id
+ WHERE u.status='active' AND r.active AND r.valid_from<=now() AND (r.expires_at IS NULL OR r.expires_at>now())
+ AND (r.role IN ('customer','admin') OR m.id IS NOT NULL OR d.id IS NOT NULL)`;
+
+async function authenticate(db, token) {
+  if (!token || (!mock() && !token.startsWith("wx."))) return null;
+  if (!fixtures() && /^mock-(admin|merchant|runner)-/.test(token)) return null;
+  return db.one(
+    `SELECT principal.*, ss.fixture FROM (${subject}) principal
+     JOIN sessions ss ON ss.role_id=principal."roleId"
+     WHERE ss.token_hash=$1 AND ss.auth_mode=$2 AND ss.app_id=$3 AND (NOT ss.fixture OR $4)
+     AND ss.revoked_at IS NULL AND ss.expires_at>now()`,
+    [hash(token), ...environment(), fixtures()],
+  );
+}
+
+async function login(db, path, b, auth, sourceToken) {
+  const wx = path === "/auth/wechat" ? await identity(required(b.code)) : null;
+  return db.withTransaction(async (tx) => {
+    let user = auth?.userId,
+      role = b.role;
+    if (wx) {
+      role = "customer";
+      await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [JSON.stringify(wx)]);
+      user = (await tx.one("SELECT user_id FROM user_wechat_identities WHERE app_id=$1 AND openid=$2", wx))
+        ?.user_id;
+      if (!user) {
+        user = "usr_" + randomUUID();
+        await tx.query("INSERT INTO users(id,status) VALUES($1,'active')", [user]);
+        await tx.query("INSERT INTO user_wechat_identities(id,user_id,app_id,openid) VALUES($1,$2,$3,$4)", [
+          randomUUID(),
+          user,
+          ...wx,
+        ]);
+        await tx.query("INSERT INTO user_roles(id,user_id,role) VALUES($1,$2,'customer')", [
+          randomUUID(),
+          user,
+        ]);
+      }
+    } else {
+      if (!["admin", "runner", "merchant"].includes(role)) denied();
+      if (!auth && !fixtures()) fail("UNAUTHORIZED", "未登录", 401);
+      if (!auth) {
+        sourceToken = "mock-" + role + "-" + required(b.actorId);
+        const demo = await authenticate(tx, sourceToken);
+        user = demo?.userId;
+      }
+    }
+    await tx.query("SELECT id FROM users WHERE id=$1 FOR SHARE", [user]);
+    await tx.query("SELECT id FROM user_roles WHERE user_id=$1 AND role=$2 FOR SHARE", [user, role]);
+    if (!wx && !(await authenticate(tx, sourceToken))) denied();
+    const a = await tx.one(subject + " AND r.user_id=$1 AND r.role=$2", [user, role]);
+    if (!a || (!wx && b.actorId && ![user, a.actorId].includes(b.actorId))) denied();
+    const token = (mock() ? "test." : "wx.") + randomBytes(32).toString("hex");
+    await tx.query(
+      "INSERT INTO sessions(token_hash,role_id,auth_mode,app_id,fixture,expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '8 hours')",
+      [hash(token), a.roleId, ...environment(), !wx && (!auth || auth.fixture)],
+    );
+    const address = await tx.one(
+      "SELECT id FROM addresses WHERE user_id=$1 AND status='active' ORDER BY is_default DESC,created_at LIMIT 1",
+      [user],
+    );
+    return { ...a, token, addressId: address?.id || null, mock: mock() };
+  });
+}
+
+async function review(tx, a, match, b, requestId) {
+  const [, kind, id, action] = match;
+  const reason = required(b.reason);
+  const application = kind === "role-applications";
+  if (application !== ["approve", "reject"].includes(action)) invalid();
+  const table = application ? "role_applications" : "user_roles";
+  await tx.query(`SELECT id FROM users WHERE id=(SELECT user_id FROM ${table} WHERE id=$1) FOR UPDATE`, [id]);
+  const before = await tx.one(
+    application
+      ? "SELECT * FROM role_applications WHERE id=$1 FOR UPDATE"
+      : "SELECT * FROM user_roles WHERE id=$1 FOR UPDATE",
+    [id],
+  );
+  if (!before) missing();
+  const { user_id: user, role } = before;
+  if (application && before.status !== "pending") fail("ORDER_STATE_CONFLICT", "已处理");
+  let assignment = application ? null : before;
+  const previous = application
+    ? await tx.one("SELECT * FROM user_roles WHERE user_id=$1 AND role=$2 FOR UPDATE", [user, role])
+    : before;
+  if (action === "approve" || action === "binding") {
+    if (action === "binding" && (role !== "merchant" || !before.active)) invalid();
+    if (application && previous?.active && (!previous.expires_at || previous.expires_at > new Date()))
+      fail("ORDER_STATE_CONFLICT", "已有授权");
+    const store = role === "merchant";
+    const scope = required(store ? b.merchantId : b.campusId);
+    if (
+      !(await tx.one(store ? "SELECT id FROM merchants WHERE id=$1" : "SELECT id FROM campuses WHERE id=$1", [
+        scope,
+      ]))
+    )
+      invalid();
+    const from = action === "binding" ? before.valid_from : new Date(b.validFrom ?? Date.now());
+    const until =
+      action === "binding" ? before.expires_at : b.expiresAt == null ? null : new Date(b.expiresAt);
+    if (!Number.isFinite(+from) || (until && !(until > from))) invalid();
+    assignment = await tx.one(
+      `INSERT INTO user_roles(id,user_id,role,scope_id,valid_from,expires_at)
+      VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET active=true,scope_id=$4,
+      valid_from=$5,expires_at=$6,updated_at=now() RETURNING *`,
+      [previous?.id || randomUUID(), user, role, scope, from, until],
+    );
+    await bind(tx, role, user, scope);
+  } else if (!application) {
+    assignment = await tx.one("UPDATE user_roles SET active=false,updated_at=now() WHERE id=$1 RETURNING *", [
+      id,
+    ]);
+    if (role === "merchant")
+      await tx.query("UPDATE merchant_members SET active=false WHERE user_id=$1", [user]);
+    if (role === "runner") await tx.query("UPDATE runners SET status='suspended' WHERE user_id=$1", [user]);
+  }
+  if (assignment)
+    await tx.query("UPDATE sessions SET revoked_at=now() WHERE role_id=$1 AND revoked_at IS NULL", [
+      assignment.id,
+    ]);
+  const after = application
+    ? await tx.one(`UPDATE role_applications SET status=$2,role_id=$3 WHERE id=$1 RETURNING *`, [
+        id,
+        action === "approve" ? "approved" : "rejected",
+        assignment?.id,
+      ])
+    : assignment;
+  await tx.query(
+    `INSERT INTO audit_logs(id,actor_id,action,business_id,summary,before_diff,after_diff,request_id)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      randomUUID(),
+      a.actorId,
+      kind + "." + action,
+      id,
+      reason,
+      { before, previous },
+      { after, assignment },
+      requestId,
+    ],
+  );
+  return { ...after, roleId: assignment?.id };
+}
+
+async function addresses(tx, user, match, method, b) {
+  const [, id, setDefault] = match;
+  await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [user]);
+  const row =
+    id &&
+    (await tx.one(
+      "SELECT user_id,address_view(a) data FROM addresses a WHERE id=$1 AND status='active' FOR UPDATE",
+      [id],
+    ));
+  if (id && !row) missing();
+  if (row && row.user_id !== user) denied();
+  if (setDefault) {
+    if (method !== "POST") invalid();
+    await tx.query("UPDATE addresses SET is_default=false WHERE user_id=$1 AND is_default", [user]);
+    return (
+      await tx.one("UPDATE addresses AS a SET is_default=true WHERE id=$1 RETURNING address_view(a) data", [
+        id,
+      ])
+    ).data;
+  }
+  if (method === "GET")
+    return id
+      ? row.data
+      : {
+          items: (
+            await tx.many(
+              "SELECT address_view(a) data FROM addresses a WHERE user_id=$1 AND status='active' ORDER BY is_default DESC,created_at",
+              [user],
+            )
+          ).map((r) => r.data),
+        };
+  if (id && method === "DELETE") {
+    await tx.query("UPDATE addresses SET status='archived',is_default=false WHERE id=$1", [id]);
+    return { addressId: id, archived: true };
+  }
+  if (id ? !["PATCH", "PUT"].includes(method) : method !== "POST") invalid();
+  const v = { ...row?.data, ...b };
+  if (v.isDefault !== undefined && typeof v.isDefault !== "boolean") invalid();
+  if (v.isDefault)
+    await tx.query("UPDATE addresses SET is_default=false WHERE user_id=$1 AND is_default", [user]);
+  const building = required(v.buildingId);
+  if (!(await tx.one("SELECT id FROM buildings WHERE id=$1 AND campus_id='campus_demo'", [building])))
+    invalid();
+  if (!/^\d{3,4}$/.test(required(v.roomNo))) invalid();
+  if (!/^\d{7,15}$/.test(required(v.contactPhone))) invalid();
+  const params = [
+    id || randomUUID(),
+    user,
+    building,
+    required(v.roomNo),
+    required(v.bedLabel),
+    required(v.contactName),
+    required(v.contactPhone),
+    v.isDefault ?? false,
+  ];
+  const result = await tx.one(
+    `INSERT INTO addresses AS a(id,user_id,campus_id,building_id,room_no,bed_label,contact_name,contact_phone,is_default,status)
+    VALUES($1,$2,'campus_demo',$3,$4,$5,$6,$7,$8,'active')
+    ON CONFLICT(id) DO UPDATE SET building_id=$3,room_no=$4,bed_label=$5,contact_name=$6,contact_phone=$7,
+    is_default=$8,updated_at=now(),version=a.version+1 WHERE a.user_id=$2 RETURNING address_view(a) data`,
+    params,
+  );
+  return result.data;
+}
+
+async function delivery(db, a, taskId, orderId) {
+  const rows = await db.many(
+    `SELECT t.id "taskId",t.order_id "orderId",t.status,t.channel,t.campus_id "campusId",
+    CASE WHEN t.runner_id=$1 OR $5 THEN o.address_snapshot END address
+    FROM delivery_tasks t JOIN orders o ON o.id=t.order_id
+    WHERE ($5 OR (t.campus_id=$2 AND ((t.runner_id=$1 AND t.status<>'cancelled') OR
+      (t.runner_id IS NULL AND t.status='unassigned'))))
+    AND ($3::text IS NULL OR t.id=$3) AND ($4::text IS NULL OR t.order_id=$4)
+    AND ($3 IS NOT NULL OR $4 IS NOT NULL OR t.status='unassigned') ORDER BY t.created_at DESC`,
+    [a.runnerId, a.campusId, taskId, orderId, a.role === "admin"],
+  );
+  return taskId || orderId ? rows[0] || denied() : { items: rows };
+}
+
+async function route(db, method, path, b, a, token, requestId) {
+  const post = method === "POST",
+    read = method === "GET";
+  if (post && ["/auth/wechat", "/auth/workbench"].includes(path)) return login(db, path, b, a, token);
+  const config = path.match(/^\/admin\/config\/([^/]+)$/);
+  if (method === "PATCH" && config) {
+    if (!a) fail("UNAUTHORIZED", "未登录", 401);
+    if (a.role !== "admin") denied();
+    return db.withTransaction((tx) =>
+      changeConfig(tx, a, required(decodeURIComponent(config[1])), b, requestId),
+    );
+  }
+  const addr = path.match(/^\/addresses(?:\/([^/]+)(\/default)?)?$/);
+  const task = path.match(/^\/deliveries\/([^/]+)$/);
+  const reviewPath = path.match(
+    /^\/admin\/(role-applications|roles)\/([^/]+)\/(approve|reject|binding|disable|revoke)$/,
+  );
+  if (
+    !addr &&
+    !reviewPath &&
+    !(task && read) &&
+    !["/auth/me", "/auth/logout", "/auth/role-applications", "/admin/role-applications"].includes(path)
+  )
+    return;
+  if (!a) fail("UNAUTHORIZED", "未登录", 401);
+  if (read && path === "/auth/me") {
+    const { fixture, ...profile } = a;
+    return profile;
+  }
+  if (post && path === "/auth/logout") {
+    await db.query("UPDATE sessions SET revoked_at=now() WHERE token_hash=$1", [hash(token)]);
+    return { revoked: true };
+  }
+  if (path.startsWith("/admin/")) {
+    if (a.role !== "admin") denied();
+    if (read && !reviewPath)
+      return { items: await db.many("SELECT * FROM role_applications ORDER BY created_at DESC") };
+    if (post && reviewPath) return db.withTransaction((tx) => review(tx, a, reviewPath, b, requestId));
+    missing();
+  }
+  if (task) {
+    if (a.role === "customer" && task[1] === "available") missing();
+    if (!["runner", "admin"].includes(a.role)) denied();
+    return delivery(db, a, task[1] === "available" ? null : task[1]);
+  }
+  if (a.role !== "customer") denied();
+  if (addr) return db.withTransaction((tx) => addresses(tx, a.userId, addr, method, b));
+  if (post && path === "/auth/role-applications") {
+    if (!["runner", "merchant"].includes(b.role)) invalid();
+    return db.one("INSERT INTO role_applications(id,user_id,role) VALUES($1,$2,$3) RETURNING *", [
+      randomUUID(),
+      a.userId,
+      b.role,
+    ]);
+  }
+  missing();
+}
+module.exports = { seed, authenticate, route, delivery };
+
+const closed = new Set([
+  "liveMerchantFulfillment",
+  "liveMembershipBilling",
+  "livePayment",
+  "liveSettlement",
+  "autoVoiceCall",
+  "productionPublish",
+]);
+
+async function changeConfig(tx, actor, key, { value, reason }, requestId) {
+  if (closed.has(key) && value !== false) denied();
+  reason = required(reason);
+  const type =
+    value === null
+      ? "null"
+      : Number.isSafeInteger(value)
+        ? "int"
+        : typeof value === "boolean"
+          ? "bool"
+          : typeof value === "string"
+            ? "text"
+            : invalid();
+  await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["config:" + key]);
+  const before = await tx.one(
+    `SELECT * FROM business_config WHERE config_key=$1
+    AND scope_type='global' AND scope_id='' ORDER BY revision DESC LIMIT 1`,
+    [key],
+  );
+  const after = await tx.one(
+    `INSERT INTO business_config(config_key,scope_type,value_type,
+    value_int,value_bool,value_text,revision,effective_at,changed_by)
+    VALUES($1,'global',$2,$3,$4,$5,$6,now(),$7) RETURNING *`,
+    [
+      key,
+      type,
+      type === "int" ? value : null,
+      type === "bool" ? value : null,
+      type === "text" ? value : null,
+      (before?.revision || 0) + 1,
+      actor.actorId,
+    ],
+  );
+  await tx.query(
+    `INSERT INTO audit_logs(id,actor_id,action,business_id,summary,before_diff,after_diff,request_id)
+    VALUES($1,$2,'config.patch',$3,$4,$5,$6,$7)`,
+    [randomUUID(), actor.actorId, key, reason, before || { exists: false }, after, requestId],
+  );
+  return { key, value, audited: true, reason };
+}
