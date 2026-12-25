@@ -8,29 +8,12 @@ const { loadCatalog } = require("./lib/catalog");
 const PORT = Number(process.env.H404_MOCK_PORT || 18080);
 const HOST = process.env.H404_MOCK_HOST || "127.0.0.1";
 
+const { plans } = require("../../data/vip-config");
+const { commerce } = require("./lib/commerce");
+const { fail } = require("./lib/quote");
 const PRICING = {
-  hot_food: {
-    minSubtotalFen: 1500,
-    deliveryFeeFen: 100,
-    memberMinSubtotalFen: 0,
-    memberDeliveryFeeFen: 0,
-    memberPriceFen: 399,
-    memberDurationSeconds: 2592000,
-    allowCrossMerchant: true,
-    tripFeeFen: { 1: 150, 2: 260, 3: 330, 4: 400, 5: 450 }
-  },
-  convenience: {
-    minSubtotalFen: 750,
-    deliveryFeeFen: 50,
-    memberMinSubtotalFen: 0,
-    memberDeliveryFeeFen: 0,
-    memberPriceFen: 399,
-    memberDurationSeconds: 2592000,
-    allowCrossMerchant: null,
-    noodleFreeUsesPerPeriod: 5,
-    noodleServiceFeeFen: 100,
-    tripFeeFen: { 1: 120, 2: 200, 3: 270, 4: 320, 5: 350 }
-  }
+  hot_food: { tripFeeFen: { 1: 150, 2: 260, 3: 330, 4: 400, 5: 450 } },
+  convenience: { tripFeeFen: { 1: 120, 2: 200, 3: 270, 4: 320, 5: 350 } }
 };
 
 const CAPABILITIES = {
@@ -169,6 +152,7 @@ function requireAuth(req, res, requestId, roles) {
 }
 
 function emit(event) {
+  if (state.staged) return state.staged.push(event);
   const record = Object.assign({
     schemaVersion: 1,
     occurredAt: nowIso()
@@ -179,26 +163,37 @@ function emit(event) {
   state.events.push(record);
   const frame = "id: " + record.eventId + "\nevent: " + record.eventType + "\ndata: " + JSON.stringify(record) + "\n\n";
   state.sseClients.forEach((client) => {
+    if (!visible(record, client.auth)) return;
     try { client.write(frame); } catch (err) { state.sseClients.delete(client); }
   });
   return record;
 }
 
-function membershipOf(userId, channel) {
-  for (const membership of state.memberships.values()) {
-    if (membership.userId === userId && membership.channel === channel && membership.status === "active") {
-      if (Date.parse(membership.startAt) <= Date.now() && Date.now() < Date.parse(membership.expiresAt)) {
-        return membership;
-      }
-    }
+// Mock writes run synchronously. Stage the outbox until auto-accept and all other writes succeed.
+function transaction(fn) {
+  const before = {};
+  for (const key of ["quotes", "orders", "payments", "memberships", "membershipPurchases",
+    "entitlements", "merchantOrders", "tasks", "refunds"]) before[key] = state[key];
+  Object.assign(state, structuredClone(before));
+  state.staged = [];
+  try {
+    const result = fn();
+    const events = state.staged;
+    delete state.staged;
+    events.forEach(emit);
+    return result;
+  } catch (err) {
+    delete state.staged;
+    Object.assign(state, before);
+    throw err;
   }
-  return null;
 }
 
-function remainingNoodle(membership) {
-  if (!membership || membership.channel !== "convenience") return 0;
-  const ledger = state.entitlements.get(membership.membershipId) || { granted: 5, reserved: 0, consumed: 0 };
-  return Math.max(0, ledger.granted - ledger.reserved - ledger.consumed);
+function visible(event, auth) {
+  if (auth.role === "admin") return true;
+  if (auth.role === "merchant") return event.merchantId === auth.merchantId;
+  return event.eventType.startsWith("delivery.") &&
+    (event.eventType === "delivery.task_opened" || state.tasks.get(event.data.taskId)?.runnerId === auth.runnerId);
 }
 
 function withIdempotency(req, auth, body, requestId, res, handler) {
@@ -209,7 +204,7 @@ function withIdempotency(req, auth, body, requestId, res, handler) {
   }
   const actor = (auth && auth.actorId) || "anon";
   const mapKey = actor + ":" + key;
-  const requestHash = hashText(JSON.stringify(body || {}));
+  const requestHash = hashText(JSON.stringify([req.method, req.url, body]));
   const existing = state.idempotency.get(mapKey);
   if (existing) {
     if (existing.requestHash !== requestHash) {
@@ -221,7 +216,7 @@ function withIdempotency(req, auth, body, requestId, res, handler) {
   }
   const result = handler();
   if (!result) return;
-  state.idempotency.set(mapKey, { requestHash, status: result.status, body: result.body });
+  state.idempotency.set(mapKey, { requestHash, status: result.status, body: clone(result.body) });
   send(res, result.status, result.body);
 }
 
@@ -239,6 +234,12 @@ function publicOrder(order, auth) {
     deliveryFeeFen: order.deliveryFeeFen,
     noodleServiceFeeFen: order.noodleServiceFeeFen,
     totalFen: order.totalFen,
+    goodsTotalFen: order.goodsTotalFen,
+    passFen: order.passFen,
+    membershipPurchaseId: order.membershipPurchaseId,
+    paymentId: order.paymentId,
+    noodleFreeQty: order.noodleFreeQty,
+    noodlePaidQty: order.noodlePaidQty,
     memberActive: order.memberActive,
     items: order.items,
     merchantOrders: merchantOrders.map((row) => ({
@@ -366,29 +367,9 @@ function releasePaidOrder(order, payment, requestId) {
   }
   order.paymentStatus = "paid";
   order.fulfillmentStatus = "paid";
-  order.paidAt = nowIso();
-  order.deliveryCode = String(100000 + (nextSeq() % 900000));
+  order.paidAt = payment.paidAt;
+  order.deliveryCode = String(crypto.randomInt(100000, 1000000));
   order.version += 1;
-  payment.status = "succeeded";
-  payment.paidAt = order.paidAt;
-  payment.channelTradeNo = payment.channelTradeNo || id("trade");
-
-  emit({
-    eventId: id("evt"),
-    eventType: "payment.succeeded",
-    aggregateType: "order",
-    aggregateId: order.orderId,
-    aggregateVersion: order.version,
-    requestId,
-    dedupeKey: "payment.succeeded:" + order.orderId + ":" + order.version + ":admin_notify",
-    data: {
-      orderId: order.orderId,
-      channel: order.channel,
-      payChannel: payment.channel,
-      amountFen: payment.amountFen,
-      mock: true
-    }
-  });
 
   const byMerchant = new Map();
   order.items.forEach((item) => {
@@ -436,188 +417,6 @@ function releasePaidOrder(order, payment, requestId) {
     }
   });
   return { duplicated: false };
-}
-
-function activateMembership(purchase, payment, requestId) {
-  if (purchase.paymentStatus === "paid") return { duplicated: true };
-  const start = new Date();
-  const expires = new Date(start.getTime() + 2592000 * 1000);
-  purchase.paymentStatus = "paid";
-  purchase.membershipStatus = "active";
-  purchase.paidAt = start.toISOString().replace(/\.\d{3}Z$/, "Z");
-  payment.status = "succeeded";
-  payment.paidAt = purchase.paidAt;
-  const membership = {
-    membershipId: id("mem"),
-    userId: purchase.userId,
-    channel: purchase.channel,
-    purchaseId: purchase.purchaseId,
-    status: "active",
-    startAt: purchase.paidAt,
-    expiresAt: expires.toISOString().replace(/\.\d{3}Z$/, "Z"),
-    version: 1
-  };
-  state.memberships.set(membership.membershipId, membership);
-  if (purchase.channel === "convenience") {
-    state.entitlements.set(membership.membershipId, { granted: 5, reserved: 0, consumed: 0 });
-    emit({
-      eventId: id("evt"),
-      eventType: "entitlement.updated",
-      aggregateType: "membership",
-      aggregateId: membership.membershipId,
-      aggregateVersion: 1,
-      requestId,
-      data: { membershipId: membership.membershipId, userId: membership.userId, remainingFreeUses: 5, action: "grant" }
-    });
-  }
-  emit({
-    eventId: id("evt"),
-    eventType: "payment.succeeded",
-    aggregateType: "membership_purchase",
-    aggregateId: purchase.purchaseId,
-    aggregateVersion: 2,
-    requestId,
-    data: {
-      membershipPurchaseId: purchase.purchaseId,
-      channel: purchase.channel,
-      payChannel: payment.channel,
-      amountFen: 399,
-      mock: true
-    }
-  });
-  emit({
-    eventId: id("evt"),
-    eventType: "membership.activated",
-    aggregateType: "membership",
-    aggregateId: membership.membershipId,
-    aggregateVersion: 1,
-    requestId,
-    dedupeKey: "membership.activated:" + membership.membershipId + ":1:admin_notify",
-    data: {
-      membershipId: membership.membershipId,
-      userId: membership.userId,
-      channel: membership.channel,
-      startAt: membership.startAt,
-      expiresAt: membership.expiresAt,
-      priceFen: 399,
-      mock: true
-    }
-  });
-  return { duplicated: false, membership };
-}
-
-function quoteFromBody(auth, body, requestId) {
-  const channel = body.channel;
-  if (channel !== "hot_food" && channel !== "convenience") {
-    return { status: 400, body: envelope("CHANNEL_MISMATCH", "业务频道无效", null, requestId) };
-  }
-  if (!Array.isArray(body.items) || !body.items.length) {
-    return { status: 400, body: envelope("VALIDATION_ERROR", "商品不能为空", null, requestId) };
-  }
-  if (body.addressId !== "addr_demo_001") {
-    return { status: 400, body: envelope("VALIDATION_ERROR", "地址无效", null, requestId) };
-  }
-  const pricing = PRICING[channel];
-  const member = membershipOf(auth.userId, channel);
-  const lines = [];
-  const merchants = new Set();
-  let subtotalFen = 0;
-  for (const item of body.items) {
-    const sku = state.catalog.byId.get(item.skuId);
-    const quantity = Number(item.quantity);
-    if (!sku || sku.status !== "on_sale" || !Number.isInteger(quantity) || quantity < 1) {
-      return { status: 400, body: envelope("OUT_OF_STOCK", "商品不可购买", { skuId: item.skuId }, requestId) };
-    }
-    if (sku.channel !== channel) {
-      return { status: 400, body: envelope("CHANNEL_MISMATCH", "热食与小卖部须分开结算", { skuId: item.skuId }, requestId) };
-    }
-    const merchant = state.merchants[sku.merchantId];
-    if (!merchant || merchant.businessStatus !== "open") {
-      return { status: 400, body: envelope("MERCHANT_CLOSED", "门店暂停接单", { merchantId: sku.merchantId }, requestId) };
-    }
-    merchants.add(sku.merchantId);
-    const lineSubtotalFen = sku.salePriceFen * quantity;
-    subtotalFen += lineSubtotalFen;
-    lines.push({
-      skuId: sku.skuId,
-      merchantId: sku.merchantId,
-      name: sku.name,
-      quantity,
-      unitPriceFen: sku.salePriceFen,
-      lineSubtotalFen
-    });
-  }
-  if (channel === "convenience" && merchants.size > 1) {
-    return { status: 400, body: envelope("CHANNEL_MISMATCH", "小卖部跨店尚未确认，测试环境按单店处理", null, requestId) };
-  }
-  if (channel === "hot_food" && merchants.size > 1 && pricing.allowCrossMerchant !== true) {
-    return { status: 400, body: envelope("VALIDATION_ERROR", "当前配置不允许热食跨店", null, requestId) };
-  }
-  const minimumSubtotalFen = member ? pricing.memberMinSubtotalFen : pricing.minSubtotalFen;
-  if (subtotalFen < minimumSubtotalFen) {
-    return {
-      status: 400,
-      body: envelope("MIN_SUBTOTAL_NOT_MET", "未达起送金额", {
-        subtotalFen,
-        minimumSubtotalFen,
-        shortfallFen: minimumSubtotalFen - subtotalFen
-      }, requestId)
-    };
-  }
-  let discountFen = 0;
-  if (body.couponId === "c2") discountFen = Math.min(200, subtotalFen);
-  const deliveryFeeFen = member ? pricing.memberDeliveryFeeFen : pricing.deliveryFeeFen;
-  const noodleQty = channel === "convenience" ? Number(body.noodleQty || 0) : 0;
-  if (!Number.isInteger(noodleQty) || noodleQty < 0) {
-    return { status: 400, body: envelope("VALIDATION_ERROR", "泡面服务数量无效", null, requestId) };
-  }
-  const freeLeft = member ? remainingNoodle(member) : 0;
-  const noodleFreeQty = Math.min(noodleQty, freeLeft);
-  const noodlePaidQty = noodleQty - noodleFreeQty;
-  const noodleServiceFeeFen = noodlePaidQty * (pricing.noodleServiceFeeFen || 0);
-  const totalFen = subtotalFen - discountFen + deliveryFeeFen + noodleServiceFeeFen;
-  const quote = {
-    quoteId: id("q"),
-    userId: auth.userId,
-    channel,
-    addressId: body.addressId,
-    couponId: body.couponId || null,
-    items: lines,
-    subtotalFen,
-    discountFen,
-    deliveryFeeFen,
-    noodleQty,
-    noodleFreeQty,
-    noodlePaidQty,
-    noodleServiceFeeFen,
-    totalFen,
-    minimumSubtotalFen,
-    memberActive: !!member,
-    membershipId: member ? member.membershipId : null,
-    merchantCount: merchants.size,
-    pricingRevision: 1,
-    expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, "Z")
-  };
-  state.quotes.set(quote.quoteId, quote);
-  return {
-    status: 200,
-    body: envelope("OK", "成功", {
-      quoteId: quote.quoteId,
-      channel: quote.channel,
-      subtotalFen: quote.subtotalFen,
-      discountFen: quote.discountFen,
-      deliveryFeeFen: quote.deliveryFeeFen,
-      noodleServiceFeeFen: quote.noodleServiceFeeFen,
-      noodleFreeQty: quote.noodleFreeQty,
-      noodlePaidQty: quote.noodlePaidQty,
-      totalFen: quote.totalFen,
-      minimumSubtotalFen: quote.minimumSubtotalFen,
-      memberActive: quote.memberActive,
-      merchantCount: quote.merchantCount,
-      pricingRevision: quote.pricingRevision,
-      expiresAt: quote.expiresAt
-    }, requestId)
-  };
 }
 
 function claimTasks(auth, taskIds, tripId, requestId) {
@@ -785,10 +584,7 @@ async function handle(req, res) {
 
   if (method === "GET" && path === "/api/v1/membership/plans") {
     return send(res, 200, envelope("OK", "成功", {
-      plans: [
-        { planId: "plan_hot_food", channel: "hot_food", priceFen: 399, durationSeconds: 2592000, autoRenew: false, mockBilling: true },
-        { planId: "plan_convenience", channel: "convenience", priceFen: 399, durationSeconds: 2592000, autoRenew: false, noodleFreeUsesPerPeriod: 5, noodleServiceFeeFen: 100, mockBilling: true }
-      ]
+      plans: Object.values(plans)
     }, requestId));
   }
 
@@ -801,7 +597,8 @@ async function handle(req, res) {
       Connection: "keep-alive"
     });
     res.write("event: ready\ndata: {\"mock\":true}\n\n");
-    state.events.forEach((event) => {
+    res.auth = auth;
+    state.events.filter(event => visible(event, auth)).forEach((event) => {
       res.write("id: " + event.eventId + "\nevent: " + event.eventType + "\ndata: " + JSON.stringify(event) + "\n\n");
     });
     state.sseClients.add(res);
@@ -813,7 +610,7 @@ async function handle(req, res) {
     const auth = requireAuth(req, res, requestId, ["admin", "merchant", "runner"]);
     if (!auth) return;
     const after = url.searchParams.get("afterEventId");
-    let events = state.events;
+    let events = state.events.filter(event => visible(event, auth));
     if (after) {
       const idx = events.findIndex((event) => event.eventId === after);
       events = idx >= 0 ? events.slice(idx + 1) : events;
@@ -822,143 +619,12 @@ async function handle(req, res) {
     return send(res, 200, envelope("OK", "成功", { items: events.slice(0, pageSize) }, requestId));
   }
 
-  if (method === "POST" && path === "/api/v1/webhooks/wechatpay") {
-    return handleMockCallback(body, "wechat_mock", requestId, res);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return send(res, 400, envelope("VALIDATION_ERROR", "需要 JSON 对象", null, requestId));
   }
-  if (method === "POST" && path === "/api/v1/webhooks/alipay") {
-    return handleMockCallback(body, "alipay_mock", requestId, res);
-  }
-  if (method === "POST" && path === "/api/v1/webhooks/printer") {
-    return send(res, 200, envelope("OK", "成功", { mock: true, accepted: true }, requestId));
-  }
-
-  const succeedMatch = path.match(/^\/api\/v1\/mock\/payments\/([^/]+)\/succeed$/);
-  if (method === "POST" && succeedMatch) {
-    return completePayment(succeedMatch[1], requestId, res);
-  }
-
-  if (method === "GET" && path === "/api/v1/membership/me") {
-    const auth = requireAuth(req, res, requestId, ["customer"]);
-    if (!auth) return;
-    const channels = ["hot_food", "convenience"].map((channel) => {
-      const membership = membershipOf(auth.userId, channel);
-      return {
-        channel,
-        active: !!membership,
-        membershipId: membership ? membership.membershipId : null,
-        startAt: membership ? membership.startAt : null,
-        expiresAt: membership ? membership.expiresAt : null,
-        remainingFreeNoodleUses: membership && channel === "convenience" ? remainingNoodle(membership) : 0
-      };
-    });
-    return send(res, 200, envelope("OK", "成功", { items: channels }, requestId));
-  }
-
-  if (method === "POST" && path === "/api/v1/membership/purchases") {
-    const auth = requireAuth(req, res, requestId, ["customer"]);
-    if (!auth) return;
-    return withIdempotency(req, auth, body, requestId, res, () => {
-      const channel = body.channel;
-      if (channel !== "hot_food" && channel !== "convenience") {
-        return { status: 400, body: envelope("CHANNEL_MISMATCH", "业务频道无效", null, requestId) };
-      }
-      if (membershipOf(auth.userId, channel)) {
-        const current = membershipOf(auth.userId, channel);
-        return { status: 409, body: envelope("MEMBER_ALREADY_ACTIVE", "有效期内禁止再次购买", { expiresAt: current.expiresAt }, requestId) };
-      }
-      const purchase = {
-        purchaseId: id("mp"),
-        purchaseNo: "M" + Date.now(),
-        userId: auth.userId,
-        channel,
-        priceFen: 399,
-        paymentStatus: "unpaid",
-        membershipStatus: "pending_payment"
-      };
-      state.membershipPurchases.set(purchase.purchaseId, purchase);
-      return { status: 200, body: envelope("OK", "成功", { purchaseId: purchase.purchaseId, priceFen: 399, paymentStatus: "unpaid", mockBilling: true }, requestId) };
-    });
-  }
-
-  if (method === "POST" && path === "/api/v1/mock/membership/activate") {
-    const auth = requireAuth(req, res, requestId, ["customer"]);
-    if (!auth) return;
-    const channel = body.channel;
-    if (membershipOf(auth.userId, channel)) {
-      return send(res, 409, envelope("MEMBER_ALREADY_ACTIVE", "有效期内禁止再次购买", null, requestId));
-    }
-    const purchase = {
-      purchaseId: id("mp"),
-      userId: auth.userId,
-      channel,
-      priceFen: 399,
-      paymentStatus: "unpaid",
-      membershipStatus: "pending_payment"
-    };
-    state.membershipPurchases.set(purchase.purchaseId, purchase);
-    const payment = {
-      paymentId: id("pay"),
-      membershipPurchaseId: purchase.purchaseId,
-      channel: "wechat_mock",
-      amountFen: 399,
-      status: "pending",
-      mock: true
-    };
-    state.payments.set(payment.paymentId, payment);
-    const activated = activateMembership(purchase, payment, requestId);
-    return send(res, 200, envelope("OK", "成功", activated.membership, requestId));
-  }
-
-  if (method === "POST" && path === "/api/v1/checkout/quote") {
-    const auth = requireAuth(req, res, requestId, ["customer"]);
-    if (!auth) return;
-    const result = quoteFromBody(auth, body, requestId);
-    return send(res, result.status, result.body);
-  }
-
-  if (method === "POST" && path === "/api/v1/orders") {
-    const auth = requireAuth(req, res, requestId, ["customer"]);
-    if (!auth) return;
-    return withIdempotency(req, auth, body, requestId, res, () => {
-      const quote = state.quotes.get(body.quoteId);
-      if (!quote || quote.userId !== auth.userId) {
-        return { status: 404, body: envelope("NOT_FOUND", "报价不存在", null, requestId) };
-      }
-      if (Date.parse(quote.expiresAt) <= Date.now()) {
-        return { status: 409, body: envelope("QUOTE_EXPIRED", "报价已过期", null, requestId) };
-      }
-      const order = {
-        orderId: id("ord"),
-        orderNo: "H" + Date.now() + nextSeq(),
-        customerId: auth.userId,
-        channel: quote.channel,
-        quoteId: quote.quoteId,
-        items: quote.items,
-        subtotalFen: quote.subtotalFen,
-        discountFen: quote.discountFen,
-        deliveryFeeFen: quote.deliveryFeeFen,
-        noodleServiceFeeFen: quote.noodleServiceFeeFen,
-        noodleFreeQty: quote.noodleFreeQty,
-        totalFen: quote.totalFen,
-        memberActive: quote.memberActive,
-        membershipId: quote.membershipId,
-        paymentStatus: "unpaid",
-        fulfillmentStatus: "pending_payment",
-        remark: body.remark || "",
-        version: 1,
-        createdAt: nowIso()
-      };
-      if (quote.membershipId && quote.noodleFreeQty) {
-        const ledger = state.entitlements.get(quote.membershipId);
-        if (!ledger || remainingNoodle(membershipOf(auth.userId, "convenience")) < quote.noodleFreeQty) {
-          return { status: 409, body: envelope("ENTITLEMENT_CHANGED", "泡面免费额度已变化", null, requestId) };
-        }
-        ledger.reserved += quote.noodleFreeQty;
-      }
-      state.orders.set(order.orderId, order);
-      return { status: 200, body: envelope("OK", "成功", { orderId: order.orderId, paymentStatus: "unpaid", totalFen: order.totalFen }, requestId) };
-    });
-  }
+  const service = commerce(state, { id, emit, releasePaidOrder, requestId });
+  service.expire();
+  if (commerceRoute(req, res, requestId, url, body, service)) return;
 
   if (method === "GET" && path === "/api/v1/orders") {
     const auth = requireAuth(req, res, requestId, ["customer"]);
@@ -977,108 +643,17 @@ async function handle(req, res) {
       return send(res, 403, envelope("FORBIDDEN", "不能查看其他顾客订单", null, requestId));
     }
     if (auth.role === "merchant") {
-      const mine = [...state.merchantOrders.values()].some((row) => row.orderId === order.orderId && row.merchantId === auth.merchantId);
+      const mine = [...state.merchantOrders.values()].find((row) => row.orderId === order.orderId && row.merchantId === auth.merchantId);
       if (!mine) return send(res, 403, envelope("FORBIDDEN", "不能查看其他商家订单", null, requestId));
+      return send(res, 200, envelope("OK", "成功", mine, requestId));
+    }
+    if (auth.role === "runner") {
+      const task = [...state.tasks.values()].find(x => x.orderId === order.orderId && x.runnerId === auth.runnerId);
+      if (!task) return send(res, 403, envelope("FORBIDDEN", "未领取该任务", null, requestId));
+      const { merchantOrders, address } = publicOrder(order, auth);
+      return send(res, 200, envelope("OK", "成功", { task, merchantOrders, address }, requestId));
     }
     return send(res, 200, envelope("OK", "成功", publicOrder(order, auth), requestId));
-  }
-
-  const payMatch = path.match(/^\/api\/v1\/orders\/([^/]+)\/pay$/);
-  if (method === "POST" && payMatch) {
-    const auth = requireAuth(req, res, requestId, ["customer"]);
-    if (!auth) return;
-    return withIdempotency(req, auth, body, requestId, res, () => {
-      const order = state.orders.get(payMatch[1]);
-      if (!order || order.customerId !== auth.userId) {
-        return { status: 404, body: envelope("NOT_FOUND", "订单不存在", null, requestId) };
-      }
-      if (order.paymentStatus !== "unpaid") {
-        return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "订单不可支付", null, requestId) };
-      }
-      if (body.payChannel !== "wechat_mock" && body.payChannel !== "alipay_mock") {
-        return { status: 400, body: envelope("VALIDATION_ERROR", "仅支持模拟支付渠道", null, requestId) };
-      }
-      const payment = {
-        paymentId: id("pay"),
-        orderId: order.orderId,
-        channel: body.payChannel,
-        amountFen: order.totalFen,
-        status: "pending",
-        mock: true
-      };
-      state.payments.set(payment.paymentId, payment);
-      return {
-        status: 200,
-        body: envelope("OK", "成功", {
-          paymentId: payment.paymentId,
-          payChannel: payment.channel,
-          amountFen: payment.amountFen,
-          mock: true,
-          livePayment: false,
-          mockSucceedPath: "/api/v1/mock/payments/" + payment.paymentId + "/succeed"
-        }, requestId)
-      };
-    });
-  }
-
-  const cancelMatch = path.match(/^\/api\/v1\/orders\/([^/]+)\/cancel$/);
-  if (method === "POST" && cancelMatch) {
-    const auth = requireAuth(req, res, requestId, ["customer"]);
-    if (!auth) return;
-    return withIdempotency(req, auth, body, requestId, res, () => {
-      const order = state.orders.get(cancelMatch[1]);
-      if (!order || order.customerId !== auth.userId) {
-        return { status: 404, body: envelope("NOT_FOUND", "订单不存在", null, requestId) };
-      }
-      const accepted = [...state.merchantOrders.values()].some((row) => row.orderId === order.orderId && row.kitchenStatus !== "pending" && row.kitchenStatus !== "cancelled");
-      if (order.paymentStatus === "unpaid") {
-        order.paymentStatus = "closed";
-        order.fulfillmentStatus = "cancelled";
-        return { status: 200, body: envelope("OK", "成功", { orderId: order.orderId, paymentStatus: "closed" }, requestId) };
-      }
-      if (accepted) {
-        const refund = {
-          refundId: id("rf"),
-          orderId: order.orderId,
-          amountFen: order.totalFen,
-          status: "pending",
-          reason: body.reason || "顾客申请售后",
-          mock: true
-        };
-        state.refunds.set(refund.refundId, refund);
-        order.paymentStatus = "refund_pending";
-        emit({
-          eventId: id("evt"),
-          eventType: "refund.updated",
-          aggregateType: "refund",
-          aggregateId: refund.refundId,
-          aggregateVersion: 1,
-          requestId,
-          data: { refundId: refund.refundId, orderId: order.orderId, status: "pending", mock: true }
-        });
-        return { status: 200, body: envelope("OK", "成功", { refundId: refund.refundId, status: "pending_review" }, requestId) };
-      }
-      order.paymentStatus = "refund_pending";
-      const refund = {
-        refundId: id("rf"),
-        orderId: order.orderId,
-        amountFen: order.totalFen,
-        status: "refund_pending",
-        reason: body.reason || "接单前取消",
-        mock: true
-      };
-      state.refunds.set(refund.refundId, refund);
-      emit({
-        eventId: id("evt"),
-        eventType: "order.cancelled",
-        aggregateType: "order",
-        aggregateId: order.orderId,
-        aggregateVersion: order.version + 1,
-        requestId,
-        data: { orderId: order.orderId, mockRefund: true }
-      });
-      return { status: 200, body: envelope("OK", "成功", { refundId: refund.refundId, paymentStatus: "refund_pending", mock: true }, requestId) };
-    });
   }
 
   if (method === "GET" && path === "/api/v1/merchant/orders") {
@@ -1159,6 +734,7 @@ async function handle(req, res) {
       if (row.kitchenStatus !== "accepted" && row.kitchenStatus !== "preparing") {
         return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "当前状态不可出餐", null, requestId) };
       }
+      service.noodles(state.orders.get(row.orderId), "consume");
       row.kitchenStatus = "ready";
       row.version += 1;
       emit({
@@ -1201,7 +777,7 @@ async function handle(req, res) {
     const key = req.headers["idempotency-key"];
     if (!key) return send(res, 400, envelope("VALIDATION_ERROR", "缺少 Idempotency-Key", null, requestId));
     const mapKey = auth.actorId + ":" + key;
-    const requestHash = hashText(JSON.stringify(body || {}));
+    const requestHash = hashText(JSON.stringify([req.method, req.url, body]));
     const result = await withClaimLock(() => {
       const existing = state.idempotency.get(mapKey);
       if (existing) {
@@ -1231,6 +807,7 @@ async function handle(req, res) {
     return withIdempotency(req, auth, body, requestId, res, () => {
       const task = state.tasks.get(pickupMatch[1]);
       if (!task) return { status: 404, body: envelope("NOT_FOUND", "任务不存在", null, requestId) };
+      if (task.status === "cancelled") return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "已取消", null, requestId) };
       if (task.runnerId !== auth.runnerId) return { status: 403, body: envelope("FORBIDDEN", "不是本人任务", null, requestId) };
       const item = task.items.find((row) => row.merchantOrderId === body.merchantOrderId);
       const merchantOrder = state.merchantOrders.get(body.merchantOrderId);
@@ -1262,6 +839,7 @@ async function handle(req, res) {
     return withIdempotency(req, auth, body, requestId, res, () => {
       const task = state.tasks.get(completeMatch[1]);
       if (!task) return { status: 404, body: envelope("NOT_FOUND", "任务不存在", null, requestId) };
+      if (task.status === "cancelled") return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "已取消", null, requestId) };
       if (task.runnerId !== auth.runnerId) return { status: 403, body: envelope("FORBIDDEN", "不是本人任务", null, requestId) };
       const item = task.items.find((row) => row.itemId === completeMatch[2]);
       const order = state.orders.get(task.orderId);
@@ -1281,6 +859,7 @@ async function handle(req, res) {
       });
       if (task.items.every((row) => row.dropoffStatus === "delivered")) {
         task.status = "delivered";
+        service.noodles(order, "consume");
         order.fulfillmentStatus = "delivered";
         task.version += 1;
         emit({
@@ -1318,58 +897,7 @@ async function handle(req, res) {
     });
   }
 
-  const refundMatch = path.match(/^\/api\/v1\/admin\/refunds\/([^/]+)\/approve$/);
-  if (method === "POST" && refundMatch) {
-    const auth = requireAuth(req, res, requestId, ["admin"]);
-    if (!auth) return;
-    return withIdempotency(req, auth, body, requestId, res, () => {
-      const refund = state.refunds.get(refundMatch[1]);
-      if (!refund) return { status: 404, body: envelope("NOT_FOUND", "退款单不存在", null, requestId) };
-      refund.status = "succeeded";
-      const order = refund.orderId ? state.orders.get(refund.orderId) : null;
-      if (order) order.paymentStatus = "refunded";
-      emit({
-        eventId: id("evt"),
-        eventType: "refund.updated",
-        aggregateType: "refund",
-        aggregateId: refund.refundId,
-        aggregateVersion: 2,
-        requestId,
-        data: { refundId: refund.refundId, status: "succeeded", mock: true }
-      });
-      return { status: 200, body: envelope("OK", "成功", { refundId: refund.refundId, status: refund.status, mock: true }, requestId) };
-    });
-  }
-
   send(res, 404, envelope("NOT_FOUND", "接口不存在", null, requestId));
-}
-
-function completePayment(paymentId, requestId, res) {
-  const payment = state.payments.get(paymentId);
-  if (!payment) return send(res, 404, envelope("NOT_FOUND", "支付单不存在", null, requestId));
-  if (payment.orderId) {
-    const order = state.orders.get(payment.orderId);
-    const result = releasePaidOrder(order, payment, requestId);
-    return send(res, 200, envelope("OK", "成功", { paymentId, duplicated: result.duplicated, mock: true, orderId: order.orderId }, requestId));
-  }
-  const purchase = state.membershipPurchases.get(payment.membershipPurchaseId);
-  const result = activateMembership(purchase, payment, requestId);
-  return send(res, 200, envelope("OK", "成功", { paymentId, duplicated: result.duplicated, mock: true, membership: result.membership || null }, requestId));
-}
-
-function handleMockCallback(body, channel, requestId, res) {
-  if (body.mock !== true) {
-    return send(res, 400, envelope("VALIDATION_ERROR", "仅接受明确标注的 Mock 回调", null, requestId));
-  }
-  const payment = state.payments.get(body.paymentId);
-  if (!payment) return send(res, 404, envelope("NOT_FOUND", "支付单不存在", null, requestId));
-  if (payment.channel !== channel) {
-    return send(res, 400, envelope("VALIDATION_ERROR", "支付渠道不匹配", null, requestId));
-  }
-  if (Number(body.amountFen) !== payment.amountFen) {
-    return send(res, 409, envelope("PAYMENT_AMOUNT_MISMATCH", "回调金额不符，不放行履约", null, requestId));
-  }
-  return completePayment(payment.paymentId, requestId, res);
 }
 
 function start(port) {
@@ -1380,7 +908,8 @@ function start(port) {
     });
   });
   return new Promise((resolve) => {
-    server.listen(port || PORT, HOST, () => resolve(server));
+    server.allowFixtures = port === 0 || process.env.H404_MOCK_FIXTURES === "1";
+    server.listen(port ?? PORT, HOST, () => resolve(server));
   });
 }
 
@@ -1392,3 +921,77 @@ if (require.main === module) {
 }
 
 module.exports = { start, PORT, HOST };
+
+function commerceRoute(req, res, requestId, url, body, service) {
+  const path = url.pathname.slice("/api/v1".length);
+  if (!url.pathname.startsWith("/api/v1/")) return false;
+  const read = req.method === "GET";
+  const post = req.method === "POST";
+  const simulate = path.match(/^\/mock\/payments\/([^/]+)\/(succeed|fail|cancel|pending)$/);
+  const webhook = path.match(/^\/webhooks\/(wechatpay|alipay)$/);
+  const pay = path.match(/^\/(orders|membership\/purchases)\/([^/]+)\/pay$/);
+  const cancel = path.match(/^\/(orders|membership\/purchases)\/([^/]+)\/(cancel|refund)$/);
+  const approve = path.match(/^\/admin\/refunds\/([^/]+)\/approve$/);
+  const admin = path.startsWith("/admin/");
+  const limit = Math.max(1, Math.min(50, Number(url.searchParams.get("pageSize")) || 20));
+  const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
+  let run;
+  if (read && path === "/membership/me") run = user => service.me(user);
+  if (read && ["/membership/purchases", "/admin/membership/purchases"].includes(path)) {
+    run = user => service.history(admin ? null : user, limit, offset);
+  }
+  if (post && path === "/membership/purchases") run = user => service.purchase(user, body);
+  if (post && path === "/orders") run = user => service.createOrder(user, body);
+  const quote = post && path === "/checkout/quote";
+  if (quote) run = user => service.quote(user, body);
+  if (post && pay) run = user => service.prepare(user, pay[2], pay[1] !== "orders", body.payChannel);
+  if (post && cancel && (cancel[1] !== "orders" || cancel[3] === "cancel")) {
+    const standalone = cancel[1] !== "orders";
+    run = user => service.refund(user, cancel[2], standalone, body.reason, standalone && cancel[3] === "cancel");
+  }
+  if (post && approve) run = user => service.approve(approve[1], user, body.reason);
+  if (post && webhook) run = () => service.callback(body, webhook[1] === "wechatpay" ? "wechat_mock" : "alipay_mock");
+  if (post && path === "/webhooks/printer") {
+    send(res, 200, envelope("OK", "成功", { mock: true, accepted: true }, requestId));
+    return true;
+  }
+  if (post && simulate) {
+    const outcomes = { succeed: "succeeded", fail: "failed", cancel: "cancelled", pending: "pending" };
+    run = user => service.simulate(user, simulate[1], outcomes[simulate[2]]);
+  }
+  // Retain the legacy fixture only for isolated contract tests, using the same receipt verifier.
+  const fixture = post && path === "/mock/membership/activate";
+  if (fixture) run = user => {
+    if (!req.socket.server.allowFixtures) fail("FORBIDDEN", "测试夹具未启用", 403);
+    const p = service.purchase(user, { ...body, agreed: true });
+    const pay = service.prepare(user, p.purchaseId, true, "wechat_mock");
+    return service.simulate(user, pay.paymentId, "succeeded").membership;
+  };
+  if (!run) return false;
+  const legacy = simulate && simulate[2] === "succeed" && !req.headers.authorization && req.socket.server.allowFixtures;
+  const auth = webhook || legacy ? { userId: "usr_customer_demo" } :
+    requireAuth(req, res, requestId, [admin ? "admin" : "customer"]);
+  if (!auth) return true;
+  const handle = () => {
+    const data = read || quote ? run(auth.userId) : transaction(() => run(auth.userId));
+    return { status: 200, body: envelope("OK", "成功", data, requestId) };
+  };
+  try {
+    if (read || quote || webhook || simulate || fixture) send(res, 200, handle().body);
+    else withIdempotency(req, auth, body, requestId, res, handle);
+  } catch (err) {
+    if (err.verified) {
+      const result = transaction(() => service.compensate(err.verified));
+      send(res, 200, envelope("OK", "已转退款核对", result, requestId));
+      return true;
+    }
+    if (!err.status) throw err;
+    if (webhook) emit({
+      eventId: id("evt"), eventType: "payment.exception", aggregateType: "payment",
+      aggregateId: state.payments.has(body.paymentId) ? body.paymentId : id("unknown"),
+      aggregateVersion: nextSeq(), requestId, data: { code: err.code, mock: true }
+    });
+    send(res, err.status, envelope(err.code, err.message, err.data || null, requestId));
+  }
+  return true;
+}

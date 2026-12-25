@@ -37,9 +37,9 @@ function main() {
     if (!yaml.includes(needle)) fail("OpenAPI missing " + needle);
   });
 
-  const py = spawnSync("python3", ["-c", "import yaml,sys; yaml.safe_load(open(sys.argv[1]))", openapiPath], { encoding: "utf8" });
+  const py = spawnSync(process.platform === "win32" ? "python" : "python3", ["-c", "import yaml,sys; yaml.safe_load(open(sys.argv[1],encoding='utf-8'))", openapiPath], { encoding: "utf8", stdio: "inherit" });
   if (py.status !== 0) {
-    fail("OpenAPI YAML parse failed: " + (py.stderr || py.stdout));
+    fail("OpenAPI YAML parse failed: " + (py.error || py.status));
   } else {
     console.log("openapi yaml parse ok");
   }
@@ -50,6 +50,11 @@ function main() {
     const sample = loadJson("docs/contracts/samples/" + name);
     const errors = validate(envelope, sample);
     if (errors.length) fail(name + " " + errors.join("; "));
+    const payload = "docs/contracts/schemas/" + sample.eventType + ".schema.json";
+    if (fs.existsSync(path.join(ROOT, payload))) {
+      const issues = validate(loadJson(payload), sample.data);
+      if (issues.length) fail(name + " " + issues.join("; "));
+    }
   });
 
   const schemasDir = path.join(ROOT, "docs/contracts/schemas");

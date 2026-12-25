@@ -54,7 +54,7 @@ curl -s -X POST http://127.0.0.1:18080/api/v1/mock/reset
 模拟支付成功：
 
 ```bash
-curl -s -X POST http://127.0.0.1:18080/api/v1/mock/payments/<paymentId>/succeed
+curl -s -X POST -H "Authorization: Bearer mock-customer-usr_customer_demo" http://127.0.0.1:18080/api/v1/mock/payments/<paymentId>/succeed
 ```
 
 ## 契约测试
@@ -73,3 +73,14 @@ node scripts/smoke.js
 - `sku_hot_test_1499` / `sku_hot_test_1500`
 - `sku_conv_test_749` / `sku_conv_test_750`
 - 跨店：`sku_hot_a_800` + `sku_hot_b_800`
+
+## 双月卡联调（2026-12-24，契约 1.4.1）
+
+运行 Node 18+。小程序在 `utils/vip.js` 配置回环地址、演示顾客和演示地址 ID，个人地址只保留在本地，服务端不接收真实手机号。请保持回环监听。单进程内存 Mock 重启或 reset 会清空订单和权益，不对应生产库。报价、待付、签名容差各 5 分钟，均为隔离测试值。每次访问交易 API 前处理超时。
+
+- `GET /membership/me` 查询两种状态。`POST /membership/purchases` 传 channel、passId、agreed=true，独立单用 `/membership/purchases/{id}/pay`。
+- `POST /checkout/quote` 增加 preview 和 buyPass。仅 preview 允许展示未达起送的普通报价。商品与冲泡数量关联，旧版非 preview 的超量测算不可下单。加购时 `POST /orders` 额外传 agreed=true，`/orders/{id}/pay` 发起一笔支付，不能单付关联月卡。
+- 两种 pay 都传 payChannel。顾客通过 `POST /mock/payments/{id}/succeed|fail|cancel|pending` 模拟渠道结果或查询。只有 succeed 通过回调校验后放行。老版匿名 succeed 和直接开卡夹具只在临时端口测试或显式 H404_MOCK_FIXTURES=1 时提供。
+- 微信、支付宝的回调测试使用 H404_MOCK_SIGNING_KEY，没有配置时进程随机生成。以 mock、channel、paymentId、orderId、membershipPurchaseId、channelTradeNo、amountFen、currency、result、timestamp 顺序组成数组，缺失用 null，JSON.stringify 后按 UTF-8 做 HMAC-SHA256，十六进制小写写入 signature。模拟密钥不下发到客户端。
+- `POST /orders/{id}/cancel` 和 `/membership/purchases/{id}/refund` 只退对应分项。接单后或已使用会员权益返回 pending_review。管理员 `/admin/refunds/{id}/approve` 在 Mock 内模拟审核和原路到账，人工审核必传 reason，不能在权益仍被预留时退卡。同笔实付重放幂等，迟到或额外实付按流水单独走退款核对。正式退款金额细则待确认。
+- `GET /admin/membership/purchases` 查看支付、退款和使用明细。事件仅进入隔离 outbox，实际通知由 B 组消费。回归运行 `node backend/mock/tests/membership.test.js`、`node scripts/vip.js` 和 `node scripts/store.js`。

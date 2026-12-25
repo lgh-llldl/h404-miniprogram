@@ -4,5 +4,5 @@
   "navigationBarTextStyle": "black",
   "backgroundColor": "#fdf8f4",
   "backgroundTextStyle": "dark",
-  "usingComponents": {}
+  "usingComponents": { "button-contact": "/components/button-contact/button-contact" }
 }

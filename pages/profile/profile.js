@@ -49,6 +49,7 @@ Page({
     });
   },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
+  goVip() { wx.navigateTo({ url: "/pages/vip/vip" }); },
   goMember() { wx.navigateTo({ url: "/pages/member/member" }); },
   goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
