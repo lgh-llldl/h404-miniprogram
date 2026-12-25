@@ -538,6 +538,14 @@ async function handle(req, res) {
     }
   }
 
+  if (method === "POST" && path.endsWith("/pay")) {
+    try {
+      require("../db/payment").guard(body || {}, req.headers["x-client-context"]);
+    } catch (err) {
+      return send(res, err.status, envelope(err.code, err.message, null, requestId));
+    }
+  }
+
   if (method === "POST" && path === "/api/v1/auth/wechat") {
     if (!body.code) return send(res, 400, envelope("VALIDATION_ERROR", "缺少 code", null, requestId));
     return send(res, 200, envelope("OK", "成功", {
@@ -1112,6 +1120,7 @@ async function persistenceRoute(req, res, requestId, url, body) {
   return false;
 }
 async function start(port, options = {}) {
+  require("../db/payment").serverAdapter();
   if (process.env.H404_DB_MODE === "postgres" && !["127.0.0.1", "localhost", "::1"].includes(HOST))
     throw new Error("PostgreSQL mock requires loopback H404_MOCK_HOST");
   let persistence = options.persistence || null;
