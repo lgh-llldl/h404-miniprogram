@@ -278,10 +278,10 @@ test("A03 PG rejects non-loopback binding before opening the pool", () => {
   assert.match(result.stderr, /loopback H404_MOCK_HOST/);
 });
 
-test("A03 deferred workbench routes explicitly return 404", async t => {
+test("A03 customer cannot access merchant settings or deferred delivery routes", async t => {
   const { api } = await setup(t);
-  for (const path of ["/merchant/settings", "/deliveries/available"])
-    await api(path, undefined, "NOT_FOUND");
+  await api("/merchant/settings", undefined, "FORBIDDEN");
+  await api("/deliveries/available", undefined, "NOT_FOUND");
 });
 
 test("A03 purchase and activation use the enabled PostgreSQL plan", async t => {

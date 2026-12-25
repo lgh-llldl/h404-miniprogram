@@ -53,6 +53,8 @@ B 组作业去重键建议：`eventId + channel + recipientRef + purpose`。
 | `merchant.rejected` | merchant_order | 通知管理员 | 进度 |
 | `merchant.ready` | merchant_order | 已领取任务的跑腿 | 进度 |
 | `merchant.timeout` | merchant_order | 值班催促 / 升级管理员 | 否 |
+| `merchant.accept_paused` | merchant_order | 门店及管理员协调，reason 为 closed、sold_out 或 capacity | 否 |
+| `merchant.accept_mode_changed` | merchant | 工作台刷新 merchantId、acceptMode、acceptModeVersion | 否 |
 | `delivery.task_opened` | delivery_task | 跑腿可领取列表 | 否 |
 | `delivery.claimed` | delivery_task | 后台、相关商家、顾客进度 | 是 |
 | `delivery.picked_up` | delivery_task | 顾客进度 | 是 |
@@ -77,6 +79,8 @@ B 组作业去重键建议：`eventId + channel + recipientRef + purpose`。
 `orderId` 或 `membershipPurchaseId`、`channel`（`hot_food`/`convenience`）、`payChannel`（`wechat_mock`/`alipay_mock`）、`amountFen`、`mock=true`
 
 ### `merchant.order_created` / `merchant.accepted` / `merchant.ready`
+
+PG 跑腿端按当前任务归属过滤 `merchant.ready`，分配不会重发旧事件。分配后和重连时读取 `GET /deliveries/{taskId}` 的 `readyMerchantOrderIds`，与游标增量按子单 ID 合并去重。详见 [A06-1 恢复流程](../../backend/db/A06_1_MERCHANT.md)。
 
 `merchantOrderId`、`orderId`、`merchantId`、`channel`、`kitchenStatus`、`acceptMode`、`pickupCode`（仅商家/内部）、`ruleVersion`
 
@@ -107,3 +111,7 @@ B 组作业去重键建议：`eventId + channel + recipientRef + purpose`。
 - entitlement.updated 按周期递增版本。grant 发放、reserve 预留、consume 服务完成、release 释放未冲泡份数，apply 记录配送与门槛减免，expire 和 revoke 关闭周期。remainingFreeUses 不含预留数。
 - payment.exception 仅管理员可见，data.code 记录验签、金额或订单错误。refund.updated 的 paymentId 关联原交易，amountFen 为本次退款分项，pending_review 须人工核对。
 - Mock 的 outbox 与 SSE 同样过滤收件权限。商家只见本店子单事件，跑腿仅见可领取和本人任务事件。真实通知、制作与打印保持关闭。
+
+### PG 退款停做通知
+
+订单退款成功时，每个转为 cancelled 的商家子单在同一事务写入一条 `order.cancelled`。聚合为主订单，使用退款后的订单版本。信封按 merchantId 隔离，data 包含 orderId、merchantOrderId、merchantId 和 kitchenStatus（cancelled）。工作台按 eventId 或 dedupeKey 去重，按 merchantOrderId 定位已有小票并提示停做。跨店事件共享订单版本，不能仅按主订单和版本去重。原 refund.updated 保留。

@@ -764,6 +764,7 @@ test("A04 微信 v3 离线签名、验签解密、双开关和传输异常", asy
         }
         if (kind === "order") {
           await Promise.all([service.syncRefund(r.refundId), service.syncRefund(r.refundId)]);
+          assert.equal((await db.many("SELECT * FROM outbox_events WHERE event_type='order.cancelled'")).length, 1);
           assert.equal(await state(), "refunded");
           assert.ok(queries.every(q => q === refunds[0].out_refund_no));
         }

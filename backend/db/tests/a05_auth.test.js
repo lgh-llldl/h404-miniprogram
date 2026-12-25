@@ -2,59 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { fork } = require("node:child_process");
-const { once } = require("node:events");
-const { randomUUID } = require("node:crypto");
-const { isolated } = require("./isolated");
-async function setup(t, initial = "1", initialApp) {
-  const { db, schema, pool } = await isolated(t);
-  let child, port;
-  async function stop() {
-    if (child && child.exitCode === null && !child.signalCode) {
-      const exited = once(child, "exit");
-      child.kill("SIGKILL");
-      await exited;
-    }
-  }
-  async function restart(mode = "mock", fixtures = "1", app) {
-    await stop();
-    child = fork(require.resolve("./a05_process"), [schema], {
-      env: {
-        ...process.env,
-        H404_WECHAT_LOGIN_MODE: mode,
-        H404_WECHAT_APP_SECRET: "",
-        H404_WECHAT_APP_ID: app,
-        H404_MOCK_FIXTURES: fixtures,
-        H404_DB_MODE: "postgres",
-      },
-    });
-    [port] = await once(child, "message", { signal: AbortSignal.timeout(10000) });
-  }
-  t.after(stop);
-  await restart("mock", initial, initialApp);
-  async function api(token, path, body, status = 200, method = body ? "POST" : "GET") {
-    const res = await fetch("http://127.0.0.1:" + port + "/api/v1" + path, {
-      method,
-      body: body ? JSON.stringify(body) : undefined,
-      headers: {
-        "content-type": "application/json",
-        "idempotency-key": randomUUID(),
-        "x-request-id": "Tester-13000000000",
-        ...(token ? { authorization: "Bearer " + token } : {}),
-      },
-    });
-    const result = await res.json();
-    assert.ok([status].flat().includes(res.status), res.status + path + JSON.stringify(result));
-    return result.data;
-  }
-  return {
-    api,
-    db,
-    restart,
-    url: () => "http://127.0.0.1:" + port + "/api/v1",
-    login: (code) => api(null, "/auth/wechat", { code }),
-  };
-}
+const { setup } = require("./workbench_server");
 const admin = "mock-admin-adm_demo",
   me = "/auth/me",
   bench = "/auth/workbench";
@@ -162,9 +110,10 @@ test("A05 address snapshot, ownership, paid merchant and runner privacy", async 
   await api(b, "/orders", { quoteId: q.quoteId }, 403);
   for (const invalid of [null, false, 0, {}, "x".repeat(501)])
     await api(a, "/orders", { quoteId: q.quoteId, remark: invalid }, 400);
-  const remark = "少辣另装-A05 678 bedX Tester 13000000000 building_demo_001 1号楼 123-45 67，联系人：张三，电话：13812345678，床位A，联系人王（少辣）/分开装，联系人（张三），宿舍：3栋 502室，联系人：张三加鸡蛋，宿舍聚会请多给几双筷子";
+  const remark = "少辣另装-A05 678 bedX Tester 13000000000 building_demo_001 1号楼 123-45 67，联系人：张三，电话：13812345678，床位A，联系人王（少辣）/分开装，联系人（张三），宿舍：3栋 502室，联系人：张三加鸡蛋，宿舍聚会请多给几双筷子，房间：５０２，宿舍：５０２室，备用联系138~0000~1234，138.0000.1234，１３８００００１２３４，138_0000_1234，备用联系138、0000、1234，备用联系138*0000*1234，联系010☀1234、5678，12:30送到，2份，8.00元，送到6 7 8室，T-es ter收";
   const { orderId } = await api(a, "/orders", { quoteId: q.quoteId, remark });
   const order = "/orders/" + orderId;
+  await api("mock-runner-run_demo_001", order, null, 403);
   await api(b, order, null, 403);
   await api(b, order + "/cancel", {}, 403);
   await api(b, "/membership/me?userId=" + userId, null, 403);
@@ -207,7 +156,7 @@ test("A05 address snapshot, ownership, paid merchant and runner privacy", async 
     assert.equal(view.orderId, orderId);
     assert.ok(view.pickupCode && view.kitchenStatus);
     assert.deepEqual(view.items.map(i => [i.merchantId, i.skuId, i.quantity, i.remark]),
-      [["mer_hot_a", "sku_hot_a_800", 2, "少辣另装-A05 *** *** *** *** *** *** ***，联系人：***，电话：***，床位***，联系人***（少辣）/分开装，联系人（***），宿舍：***，联系人：***加鸡蛋，宿舍聚会请多给几双筷子"]]);
+      [["mer_hot_a", "sku_hot_a_800", 2, "少辣另装-A05 *** *** *** *** *** *** ***，联系人：***，电话：***，床位***，联系人***（少辣）/分开装，联系人（***），宿舍：***，联系人：***加鸡蛋，宿舍聚会请多给几双筷子，房间：***，宿舍：***，备用联系***，***，***，***，备用联系***，备用联系***，联系***，12:30送到，2份，8.00元，送到***室，***收"]]);
   }
   await api("mock-merchant-mer_conv", order, null, 403);
   assertPrivate(await api(merchant, "/events/outbox"));
@@ -236,16 +185,11 @@ test("A05 address snapshot, ownership, paid merchant and runner privacy", async 
   }
   const r = "mock-runner-run_demo_001",
     other = "mock-runner-run_demo_002";
-  await api(r, order, null, 403);
-  await db.query(
-    `INSERT INTO delivery_tasks(id,order_id,campus_id,channel,status,pricing_revision)
-    SELECT 'task',id,campus_id,channel,'unassigned',pricing_revision FROM orders WHERE id=$1`,
-    [orderId],
-  );
-  for (const url of [order, "/deliveries/task", "/deliveries/available"])
+  const task = (await db.one("SELECT id FROM delivery_tasks WHERE order_id=$1", [orderId])).id;
+  for (const url of [order, "/deliveries/" + task, "/deliveries/available"])
     assertPrivate(await api(r, url));
   await db.query("UPDATE delivery_tasks SET runner_id='run_demo_001',status='assigned'");
-  for (const url of [order, "/deliveries/task"]) {
+  for (const url of [order, "/deliveries/" + task]) {
     await api(other, url, null, 403);
     assert.deepEqual((await api(r, url)).address, snapshot);
   }
@@ -498,6 +442,7 @@ test("A05 runner polling and SSE resume after claim and cancellation", async (t)
   const ctx = await setup(t);
   const { api, db, url } = ctx;
   const runner = "mock-runner-run_demo_001";
+  await db.query("UPDATE merchants SET accept_mode='manual'");
   for (const id of ["keep", "lost"]) {
     const { orderId } = await paidOrder(ctx);
     await db.query(

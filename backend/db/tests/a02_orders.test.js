@@ -186,6 +186,7 @@ test("A02 热食跨店下单拆子单、只收一次配送费，服务端忽略�
     "SELECT id, stock_qty FROM skus WHERE id IN ('sku_hot_a_800', 'sku_hot_b_800') ORDER BY id"
   ), stockAfterCreate);
   assert.deepEqual(await eventCounts(db), {
+    "delivery.task_opened": 1,
     "merchant.accepted": 2,
     "merchant.order_created": 2,
     "payment.succeeded": 1,
@@ -207,14 +208,14 @@ test("A02 热食跨店下单拆子单、只收一次配送费，服务端忽略�
 
   const outbox = await request(port, "GET", "/api/v1/events/outbox?pageSize=50", undefined, auth(ADMIN));
   assert.equal(outbox.status, 200);
-  assert.equal(outbox.body.data.items.length, 7);
+  assert.equal(outbox.body.data.items.length, 8);
   for (const event of outbox.body.data.items) {
     assert.deepEqual(validate(envelopeSchema, event), [], JSON.stringify(event));
     assert.ok(!JSON.stringify(event.data).includes("deliveryCode"));
   }
-  assert.equal((await db.one("SELECT count(*)::int AS n FROM outbox_events WHERE status = 'pending'")).n, 7);
+  assert.equal((await db.one("SELECT count(*)::int AS n FROM outbox_events WHERE status = 'pending'")).n, 8);
   t.diagnostic("tamper body totalFen=1 amountFen=1 -> order/payment amount=1700");
-  t.diagnostic("hot_food cross merchants=2 deliveryFee=100 total=1700 outbox=7 payment=succeeded");
+  t.diagnostic("hot_food cross merchants=2 deliveryFee=100 total=1700 outbox=8 payment=succeeded");
 });
 
 test("A02 小卖部普通订单可创建、模拟付款并在重启前查询", async t => {
@@ -236,6 +237,7 @@ test("A02 小卖部普通订单可创建、模拟付款并在重启前查询", a
   assert.equal((await db.one("SELECT count(*)::int AS n FROM merchant_orders WHERE order_id = $1", [orderId])).n, 1);
   assert.equal((await db.one("SELECT count(*)::int AS n FROM payments WHERE order_id = $1 AND status = 'succeeded'", [orderId])).n, 1);
   assert.deepEqual(await eventCounts(db), {
+    "delivery.task_opened": 1,
     "merchant.accepted": 1,
     "merchant.order_created": 1,
     "payment.succeeded": 1,
@@ -275,6 +277,7 @@ test("A02 并发重复支付回调只结算一次，不重复扣库存、子单�
   assert.equal((await db.one("SELECT count(*)::int AS n FROM merchant_orders WHERE order_id = $1", [orderId])).n, 1);
   assert.equal((await db.one("SELECT count(*)::int AS n FROM inventory_reservations ir JOIN order_items oi ON oi.id = ir.order_item_id WHERE oi.order_id = $1", [orderId])).n, 1);
   assert.deepEqual(await eventCounts(db), {
+    "delivery.task_opened": 1,
     "merchant.accepted": 1,
     "merchant.order_created": 1,
     "payment.succeeded": 1,
@@ -379,12 +382,10 @@ test("A02-02 PostgreSQL outbox 可见性、排序和游标", async t => {
   const memberPaid = await succeed(port, memberPay.body.data.paymentId);
   assert.equal(memberPaid.status, 200, JSON.stringify(memberPaid.body));
 
-  // Delivery persistence is outside A03. Seed runner visibility in the same SQL outbox.
-  await db.query(`INSERT INTO delivery_tasks(id,order_id,campus_id,channel,status,runner_id,pricing_revision)
-      SELECT 'task',id,campus_id,channel,'assigned','run_demo_001',pricing_revision FROM orders WHERE channel='convenience';
+  await db.query(`UPDATE delivery_tasks SET status='assigned',runner_id='run_demo_001' WHERE channel='convenience';
     INSERT INTO outbox_events(event_id,event_type,schema_version,aggregate_type,aggregate_id,aggregate_version,payload,dedupe_key,status)
-      SELECT kind,kind,1,'delivery_task','task',v,'{"taskId":"task"}',kind,'pending'
-      FROM (VALUES ('delivery.task_opened',1),('delivery.claimed',2)) AS events(kind,v)`);
+      SELECT 'delivery.claimed','delivery.claimed',1,'delivery_task',id,2,jsonb_build_object('taskId',id),'delivery.claimed','pending'
+      FROM delivery_tasks WHERE channel='convenience'`);
   assert.equal(server.h404State.events.length, 0);
   const adminPage = await request(port, "GET", "/api/v1/events/outbox?pageSize=50",
     undefined, auth(ADMIN));
@@ -575,17 +576,17 @@ test("A02 独立 Node 进程重启后订单、付款记录与 pending outbox 仍
   assert.ok(written.paymentId);
   assert.equal(written.orders, 1);
   assert.equal(written.payments, 1);
-  assert.equal(written.pendingEvents, 4);
+  assert.equal(written.pendingEvents, 5);
 
   const read = await runA02Child("read", env.schema, written.orderId);
   assert.equal(read.orderId, written.orderId);
   assert.equal(read.orderPaymentStatus, "paid");
   assert.equal(read.paymentStatus, "succeeded");
   assert.equal(read.amountFen, 1600);
-  assert.equal(read.pendingEvents, 4);
+  assert.equal(read.pendingEvents, 5);
   assert.deepEqual(read.eventTypes, [
-    "merchant.accepted", "merchant.order_created", "payment.succeeded", "print.requested"
+    "delivery.task_opened", "merchant.accepted", "merchant.order_created", "payment.succeeded", "print.requested"
   ]);
   assert.equal(read.paymentRecords, 1);
-  t.diagnostic("restart child processes: order and payment read back; pending outbox=4");
+  t.diagnostic("restart child processes: order and payment read back; pending outbox=5");
 });
