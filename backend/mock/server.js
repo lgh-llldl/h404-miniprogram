@@ -552,7 +552,7 @@ async function handle(req, res) {
     if (path.startsWith("/api/v1/")) {
       try {
         const data = await persistence.authRoute(method,path.slice(7),body,req.pgAuth,token,requestId,
-          req.headers["idempotency-key"],hashText(JSON.stringify([method,req.url,body])));
+          req.headers["idempotency-key"],hashText(JSON.stringify([method,req.url,body])),url.searchParams.get("channel"));
         if (data !== undefined) return send(res,200,envelope("OK","成功",data,requestId));
       } catch (err) {
         if (persistenceFailure(res,requestId,err)) return;

@@ -336,10 +336,16 @@ async function addresses(tx, user, match, method, b) {
   return result.data;
 }
 
-async function delivery(db, a, taskId, orderId) {
+async function delivery(db, a, taskId, orderId, channel) {
   const rows = await db.many(
     `SELECT t.id "taskId",t.order_id "orderId",t.status,t.channel,t.campus_id "campusId",
-    CASE WHEN t.runner_id=$1 OR $5 THEN o.address_snapshot END address,
+    (SELECT count(*)::int FROM delivery_items WHERE task_id=t.id) "merchantCount",
+    t.quoted_reward_fen "quotedRewardFen",
+    CASE WHEN t.runner_id=$1 THEN t.trip_id END "tripId",
+    CASE WHEN t.runner_id=$1 THEN (SELECT jsonb_agg(jsonb_build_object(
+      'itemId',i.id,'merchantOrderId',i.merchant_order_id,'pickupStatus',i.pickup_status,
+      'dropoffStatus',i.dropoff_status) ORDER BY i.id) FROM delivery_items i WHERE i.task_id=t.id) END items,
+    CASE WHEN (t.runner_id=$1 AND t.status IN ('assigned','picked_up','delivering')) OR ($5 AND $3::text IS NOT NULL) THEN o.address_snapshot END address,
     CASE WHEN t.runner_id=$1 AND t.status IN ('assigned','picked_up','delivering') THEN ARRAY(
       SELECT m.id FROM delivery_items di JOIN merchant_orders m ON m.id=di.merchant_order_id
       WHERE di.task_id=t.id AND di.order_id=t.order_id AND m.order_id=t.order_id
@@ -349,20 +355,24 @@ async function delivery(db, a, taskId, orderId) {
     WHERE ($5 OR (t.campus_id=$2 AND ((t.runner_id=$1 AND t.status<>'cancelled') OR
       (t.runner_id IS NULL AND t.status='unassigned'))))
     AND ($3::text IS NULL OR t.id=$3) AND ($4::text IS NULL OR t.order_id=$4)
-    AND ($3 IS NOT NULL OR $4 IS NOT NULL OR t.status='unassigned') ORDER BY t.created_at DESC`,
-    [a.runnerId, a.campusId, taskId, orderId, a.role === "admin"],
+    AND ($3 IS NOT NULL OR $4 IS NOT NULL OR (t.status='unassigned' AND o.payment_status IN ('paid','partially_refunded')))
+    AND ($6::text IS NULL OR t.channel=$6) ORDER BY t.created_at DESC`,
+    [a.runnerId, a.campusId, taskId, orderId, a.role === "admin", channel],
   );
   for (const row of rows) {
+    if (row.items == null) delete row.items;
+    if (row.tripId == null) delete row.tripId;
     if (row.address == null) delete row.address;
     if (row.readyMerchantOrderIds == null) delete row.readyMerchantOrderIds;
   }
   return taskId || orderId ? rows[0] || denied() : { items: rows };
 }
 
-async function route(db, method, path, b, a, token, requestId, adminWrite) {
+async function route(db, method, path, b, a, token, requestId, authorizedWrite, channel) {
   const post = method === "POST",
     read = method === "GET";
   if (post && ["/auth/wechat", "/auth/workbench"].includes(path)) return login(db, path, b, a, token);
+  if (post && path.startsWith("/deliveries/")) return require("./pg_delivery")(path,b,a,requestId,authorizedWrite);
   const config = path.match(/^\/admin\/config\/([^/]+)$/);
   if ((read || method === "PATCH") && config) {
     if (!a) fail("UNAUTHORIZED", "未登录", 401);
@@ -376,7 +386,7 @@ async function route(db, method, path, b, a, token, requestId, adminWrite) {
         : row?.value_bool ?? row?.value_text ?? null;
       return { key, value, revision: row?.revision ?? 0 };
     }
-    return adminWrite((tx) => changeConfig(tx, a, key, b, requestId));
+    return authorizedWrite((tx) => changeConfig(tx, a, key, b, requestId));
   }
   const addr = path.match(/^\/addresses(?:\/([^/]+)(\/default)?)?$/);
   const task = path.match(/^\/deliveries\/([^/]+)$/);
@@ -403,13 +413,13 @@ async function route(db, method, path, b, a, token, requestId, adminWrite) {
     if (a.role !== "admin") denied();
     if (read && !reviewPath)
       return { items: await db.many("SELECT * FROM role_applications ORDER BY created_at DESC") };
-    if (post && reviewPath) return adminWrite((tx) => review(tx, a, reviewPath, b, requestId));
+    if (post && reviewPath) return authorizedWrite((tx) => review(tx, a, reviewPath, b, requestId));
     missing();
   }
   if (task) {
     if (a.role === "customer" && task[1] === "available") missing();
     if (!["runner", "admin"].includes(a.role)) denied();
-    return delivery(db, a, task[1] === "available" ? null : task[1]);
+    return delivery(db, a, task[1] === "available" ? null : task[1], null, task[1] === "available" ? channel : null);
   }
   if (a.role !== "customer") denied();
   if (addr) return db.withTransaction((tx) => addresses(tx, a.userId, addr, method, b));

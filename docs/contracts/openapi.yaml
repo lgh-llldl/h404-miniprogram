@@ -546,6 +546,17 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Ok"
+  /api/v1/deliveries/{id}:
+    get:
+      tags: [Delivery]
+      summary: PG 配送任务详情，跑腿仅在本人履约期间可见配送地址
+      operationId: getDeliveryTask
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
   /api/v1/deliveries/{id}/claim:
     post:
       tags: [Delivery]
@@ -621,10 +632,47 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Ok"
+  /api/v1/deliveries/{id}/depart:
+    post:
+      tags: [Delivery]
+      summary: PG 取齐后标记配送中
+      operationId: departDelivery
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/deliveries/{id}/exception:
+    post:
+      tags: [Delivery]
+      summary: PG 跑腿报告异常，转人工审核
+      operationId: reportDeliveryException
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 300 }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/v1/deliveries/{id}/items/{itemId}/complete:
     post:
       tags: [Delivery]
-      summary: 单份送达确认，须核验顾客送达码
+      summary: 核验顾客送达码，PG 取齐后一次交付该主单所有门店明细
       operationId: completeDeliveryItem
       security:
         - bearerAuth: []

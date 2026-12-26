@@ -560,6 +560,8 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
       };
       const body = envelope("OK", "成功", data, requestId);
       await finishIdempotency(tx, userId, idempotencyKey, 200, body);
+      // Keep the one-time handoff secret out of the durable replay cache.
+      data.deliveryCode = deliveryCode;
       return { status: 200, body, replayed: false };
     });
 
@@ -1238,16 +1240,24 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
 
   return {
     authenticate: token => authService.authenticate(db,token),
-    authRoute: (method,path,b,a,token,requestId,key,hash) =>
+    authRoute: (method,path,b,a,token,requestId,key,hash,channel) =>
       authService.route(db,method,path,b,a,token,requestId,write => db.withTransaction(async tx => {
         if (!key) fail("VALIDATION_ERROR","缺少 Idempotency-Key",400);
         const replay = await beginIdempotency(tx,a.userId,key,hash+":"+a.roleId,false,
           () => authService.lockMerchantActor(tx,a,token));
-        if (replay) return replay.body.data;
+        if (replay) {
+          if (replay.status >= 400) fail(replay.body.code, replay.body.message, replay.status);
+          return replay.body.data;
+        }
         const data = await write(tx);
+        if (path.startsWith("/deliveries/") && data?.error) {
+          const {code, message, status} = data.error;
+          await finishIdempotency(tx,a.userId,key,status,envelope(code,message,null,requestId));
+          return data;
+        }
         await finishIdempotency(tx,a.userId,key,200,envelope("OK","成功",data,requestId));
         return data;
-      })),
+      }), channel),
     ...lifecycle(db, adapter, applyReceipt),
     syncRefund: passes.syncRefund,
     retryExceptionRefund: passes.retryExceptionRefund,

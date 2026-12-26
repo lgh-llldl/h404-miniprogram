@@ -55,7 +55,7 @@ for (const channel of [hot, shop])
   test(
     "A10 " +
       channel +
-      " paid pass, ready, PG delivery HTTP closed, SQL trip and mock settlement",
+      " paid pass, ready, PG delivery HTTP trip and mock settlement",
     async (t) => {
       const { complete, settle } = await fixture(t);
       await complete(channel);
