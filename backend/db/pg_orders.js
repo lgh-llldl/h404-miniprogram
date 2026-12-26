@@ -22,6 +22,16 @@ function id(prefix) {
   return prefix + "_" + crypto.randomBytes(6).toString("hex");
 }
 
+// Each insert targets only its generated code with ON CONFLICT DO NOTHING.
+// A collision returns no row and leaves the surrounding transaction usable.
+async function insertWithUniqueCode(insert) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const row = await insert();
+    if (row) return row;
+  }
+  fail("ORDER_STATE_CONFLICT", "编号分配失败，请重试", 409);
+}
+
 function iso(value) {
   return new Date(value).toISOString();
 }
@@ -322,7 +332,9 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
         owner = target?.owner;
       }
       if (owner) await lock(owner);
-      const outcome = await passes[action](tx, ...args, requestId, refundFen);
+      const outcome = action === "purchase"
+        ? await passes.purchase(tx, ...args)
+        : await passes[action](tx, ...args, requestId, refundFen);
       const data = outcome.dispatch ? outcome.data : outcome;
       const body = envelope("OK", "成功", data, requestId);
       if (key) await finishIdempotency(tx, userId, key, 200, body);
@@ -378,7 +390,8 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     if (address.user_id !== user) fail("FORBIDDEN","无权限",403);
     if (submitting && input.buyPass)
       await tx.query("SELECT pg_advisory_xact_lock_shared(hashtext($1))", ["pricing:" + input.channel]);
-    const live = await admin.plan(tx,row);
+    // Only submission receives trusted pricing from the locked quote.
+    const live = await admin.plan(tx, row, submitting && input.buyPass ? input.configSnapshot : undefined);
     const plan = planView(live);
     plan.normalNoodleFeeFen = plan.noodleServiceFeeFen ?? 0;
     if (member) {
@@ -487,25 +500,28 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
       if (couponFen !== q.pricing_snapshot.couponFen || !isDeepStrictEqual(comparable, pricing)) fail("QUOTE_CHANGED", "报价变化，请重新确认");
       if (!fresh.eligible) fail("MIN_SUBTOTAL_NOT_MET", "未达起送金额", 400);
       const orderId = id("ord");
-      const orderNo = "H" + crypto.randomBytes(7).toString("hex").toUpperCase();
       const deliveryCode = String(crypto.randomInt(100000, 1000000));
       const expiresAt = q.expires_at;
 
       const membershipId = fresh.membershipId;
-      await tx.query(
-        `INSERT INTO orders (id, order_no, customer_id, campus_id, address_id, channel,
-          quote_id, coupon_id, subtotal_fen, discount_fen, delivery_fee_fen,
-          noodle_service_fee_fen, total_fen, pricing_revision, membership_id,
-          member_active_snapshot, payment_status, fulfillment_status,
-          delivery_code_hash, submitted_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-          'unpaid', 'pending_payment', $17, now())`,
-        [orderId, orderNo, userId, CAMPUS_ID, fresh.addressId, fresh.channel,
-          quoteId, fresh.couponId || null, fresh.subtotalFen, fresh.discountFen,
-          fresh.deliveryFeeFen, fresh.noodleServiceFeeFen, fresh.goodsTotalFen,
-          fresh.pricingRevision, membershipId, fresh.memberActive,
-          sha256(deliveryCode + ":" + orderId)]
-      );
+      await insertWithUniqueCode(() => {
+        const orderNo = "H" + crypto.randomBytes(7).toString("hex").toUpperCase();
+        return tx.one(
+          `INSERT INTO orders (id, order_no, customer_id, campus_id, address_id, channel,
+            quote_id, coupon_id, subtotal_fen, discount_fen, delivery_fee_fen,
+            noodle_service_fee_fen, total_fen, pricing_revision, membership_id,
+            member_active_snapshot, payment_status, fulfillment_status,
+            delivery_code_hash, submitted_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+            'unpaid', 'pending_payment', $17, now())
+           ON CONFLICT (order_no) DO NOTHING RETURNING id`,
+          [orderId, orderNo, userId, CAMPUS_ID, fresh.addressId, fresh.channel,
+            quoteId, fresh.couponId || null, fresh.subtotalFen, fresh.discountFen,
+            fresh.deliveryFeeFen, fresh.noodleServiceFeeFen, fresh.goodsTotalFen,
+            fresh.pricingRevision, membershipId, fresh.memberActive,
+            sha256(deliveryCode + ":" + orderId)]
+        );
+      });
 
       await kitchen.checkSubmission(tx, fresh.items);
       await tx.query("SELECT id FROM skus WHERE id=ANY($1) ORDER BY id FOR UPDATE",
@@ -532,7 +548,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
         await reserveInventory(tx, orderId, itemId, line.skuId, line.quantity, line.unitPriceFen, expiresAt);
       }
 
-      const purchase = fresh.buyPass ? await passes.purchase(tx, userId, { ...fresh, agreed }, orderId) : null;
+      const purchase = fresh.buyPass ? await passes.purchase(tx, userId, { ...fresh, agreed }, orderId, pricing.configSnapshot) : null;
       if (membershipId) await passes.post(tx, membershipId, "reserve", fresh.noodleFreeQty, orderId, requestId);
       const data = {
         orderId,
@@ -598,15 +614,17 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
       }
       if (!payment) {
         const paymentId = id("pay");
-        const paymentNo = (wx ? "WXTEST" : "PAY") + crypto.randomBytes(7).toString("hex").toUpperCase();
         const channelTradeNo = wx ? null : id("trade");
-        payment = await tx.one(
-          `INSERT INTO payments (id, payment_no, order_id, membership_purchase_id, channel,
-            channel_trade_no, amount_fen, currency, status, mock)
-           VALUES ($1, $2, $3, $7, $4, $5, $6, 'CNY', 'pending', TRUE)
-           RETURNING *`,
-          [paymentId, paymentNo, orderId, payChannel, channelTradeNo, (order?.total_fen || 0) + (pass?.price_fen || 0), pass?.id]
-        );
+        payment = await insertWithUniqueCode(() => {
+          const paymentNo = (wx ? "WXTEST" : "PAY") + crypto.randomBytes(7).toString("hex").toUpperCase();
+          return tx.one(
+            `INSERT INTO payments (id, payment_no, order_id, membership_purchase_id, channel,
+              channel_trade_no, amount_fen, currency, status, mock)
+             VALUES ($1, $2, $3, $7, $4, $5, $6, 'CNY', 'pending', TRUE)
+             ON CONFLICT (payment_no) DO NOTHING RETURNING *`,
+            [paymentId, paymentNo, orderId, payChannel, channelTradeNo, (order?.total_fen || 0) + (pass?.price_fen || 0), pass?.id]
+          );
+        });
       }
       const details = paymentInput(payment, adapter);
       if (wx) {
@@ -679,15 +697,18 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     for (const merchant of locked) {
       const merchantId = merchant.id;
       const merchantOrderId = id("mo");
-      const pickupCode = "P" + crypto.randomInt(100000, 1000000);
       const snapshot = merchant.accept_mode;
       const ruleVersion = merchant.accept_mode_version;
-      const row = await tx.one(
-        `INSERT INTO merchant_orders (id, order_id, merchant_id, channel, pickup_code,
-          kitchen_status, accept_mode_snapshot, accept_rule_version, version, created_at)
-         VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7, 1, clock_timestamp()) RETURNING *`,
-        [merchantOrderId, order.id, merchantId, order.channel, pickupCode, snapshot, ruleVersion]
-      );
+      const row = await insertWithUniqueCode(() => {
+        const pickupCode = "P" + crypto.randomInt(100000, 1000000);
+        return tx.one(
+          `INSERT INTO merchant_orders (id, order_id, merchant_id, channel, pickup_code,
+            kitchen_status, accept_mode_snapshot, accept_rule_version, version, created_at)
+           VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7, 1, clock_timestamp())
+           ON CONFLICT (merchant_id, pickup_code) DO NOTHING RETURNING *`,
+          [merchantOrderId, order.id, merchantId, order.channel, pickupCode, snapshot, ruleVersion]
+        );
+      });
       await tx.query(
         "UPDATE order_items SET merchant_order_id = $3 WHERE order_id = $1 AND merchant_id = $2",
         [order.id, merchantId, merchantOrderId]
@@ -708,7 +729,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
           channel: order.channel,
           kitchenStatus: "pending",
           acceptMode: snapshot,
-          pickupCode,
+          pickupCode: row.pickup_code,
           ruleVersion
         }
       });

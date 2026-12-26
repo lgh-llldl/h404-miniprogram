@@ -47,9 +47,9 @@ async function active(tx, channel) {
     [channel],
   );
 }
-async function plan(tx, row) {
-  const c = await active(tx, row.channel);
-  if (c.revision === 1)
+async function plan(tx, row, snapshot) {
+  const c = snapshot ?? await active(tx, row.channel);
+  if (!snapshot && c.revision === 1)
     c.noodle_free_uses_per_period = row.noodle_free_uses_per_period;
   return {
     ...row,

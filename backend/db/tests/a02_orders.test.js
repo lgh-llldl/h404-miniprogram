@@ -590,3 +590,50 @@ test("A02 独立 Node 进程重启后订单、付款记录与 pending outbox 仍
   assert.equal(read.paymentRecords, 1);
   t.diagnostic("restart child processes: order and payment read back; pending outbox=5");
 });
+test("A10 支付回调遇同商家取餐码碰撞时换码并完成支付", async t => {
+  const { db, port } = await boot(t);
+  async function prepareOrder() {
+    const q = await quote(port, "hot_food", [{ skuId: "sku_hot_a_800", quantity: 2 }]);
+    const created = await create(port, q.quoteId);
+    assert.equal(created.status, 200);
+    const { orderId } = created.body.data;
+    const payment = await prepare(port, orderId);
+    assert.equal(payment.status, 200);
+    return payment.body.data.paymentId;
+  }
+  async function pay(paymentId) {
+    const response = await succeed(port, paymentId);
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    const row = await db.one(
+      `SELECT m.pickup_code, o.payment_status FROM payments p
+       JOIN orders o ON o.id=p.order_id JOIN merchant_orders m ON m.order_id=o.id
+       WHERE p.id=$1 AND m.merchant_id='mer_hot_a'`, [paymentId]);
+    assert.equal(row.payment_status, "paid");
+    assert.match(row.pickup_code, /^P[1-9]\d{5}$/);
+    return row.pickup_code;
+  }
+  const occupied = Number((await pay(await prepareOrder())).slice(1));
+  const paymentId = await prepareOrder();
+  const fresh = occupied === 999999 ? 100000 : occupied + 1;
+  const draws = [occupied, fresh];
+  t.mock.method(require("node:crypto"), "randomInt", () => draws.shift());
+  assert.equal(await pay(paymentId), "P" + fresh);
+  assert.equal(draws.length, 0);
+});
+
+test("A10 订单号和支付单号分别遇唯一冲突时重新生成", async t => {
+  const { port } = await boot(t);
+  const crypto = require("node:crypto");
+  const original = crypto.randomBytes;
+  const draws = [1, 2, 1, 3, 2, 4];
+  t.mock.method(crypto, "randomBytes", (size, ...args) =>
+    size === 7 ? Buffer.alloc(size, draws.shift()) : original(size, ...args));
+  for (let i = 0; i < 2; i++) {
+    const q = await quote(port, "hot_food", [{ skuId: "sku_hot_a_800", quantity: 2 }]);
+    const created = await create(port, q.quoteId);
+    assert.equal(created.status, 200);
+    const payment = await prepare(port, created.body.data.orderId);
+    assert.equal(payment.status, 200);
+  }
+  assert.equal(draws.length, 0);
+});
