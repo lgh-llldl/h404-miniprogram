@@ -1212,13 +1212,30 @@ async function start(port, options = {}) {
     persistence = require("../db/pg_orders").createOrderPersistence({ db: require("../db/dal").createDal(pool) });
   }
   if (port === 0) state = createState();
-  if (persistence && typeof persistence.init === "function") await persistence.init();
+  if (!options.lazyInit && persistence && typeof persistence.init === "function") await persistence.init();
   // PG mock binds to loopback only. Ignore forwarded IP headers.
   const limit = Number(process.env.H404_PG_REQUESTS_PER_MINUTE ?? 60000);
   if (pool && (!Number.isSafeInteger(limit) || limit < 1)) throw Error("INVALID_RATE_LIMIT");
+  const probes = pool && require("../deploy/probes");
+  let initialized;
+  async function dispatch(req, res) {
+    if (pool && options.lazyInit && req.url.split("?")[0] !== "/api/v1/health") {
+      initialized ??= persistence.init().catch(error => {
+        initialized = undefined;
+        throw error;
+      });
+      await initialized;
+    }
+    return handle(req, res);
+  }
   const windows = new Map();
   const server = http.createServer((req, res) => {
     if (pool) {
+      if (options.instanceId) res.setHeader("X-Instance-Id", options.instanceId);
+      if (options.logging) probes.log(res, pool);
+      if (req.method === "GET" && ["/healthz", "/readyz"].includes(req.url)) {
+        return probes.check(pool, req.url).then(ok => send(res, ok ? 200 : 503, { ok }));
+      }
       const ip = req.socket.remoteAddress;
       const now = performance.now();
       let bucket = windows.get(ip);
@@ -1232,19 +1249,22 @@ async function start(port, options = {}) {
         return send(res, 429, envelope("RATE_LIMITED", "请求过于频繁", null, requestIdOf(req)));
       }
     }
-    handle(req, res).catch((err) => {
+    dispatch(req, res).catch((err) => {
       if (res.headersSent) res.destroy();
+      else if (pool && probes.unavailable(err))
+        send(res, 503, envelope("DB_UNAVAILABLE", "数据库暂不可用", null, requestIdOf(req)));
       else send(res, 500, envelope("INTERNAL", "服务异常", null, requestIdOf(req)));
-      if (persistence) console.error("PG_REQUEST_FAILED", err.code || "INTERNAL");
+      if (persistence) console.error(JSON.stringify({ event: "PG_REQUEST_FAILED" }));
       else console.error(err);
     });
   });
-  if (pool) server.once("close", () => pool.end());
+  if (pool) server.once("close", () => { server.drained = pool.end(); });
   server.h404Persistence = persistence;
   Object.defineProperty(server, "h404State", { get: () => state, enumerable: false });
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
     server.allowFixtures = port === 0 || process.env.H404_MOCK_FIXTURES === "1";
-    server.listen(port ?? PORT, HOST, () => resolve(server));
+    server.listen(port ?? PORT, HOST, () => { server.off("error", reject); resolve(server); });
   });
 }
 

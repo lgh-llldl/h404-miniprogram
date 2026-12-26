@@ -20,8 +20,8 @@ function basket(channel = hot, cross = false) {
     ).map((skuId) => ({ skuId, quantity: cross ? 1 : 2 })),
   };
 }
-async function fixture(t) {
-  const ctx = await setup(t);
+async function fixture(t, context) {
+  const ctx = context ?? await setup(t);
   const { api, db } = ctx;
   await api(
     merchant,
