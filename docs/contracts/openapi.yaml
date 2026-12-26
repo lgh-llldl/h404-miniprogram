@@ -359,14 +359,14 @@ paths:
             example: { quoteId: q_test, remark: 当面交 }
       responses:
         "200":
-          description: 商品主订单与可选月卡共享一次支付
+          description: 商品主订单与可选月卡共享一次支付；首次成功响应含六位 deliveryCode，之后不再回显
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Envelope" }
               example:
                 code: OK
                 message: 成功
-                data: { orderId: ord_demo, membershipPurchaseId: mp_demo, paymentStatus: unpaid, goodsTotalFen: 800, passFen: 399, totalFen: 1199 }
+                data: { orderId: ord_demo, membershipPurchaseId: mp_demo, paymentStatus: unpaid, goodsTotalFen: 800, passFen: 399, totalFen: 1199, deliveryCode: "123456" }
                 requestId: req_demo
         "409":
           $ref: "#/components/responses/Conflict"
@@ -431,6 +431,40 @@ paths:
           $ref: "#/components/responses/Ok"
         "409":
           $ref: "#/components/responses/Conflict"
+  /api/v1/orders/{id}/delivery-code/rotate:
+    post:
+      tags: [Orders]
+      summary: 订单所属顾客重新生成送达码，旧码立即失效（仅 PostgreSQL）
+      operationId: rotateDeliveryCode
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: 新送达码只在本成功响应返回；旧码失效，幂等缓存和审计均不保存明文
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+              example:
+                code: OK
+                message: 成功
+                data: { orderId: ord_demo, rotated: true, deliveryCode: "654321" }
+                requestId: req_demo
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: 订单状态不可重新生成，或送达码错误次数已耗尽
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+              examples:
+                locked:
+                  value: { code: DELIVERY_CODE_LOCKED, message: 送达码尝试次数耗尽, data: null, requestId: req_demo }
+                state:
+                  value: { code: ORDER_STATE_CONFLICT, message: 当前状态不可操作, data: null, requestId: req_demo }
   /api/v1/merchant/orders:
     get:
       tags: [Merchant]
@@ -560,27 +594,50 @@ paths:
   /api/v1/deliveries/{id}/claim:
     post:
       tags: [Delivery]
-      summary: 跑腿原子抢单
+      summary: 跑腿原子抢单，可传 tripId 追加到本人 open 行程
       operationId: claimDelivery
       security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/Id"
         - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tripId: { type: string, description: 追加到本人 open 的同一业务行程；省略则新建行程 }
       responses:
         "200":
-          $ref: "#/components/responses/Ok"
-        "409":
-          description: 任务已被接走或容量/频道冲突
+          description: 返回 tripId、channel、orderCount、rewardFen 和本次 taskIds
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
+              schema: { $ref: "#/components/schemas/Envelope" }
               example:
-                code: DELIVERY_ALREADY_CLAIMED
-                message: 该配送任务已被接走
-                data: null
-                requestId: req_demo_002
+                code: OK
+                message: 成功
+                data: { tripId: trp_demo, channel: hot_food, orderCount: 1, rewardFen: 150, taskIds: [tsk_demo] }
+                requestId: req_demo
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: 任务已被接走、容量已满、频道不一致或行程状态冲突
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+              examples:
+                alreadyClaimed:
+                  value: { code: DELIVERY_ALREADY_CLAIMED, message: 该配送任务已被接走, data: null, requestId: req_demo }
+                capacity:
+                  value: { code: DELIVERY_CAPACITY_EXCEEDED, message: 超出行程容量, data: null, requestId: req_demo }
+                channel:
+                  value: { code: DELIVERY_CHANNEL_MISMATCH, message: 不能混合业务, data: null, requestId: req_demo }
+                state:
+                  value: { code: ORDER_STATE_CONFLICT, message: 当前状态不可操作, data: null, requestId: req_demo }
   /api/v1/deliveries/trips:
     post:
       tags: [Delivery]
@@ -603,16 +660,29 @@ paths:
                   minItems: 1
                   maxItems: 5
                   items: { type: string }
-                tripId: { type: string }
+                tripId: { type: string, description: 追加到本人 open 的同一业务行程 }
       responses:
         "200":
           $ref: "#/components/responses/Ok"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "409":
-          $ref: "#/components/responses/Conflict"
+          description: 任务已被接走、容量已满或频道不一致
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+              examples:
+                capacity:
+                  value: { code: DELIVERY_CAPACITY_EXCEEDED, message: 超出行程容量, data: null, requestId: req_demo }
+                channel:
+                  value: { code: DELIVERY_CHANNEL_MISMATCH, message: 不能混合业务, data: null, requestId: req_demo }
+                state:
+                  value: { code: ORDER_STATE_CONFLICT, message: 当前状态不可操作, data: null, requestId: req_demo }
   /api/v1/deliveries/{id}/pickup:
     post:
       tags: [Delivery]
-      summary: 已领取者核验取餐
+      summary: 已领取者核验门店取餐码
       operationId: pickupDelivery
       security:
         - bearerAuth: []
@@ -632,6 +702,11 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Ok"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/v1/deliveries/{id}/depart:
     post:
       tags: [Delivery]
@@ -644,12 +719,15 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Ok"
-        "409":
-          $ref: "#/components/responses/Conflict"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/v1/deliveries/{id}/exception:
     post:
       tags: [Delivery]
-      summary: PG 跑腿报告异常，转人工审核
+      summary: PG 跑腿报告异常，任务和行程转人工审核
       operationId: reportDeliveryException
       security: [{ bearerAuth: [] }]
       parameters:
@@ -667,8 +745,11 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Ok"
-        "409":
-          $ref: "#/components/responses/Conflict"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/v1/deliveries/{id}/items/{itemId}/complete:
     post:
       tags: [Delivery]
@@ -691,12 +772,39 @@ paths:
               type: object
               required: [deliveryCode]
               properties:
-                deliveryCode: { type: string }
+                deliveryCode: { type: string, pattern: '^[0-9]{6}$' }
       responses:
         "200":
-          $ref: "#/components/responses/Ok"
+          description: 一次正确送达码完成同一主订单全部明细；跨店只做一次顾客交付
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+              example:
+                code: OK
+                message: 成功
+                data: { taskId: tsk_demo, status: delivered }
+                requestId: req_demo
         "400":
-          $ref: "#/components/responses/BadRequest"
+          description: 送达码错误；错误次数已记入审计，同键重放不重复计数
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+              examples:
+                invalidCode:
+                  value: { code: DELIVERY_CODE_INVALID, message: 送达码核验失败, data: null, requestId: req_demo }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: 尚未取齐、重复送达或错误次数耗尽
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+              examples:
+                locked:
+                  value: { code: DELIVERY_CODE_LOCKED, message: 送达码尝试次数耗尽, data: null, requestId: req_demo }
+                state:
+                  value: { code: ORDER_STATE_CONFLICT, message: 尚未取齐或已交付, data: null, requestId: req_demo }
   /api/v1/admin/membership/purchases:
     get:
       tags: [Admin]
@@ -834,6 +942,46 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Ok"
+  /api/v1/admin/deliveries/{id}/resume:
+    post:
+      tags: [Admin]
+      summary: 管理员恢复异常配送任务，记录原因与审计；错码锁定同时重置
+      operationId: resumeDeliveryTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 300 }
+      responses:
+        "200":
+          description: 返回恢复后的任务状态；codeReset 表示已重置送达码错误次数窗口，tripStatus 为当前行程状态
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+              example:
+                code: OK
+                message: 成功
+                data: { taskId: tsk_demo, status: picked_up, codeReset: false, tripStatus: locked }
+                requestId: req_demo
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: 任务或行程不在异常状态，或取消/已完成任务不可恢复
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+              example: { code: ORDER_STATE_CONFLICT, message: 当前状态不可操作, data: null, requestId: req_demo }
   /api/v1/webhooks/wechatpay:
     post:
       tags: [Mock]
@@ -2051,6 +2199,7 @@ components:
             - DELIVERY_CAPACITY_EXCEEDED
             - DELIVERY_CHANNEL_MISMATCH
             - DELIVERY_CODE_INVALID
+            - DELIVERY_CODE_LOCKED
             - FORBIDDEN
             - RATE_LIMITED
             - UNAUTHORIZED

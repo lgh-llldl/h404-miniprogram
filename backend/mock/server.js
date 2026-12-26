@@ -266,8 +266,10 @@ function publicOrder(order, auth) {
 }
 
 function maybeOpenDelivery(order, requestId) {
+  const expected = new Set(order.items.map((item) => item.merchantId));
   const rows = [...state.merchantOrders.values()].filter((row) => row.orderId === order.orderId);
-  if (!rows.length) return;
+  if (!expected.size || rows.length < expected.size ||
+      [...expected].some((merchantId) => !rows.some((row) => row.merchantId === merchantId))) return;
   if (rows.some((row) => row.kitchenStatus === "pending" || row.kitchenStatus === "rejected")) return;
   if ([...state.tasks.values()].some((task) => task.orderId === order.orderId && task.status !== "cancelled")) return;
   const task = {
@@ -922,19 +924,24 @@ async function handle(req, res) {
       const item = task.items.find((row) => row.itemId === completeMatch[2]);
       const order = state.orders.get(task.orderId);
       if (!item) return { status: 404, body: envelope("NOT_FOUND", "配送明细不存在", null, requestId) };
+      if (!["picked_up","delivering"].includes(task.status) ||
+          task.items.some(row => row.pickupStatus !== "picked_up" || row.dropoffStatus !== "pending"))
+        return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "尚未取齐或已交付", null, requestId) };
       if (!order || body.deliveryCode !== order.deliveryCode) {
         return { status: 400, body: envelope("DELIVERY_CODE_INVALID", "送达码无效", null, requestId) };
       }
-      item.dropoffStatus = "delivered";
-      emit({
-        eventId: id("evt"),
-        eventType: "delivery.item_delivered",
-        aggregateType: "delivery_item",
-        aggregateId: item.itemId,
-        aggregateVersion: 1,
-        requestId,
-        data: { taskId: task.taskId, itemId: item.itemId, orderId: order.orderId }
-      });
+      for (const item of task.items) {
+        item.dropoffStatus = "delivered";
+        emit({
+          eventId: id("evt"),
+          eventType: "delivery.item_delivered",
+          aggregateType: "delivery_item",
+          aggregateId: item.itemId,
+          aggregateVersion: 1,
+          requestId,
+          data: { taskId: task.taskId, itemId: item.itemId, orderId: order.orderId }
+        });
+      }
       if (task.items.every((row) => row.dropoffStatus === "delivered")) {
         task.status = "delivered";
         service.noodles(order, "consume");

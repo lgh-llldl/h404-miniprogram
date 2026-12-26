@@ -1,6 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
 const {
   fixture,
   basket,
@@ -262,4 +263,172 @@ test("A06-2 refund and completion serialize on the parent", async (t) => {
   assert.equal(state.fulfillment_status, done ? "delivered" : "ready");
   assert.equal(state.postings, done ? 1 : 0);
   assert.equal(state.events, state.postings);
+});
+
+async function refund(api, o) {
+  const reason = "cancel test";
+  const { refundId } = await api(buyer, "/orders/" + o.id + "/refund", { reason });
+  await api(admin, "/admin/refunds/" + refundId + "/approve", { reason });
+}
+async function deliver(api, o, picked = false) {
+  if (!picked) {
+    await o.ready(o.stores[0]);
+    await o.pickup(o.stores[0]);
+  }
+  const { items } = await api(runner, o.path);
+  const path = o.path + "/items/" + items[0].itemId + "/complete";
+  for (const status of [200,409]) await api(runner,path,{deliveryCode:o.deliveryCode},status);
+}
+test("B01 pre-lock refund leaves one payable", async t => {
+  const { api, db, order } = await setup(t);
+  const a = await order(), b = await order();
+  await api(runner,trips,{taskIds:[a.task,b.task]});
+  await refund(api,a);
+  await deliver(api,b);
+  assert.deepEqual(await db.one("SELECT status, (SELECT count(*)::int FROM settlement_entries WHERE settlement_key LIKE 'trip:runner_payable:%' AND amount_fen=150) AS paid FROM runner_trips"),{status:"completed",paid:1});
+});
+test("B01 empty open trip closes without payable",async t=>{
+ const {api,order,db}=await setup(t);
+ const a=await order(),b=await order();
+ await api(runner,trips,{taskIds:[a.task,b.task]});
+ await refund(api,a);await refund(api,b);
+ assert.equal((await db.one("SELECT status FROM runner_trips")).status,"cancelled");
+ assert.equal(await db.one("SELECT * FROM settlement_entries WHERE entry_type='runner_payable'"),null);
+});
+
+test("M02 lost response, retry and owner rotation after API restart",async t=>{
+ const {api,db,restart,login,picked}=await setup(t);
+ const {quoteId}=await api(buyer,"/checkout/quote",basket(hot));
+ const create=()=>api(buyer,"/orders",{quoteId,agreed:true},200,"POST","lost");
+ const original=await create();
+ await restart();
+ const retry=await create();
+ assert.equal(retry.orderId,original.orderId);
+ assert.equal(retry.deliveryCode,undefined);
+ const path="/orders/"+retry.orderId+"/delivery-code/rotate";
+ await api(null,path,{},401);
+ for(const actor of [runner,admin,"mock-merchant-mer_hot_a",(await login("another")).token]) await api(actor,path,{},403);
+ const rotate=()=>api(buyer,path,{},200,"POST","rotate");
+ const fresh=await rotate();
+ assert.match(fresh.deliveryCode,/^\d{6}$/);
+ assert.notEqual(fresh.deliveryCode,original.deliveryCode);
+ assert.equal((await rotate()).deliveryCode,undefined);
+ const o=await picked();
+ await api(runner,o.finish,{deliveryCode:"000000"},400);
+ const next=await api(buyer,"/orders/"+o.id+"/delivery-code/rotate",{});
+ await api(runner,o.finish,{deliveryCode:o.deliveryCode},400);
+ await restart();
+ await api(runner,o.finish,{deliveryCode:next.deliveryCode});
+ for (const table of ["idempotency_keys","outbox_events","orders","audit_logs"])
+ assert.equal(await db.one("SELECT 1 FROM "+table+" x WHERE to_jsonb(x)::text LIKE $1 LIMIT 1",['%"'+next.deliveryCode+'"%']),null);
+ assert.deepEqual(await db.one("SELECT count(*) FILTER(WHERE action='delivery.invalid_code')::int errors,count(*) FILTER(WHERE action='delivery.rotate')::int rotations FROM audit_logs"),{errors:2,rotations:2});
+});
+
+for(const mode of ["assigned","picked_up","delivering","cancel"]) test("M04 exception review "+mode,async t=>{
+ const {api,db,order,picked}=await setup(t);
+ const o=mode==="assigned"?await order():await picked();
+ if(mode==="assigned") await api(runner,o.path+"/claim",{});
+ if(mode==="delivering") await api(runner,o.path+"/depart",{});
+ await api(runner,o.path+"/exception",{reason:"联系中断"});
+ const path="/admin"+o.path+"/resume",body={reason:"已联系顾客"};
+ await api(runner,path,body,403);
+ await api(admin,path,{},400);
+ if(mode==="cancel"){
+ await refund(api,o);
+ await api(admin,path,body,409);
+ assert.equal((await db.one("SELECT status FROM delivery_tasks")).status,"cancelled");
+ }else{
+ assert.equal((await api(admin,path,body)).status,mode);
+ await api(admin,path,body,409);
+ assert.equal((await db.one("SELECT summary FROM audit_logs WHERE action='delivery.resume'")).summary,body.reason);
+ await deliver(api,o,mode!=="assigned");
+ assert.equal((await db.one("SELECT status FROM runner_trips")).status,"completed");
+ }
+ assert.equal((await db.many("SELECT * FROM settlement_entries WHERE entry_type='runner_payable'")).length,mode==="cancel"?0:1);
+});
+
+for(const mode of ["four","three","channel","pickup"]) test("M03 concurrent append "+mode,async t=>{
+ const {api,db,order}=await setup(t);
+ const n=mode==="four"?4:mode==="three"?3:1,size=mode==="three"?2:1;
+ const all=[];
+ for(let i=0;i<n+2*size;i++) all.push(await order(mode==="channel"&&i===n+size?shop:hot));
+ const ids=all.map(o=>o.task);
+ const {tripId}=await api(runner,trips,{taskIds:ids.slice(0,n)});
+ const append=i=>api(runner,trips,{taskIds:ids.slice(i,i+size),tripId},[200,409]);
+ const first=all[0],race=mode==="pickup";
+ if(race)await first.ready(first.stores[0]);
+ const results=await Promise.all([append(n),race?first.pickup(first.stores[0]):append(n+size)]);
+ if(!race)assert.equal(results.filter(Boolean).length,1);
+ if(mode==="channel")assert.ok(results[0]);
+ const count=n+(results[0]||!race?size:0);
+ if(race)await api(runner,all.at(-1).path+"/claim",{tripId},409);
+ const tasks=await db.many("SELECT id,channel FROM delivery_tasks WHERE trip_id=$1",[tripId]);
+ assert.equal(tasks.length,count);
+ assert.ok(tasks.every(row=>row.channel===hot));
+ const tier=await db.one("SELECT reward_fen,pricing_revision FROM runner_trip_fee_tiers WHERE order_count=$1 AND channel=$2 ORDER BY pricing_revision DESC LIMIT 1",[count,hot]);
+ assert.deepEqual(await db.one("SELECT order_count,reward_fen,pricing_revision FROM runner_trips"),{order_count:count,...tier});
+ assert.equal((await db.many("SELECT event_id FROM outbox_events WHERE event_type='delivery.claimed'")).length,count);
+ for(const o of all)if(tasks.some(row=>row.id===o.task))await deliver(api,o,race&&o===first);
+ assert.deepEqual(await db.many("SELECT amount_fen::int FROM settlement_entries WHERE entry_type='runner_payable'"),[{amount_fen:Number(tier.reward_fen)}]);
+});
+
+test("M04 locked delivery code recovers through audited resume",async t=>{
+ const {api,db,picked}=await setup(t);
+ const o=await picked();
+ for(const key of ["x1","x2","x3","x4","x5"])
+ await api(runner,o.finish,{deliveryCode:"000000"},400,"POST",key);
+ await api(runner,o.finish,{deliveryCode:o.deliveryCode},409);
+ await api(runner,o.path+"/exception",{reason:"联系中断"});
+ await api(admin,"/admin"+o.path+"/resume",{reason:"已重新联系顾客"});
+ const {deliveryCode}=await api(buyer,"/orders/"+o.id+"/delivery-code/rotate",{});
+ assert.notEqual(deliveryCode,o.deliveryCode);
+ await api(runner,o.finish,{deliveryCode});
+ assert.equal((await db.one("SELECT status FROM runner_trips")).status,"completed");
+ assert.equal((await db.many("SELECT * FROM settlement_entries WHERE entry_type='runner_payable'")).length,1);
+ assert.deepEqual(await db.one("SELECT after_diff->>'codeReset' AS reset FROM audit_logs WHERE action='delivery.resume'"),{reset:"true"});
+ assert.equal(await db.one("SELECT 1 FROM idempotency_keys WHERE response_body::text LIKE $1 LIMIT 1",["%"+deliveryCode+"%"]),null);
+});
+
+for (const backend of ["Mock","PG"]) test("M01 two-store HTTP contract "+backend,async t=>{
+ let api;
+ if(backend==="PG")({api}=await setup(t));
+ else{
+ const server=await require("../../mock/server").start(0);
+ t.after(()=>server.close());
+ api=async(token,path,body,status=200)=>{
+ const response=await fetch("http://127.0.0.1:"+server.address().port+"/api/v1"+path,{method:body?"POST":"GET",headers:{"content-type":"application/json",authorization:"Bearer "+token,"idempotency-key":randomUUID()},body:JSON.stringify(body)});
+ const result=await response.json();
+ assert.equal(response.status,status,path+result.code);
+ return result.data;
+ };
+ }
+ const {quoteId}=await api(buyer,"/checkout/quote",basket(hot,true));
+ const created=await api(buyer,"/orders",{quoteId,agreed:true});
+ const orderPath="/orders/"+created.orderId;
+ const {paymentId}=await api(buyer,orderPath+"/pay",{payChannel:"wechat_mock"});
+ await api(buyer,"/mock/payments/"+paymentId+"/succeed",{});
+ const stores=(await api(admin,orderPath)).merchantOrders;
+ assert.equal(stores.length,2);
+ for(const m of stores){
+ const token="mock-merchant-"+m.merchantId;
+ const p="/merchant/orders/"+m.merchantOrderId;
+ if(m.kitchenStatus==="pending")await api(token,p+"/accept",{});
+ await api(token,p+"/ready",{});
+ }
+ const {items:[task]}=await api(runner,"/deliveries/available");
+ const path="/deliveries/"+task.taskId;
+ await api(runner,path+"/claim",{});
+ const items=(backend==="PG"?await api(runner,path):(await api(runner,orderPath)).task).items;
+ assert.equal(items.length,2);
+ const code={deliveryCode:created.deliveryCode??(await api(buyer,orderPath)).deliveryCode};
+ const finish=(i,status)=>api(runner,path+"/items/"+items[i].itemId+"/complete",code,status);
+ for(const [index,m] of stores.entries()){
+ const token="mock-merchant-"+m.merchantId;
+ const store=(await api(token,"/merchant/orders")).items.find(x=>x.merchantOrderId===m.merchantOrderId);
+ await api(runner,path+"/pickup",{merchantOrderId:m.merchantOrderId,pickupCode:store.pickupCode});
+ if(!index)await finish(0,409);
+ }
+ assert.equal((await finish(0,200)).status,"delivered");
+ await finish(1,409);
+ assert.equal((await api(buyer,orderPath)).fulfillmentStatus,"delivered");
 });

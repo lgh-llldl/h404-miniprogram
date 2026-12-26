@@ -330,7 +330,7 @@ test("A11 重复迁移与校验和漂移拒绝", async (t) => {
   const { migrateTest } = require("../../deploy/deploy");
   const { check } = require("../../deploy/probes");
   const first = await migrateTest(pool);
-  assert.equal(first.length, 20);
+  assert.equal(first.length, 21);
   assert.ok(first.every((r) => r.status === "migrated"));
   assert.ok((await migrateTest(pool)).every((r) => r.status === "applied"));
   await pool.query(

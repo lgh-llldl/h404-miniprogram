@@ -372,7 +372,8 @@ async function route(db, method, path, b, a, token, requestId, authorizedWrite, 
   const post = method === "POST",
     read = method === "GET";
   if (post && ["/auth/wechat", "/auth/workbench"].includes(path)) return login(db, path, b, a, token);
-  if (post && path.startsWith("/deliveries/")) return require("./pg_delivery")(path,b,a,requestId,authorizedWrite);
+  if (post && (path.startsWith("/deliveries/") ||
+      /^\/(orders\/[^/]+\/delivery-code\/rotate|admin\/deliveries\/[^/]+\/resume)$/.test(path))) return require("./pg_delivery")(path,b,a,requestId,authorizedWrite);
   const config = path.match(/^\/admin\/config\/([^/]+)$/);
   if ((read || method === "PATCH") && config) {
     if (!a) fail("UNAUTHORIZED", "未登录", 401);

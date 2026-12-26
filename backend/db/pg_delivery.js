@@ -1,6 +1,6 @@
 "use strict";
 
-const { randomUUID, createHash } = require("node:crypto");
+const { randomUUID, randomInt, createHash } = require("node:crypto");
 const { fail } = require("../mock/lib/quote");
 const conflict = () => fail("ORDER_STATE_CONFLICT", "当前状态不可操作");
 const denied = () => fail("FORBIDDEN", "无权操作配送任务", 403);
@@ -29,6 +29,17 @@ async function parents(tx, ids, a) {
       conflict();
   }
   return rows;
+}
+
+async function invalidAttempts(tx, id) {
+  const { n } = await tx.one(
+    `SELECT count(*)::int n FROM audit_logs a WHERE a.business_id=$1
+      AND a.action='delivery.invalid_code' AND a.created_at > coalesce((
+        SELECT max(r.created_at) FROM audit_logs r WHERE r.business_id=$1
+        AND r.action='delivery.resume' AND r.after_diff->>'codeReset'='true'),'-infinity'::timestamptz)`,
+    [id],
+  );
+  return n;
 }
 
 async function claim(tx, a, ids, tripId) {
@@ -233,10 +244,7 @@ async function advance(tx, a, taskId, action, itemId, b, requestId) {
     )
   )
     conflict();
-  const { n } = await tx.one(
-    "SELECT count(*)::int n FROM audit_logs WHERE business_id=$1 AND action='delivery.invalid_code'",
-    [o.id],
-  );
+  const n = await invalidAttempts(tx, o.id);
   if (n >= 5)
     return {
       error: {
@@ -270,14 +278,59 @@ async function advance(tx, a, taskId, action, itemId, b, requestId) {
   await setOrder("delivered");
   await tx.query(
     `UPDATE runner_trips SET status='completed',${bump} WHERE id=$1 AND status='locked'
-    AND NOT EXISTS(SELECT FROM delivery_tasks WHERE trip_id=$1 AND status<>'delivered')`,
+    AND NOT EXISTS(SELECT FROM delivery_tasks WHERE trip_id=$1 AND status NOT IN ('delivered','cancelled'))`,
     [trip.id],
   );
   return { taskId, status: task.status };
 }
 
+async function rotate(tx,a,id,requestId) {
+  const o = await tx.one("SELECT * FROM orders WHERE id=$1 AND customer_id=$2 FOR UPDATE",[id,a.userId]);
+  if(!o) denied();
+  if(!["unpaid","paid","partially_refunded"].includes(o.payment_status) ||
+     !["pending_payment","paid","preparing","ready","delivering"].includes(o.fulfillment_status)) conflict();
+  if(await invalidAttempts(tx,id)>=5)
+    fail("DELIVERY_CODE_LOCKED","送达码尝试次数耗尽",409);
+  let deliveryCode,hash;
+  do {
+    deliveryCode=String(randomInt(100000,1000000));
+    hash=createHash("sha256").update(deliveryCode+":"+id).digest("hex");
+  } while(hash===o.delivery_code_hash);
+  await tx.query(`UPDATE orders SET delivery_code_hash=$2,${bump} WHERE id=$1`,[id,hash]);
+  await tx.query(`INSERT INTO audit_logs(id,actor_id,action,business_id,summary,request_id)
+    VALUES(gen_random_uuid(),$1,'delivery.rotate',$2,'顾客重新生成送达码',$3)`,[a.userId,id,requestId]);
+  return {orderId:id,rotated:true,deliveryCode};
+}
+
+async function resume(tx,a,id,reason,requestId) {
+  if(typeof reason!=="string" || !reason.trim() || reason.length>300) invalid();
+  const [o]=await parents(tx,[id],a);
+  const trip=await tx.one("SELECT * FROM runner_trips WHERE id=$1 FOR UPDATE",[o.trip_id]);
+  const task=await tx.one("SELECT * FROM delivery_tasks WHERE id=$1 FOR UPDATE",[id]);
+  if(trip?.status!=="exception" || task.status!=="exception" || trip.locked_tasks?.[id]!==o.id) conflict();
+  const codeReset=(await invalidAttempts(tx,o.id))>=5;
+  const status=o.fulfillment_status==="delivering"?"delivering":task.picked_up_at?"picked_up":"assigned";
+  await tx.query(`UPDATE delivery_tasks SET status=$2,${bump} WHERE id=$1`,[id,status]);
+  await tx.query(`INSERT INTO audit_logs(id,actor_id,action,business_id,summary,request_id,after_diff)
+    VALUES(gen_random_uuid(),$1,'delivery.resume',$2,$3,$4,$5)`,[a.userId,o.id,reason.trim(),requestId,{taskId:id,tripId:trip.id,status,codeReset}]);
+  // A07 rechecks the original frozen task set. Refund differences stay in review.
+  await tx.query("SELECT set_config('h404.resume_trip',$1,true)",[trip.id]);
+  await tx.query(`UPDATE runner_trips SET status='locked',${bump} WHERE id=$1
+    AND NOT EXISTS(SELECT FROM delivery_tasks WHERE trip_id=$1 AND status='exception')`,[trip.id]);
+  const tripStatus=(await tx.one("SELECT status FROM runner_trips WHERE id=$1",[trip.id])).status;
+  return {taskId:id,status,codeReset,tripStatus};
+}
+
 module.exports = async function deliveryRequest(path, b, a, requestId, write) {
   if (!a) fail("UNAUTHORIZED", "未登录", 401);
+  if(path.startsWith("/orders/")) {
+    if(a.role!=="customer") denied();
+    return write(tx=>rotate(tx,a,path.split("/")[2],requestId));
+  }
+  if(path.startsWith("/admin/")) {
+    if(a.role!=="admin") denied();
+    return write(tx=>resume(tx,a,path.split("/")[3],b.reason,requestId));
+  }
   if (a.role !== "runner") denied();
   const match = path.match(
     /^\/deliveries\/([^/]+)\/(claim|pickup|depart|exception|items\/([^/]+)\/complete)$/,

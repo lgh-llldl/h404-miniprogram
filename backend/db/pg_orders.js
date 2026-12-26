@@ -1255,7 +1255,8 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
           await finishIdempotency(tx,a.userId,key,status,envelope(code,message,null,requestId));
           return data;
         }
-        await finishIdempotency(tx,a.userId,key,200,envelope("OK","成功",data,requestId));
+        const cached = path.endsWith("/delivery-code/rotate") ? {orderId:data.orderId,rotated:true} : data;
+        await finishIdempotency(tx,a.userId,key,200,envelope("OK","成功",cached,requestId));
         return data;
       }), channel),
     ...lifecycle(db, adapter, applyReceipt),
