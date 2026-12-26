@@ -1213,7 +1213,25 @@ async function start(port, options = {}) {
   }
   if (port === 0) state = createState();
   if (persistence && typeof persistence.init === "function") await persistence.init();
+  // PG mock binds to loopback only. Ignore forwarded IP headers.
+  const limit = Number(process.env.H404_PG_REQUESTS_PER_MINUTE ?? 60000);
+  if (pool && (!Number.isSafeInteger(limit) || limit < 1)) throw Error("INVALID_RATE_LIMIT");
+  const windows = new Map();
   const server = http.createServer((req, res) => {
+    if (pool) {
+      const ip = req.socket.remoteAddress;
+      const now = performance.now();
+      let bucket = windows.get(ip);
+      if (!bucket || now >= bucket.until) {
+        for (const [key, value] of windows) if (now >= value.until) windows.delete(key);
+        bucket = { count: 0, until: now + 60000 };
+        windows.set(ip, bucket);
+      }
+      if (++bucket.count > limit) {
+        res.setHeader("Retry-After", Math.ceil((bucket.until - now) / 1000));
+        return send(res, 429, envelope("RATE_LIMITED", "请求过于频繁", null, requestIdOf(req)));
+      }
+    }
     handle(req, res).catch((err) => {
       if (res.headersSent) res.destroy();
       else send(res, 500, envelope("INTERNAL", "服务异常", null, requestIdOf(req)));

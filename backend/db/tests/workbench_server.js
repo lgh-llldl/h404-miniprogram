@@ -6,7 +6,7 @@ const { fork } = require("node:child_process");
 const { once } = require("node:events");
 const { randomUUID } = require("node:crypto");
 const { isolated } = require("./isolated");
-async function setup(t, initial = "1", initialApp, beforeIdentity = false) {
+async function setup(t, initial = "1", initialApp, beforeIdentity = false, serviceEnv = {}) {
   const { db, schema, pool } = await isolated(t, { empty: beforeIdentity });
   if (beforeIdentity) for (const file of (await require("../migrate").filesIn()).slice(0,8)) await db.query(file.sql);
   let child, port;
@@ -22,6 +22,7 @@ async function setup(t, initial = "1", initialApp, beforeIdentity = false) {
     child = fork(require.resolve("./a05_process"), [schema], {
       env: {
         ...process.env,
+        ...serviceEnv,
         H404_WECHAT_LOGIN_MODE: mode,
         H404_WECHAT_APP_SECRET: "",
         H404_WECHAT_APP_ID: app,
@@ -50,6 +51,7 @@ async function setup(t, initial = "1", initialApp, beforeIdentity = false) {
   }
   return {
     api,
+    pid: () => child.pid, schema, pool,
     db,
     restart,
     url: () => "http://127.0.0.1:" + port + "/api/v1",

@@ -176,7 +176,7 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
     return row;
   }
 
-  async function purchase(tx, user, { channel, passId, agreed }, orderId) {
+  async function purchase(tx, user, { channel, passId, agreed }, orderId, snapshot) {
     const plan = plans[channel];
     if (typeof channel !== "string" || !Object.hasOwn(plans, channel) || (passId && passId !== plan.passId))
       fail("CHANNEL_MISMATCH", "月卡与业务不符", 400);
@@ -184,7 +184,7 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
     if ((await context(tx, user, channel)).member) fail("MEMBER_ALREADY_ACTIVE", "有效期内禁止重复购买");
     if (await tx.one(`SELECT id FROM membership_purchases WHERE user_id=$1 AND channel=$2
       AND payment_status IN ('unpaid','refund_pending')`, [user, channel])) fail("PAYMENT_PENDING", "已有待付款或售后申请");
-    const row = await require("./pg_admin").plan(tx,await enabledPlan(tx, channel));
+    const row = await require("./pg_admin").plan(tx, await enabledPlan(tx, channel), snapshot);
     const p = await tx.one(`INSERT INTO membership_purchases
       (id,purchase_no,user_id,plan_id,channel,price_fen,payment_status,membership_status,rule_version,order_id,agreed_at,benefit_snapshot)
       VALUES ($1,$2,$3,$4,$5,$6,'unpaid','pending_payment',$7,$8,now(),$9) RETURNING *`,
