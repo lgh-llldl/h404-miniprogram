@@ -457,10 +457,16 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
         WHERE business_type='merchant_order' AND status='pending'
         AND stage IN ('closed','sold_out','capacity','timeout','rejected')
         AND business_id IN (SELECT id FROM merchant_orders WHERE order_id=$1)`, [r.order_id]);
+      // Serialize cancellations and first pickup even while the trip is open.
+      await tx.query(`SELECT id FROM runner_trips WHERE id IN
+        (SELECT trip_id FROM delivery_tasks WHERE order_id=$1) FOR UPDATE`, [r.order_id]);
       await tx.query(`UPDATE runner_trips SET status='exception',updated_at=now(),version=version+1
         WHERE status='locked' AND id IN (SELECT trip_id FROM delivery_tasks WHERE order_id=$1)`, [r.order_id]);
       await tx.query(`UPDATE delivery_tasks SET status='cancelled',updated_at=now(),version=version+1
         WHERE order_id=$1 AND status IN ('unassigned','assigned','picked_up','delivering','exception')`, [r.order_id]);
+      await tx.query(`UPDATE runner_trips t SET status='cancelled',updated_at=now(),version=version+1
+        WHERE status='open' AND id IN (SELECT trip_id FROM delivery_tasks WHERE order_id=$1)
+        AND NOT EXISTS (SELECT FROM delivery_tasks WHERE trip_id=t.id AND status<>'cancelled')`, [r.order_id]);
       if (!provided) await settle(tx, r.order_id, "release", requestId);
     }
     return notifyRefund(tx, done, requestId);

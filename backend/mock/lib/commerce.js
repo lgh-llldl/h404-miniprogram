@@ -14,7 +14,7 @@ function signature(receipt) {
 
 const SESSION_MS = 5 * 60000;
 const iso = ms => new Date(ms).toISOString();
-function commerce(state, { id, emit, releasePaidOrder, requestId }) {
+function commerce(state, { id, emit, releasePaidOrder, refundDelivery, requestId }) {
   function event(eventType, aggregateType, aggregateId, aggregateVersion, data) {
     emit({ eventId: id("evt"), eventType, aggregateType, aggregateId, aggregateVersion, requestId, data });
   }
@@ -333,7 +333,7 @@ function commerce(state, { id, emit, releasePaidOrder, requestId }) {
       if (row.orderId === order.orderId && row.kitchenStatus !== "ready") row.kitchenStatus = "cancelled";
     }
     for (const task of state.tasks.values()) {
-      if (task.orderId === order.orderId && task.status !== "delivered") task.status = "cancelled";
+      if (task.orderId === order.orderId) refundDelivery(task);
     }
     noodles(order, "release");
     if (order.fulfillmentStatus !== "delivered") order.fulfillmentStatus = "cancelled";

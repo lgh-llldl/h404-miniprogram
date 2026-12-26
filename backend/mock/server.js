@@ -174,7 +174,7 @@ function emit(event) {
 function transaction(fn) {
   const before = {};
   for (const key of ["quotes", "orders", "payments", "memberships", "membershipPurchases",
-    "entitlements", "merchantOrders", "tasks", "refunds"]) before[key] = state[key];
+    "entitlements", "merchantOrders", "tasks", "trips", "refunds"]) before[key] = state[key];
   Object.assign(state, structuredClone(before));
   state.staged = [];
   try {
@@ -266,8 +266,10 @@ function publicOrder(order, auth) {
 }
 
 function maybeOpenDelivery(order, requestId) {
+  const expected = new Set(order.items.map((item) => item.merchantId));
   const rows = [...state.merchantOrders.values()].filter((row) => row.orderId === order.orderId);
-  if (!rows.length) return;
+  if (!expected.size || rows.length < expected.size ||
+      [...expected].some((merchantId) => !rows.some((row) => row.merchantId === merchantId))) return;
   if (rows.some((row) => row.kitchenStatus === "pending" || row.kitchenStatus === "rejected")) return;
   if ([...state.tasks.values()].some((task) => task.orderId === order.orderId && task.status !== "cancelled")) return;
   const task = {
@@ -421,6 +423,50 @@ function releasePaidOrder(order, payment, requestId) {
   return { duplicated: false };
 }
 
+function activeTripTasks(trip) {
+  return [...state.tasks.values()].filter(task => task.tripId === trip.tripId && task.status !== "cancelled");
+}
+
+function quoteOpenTrip(trip) {
+  const tasks = activeTripTasks(trip);
+  trip.orderCount = new Set(tasks.map(task => task.orderId)).size;
+  if (trip.orderCount) trip.rewardFen = PRICING[trip.channel].tripFeeFen[trip.orderCount];
+  else trip.status = "cancelled";
+}
+
+function refundDelivery(task) {
+  // A completed handoff stays visible while the rest of a locked trip is under review.
+  if (task.status !== "delivered") task.status = "cancelled";
+  const trip = state.trips.get(task.tripId);
+  if (!trip || !["open", "locked"].includes(trip.status)) return;
+  if (trip.status === "open") quoteOpenTrip(trip);
+  else trip.status = "exception";
+  trip.version += 1;
+}
+
+function listRunnerTrips(runnerId) {
+  const trips = new Map();
+  for (const { tripId, runnerId: owner, channel, status, orderCount, rewardFen } of state.trips.values()) {
+    if (owner === runnerId && ["open", "locked", "exception"].includes(status)) {
+      trips.set(tripId, { tripId, channel, status, orderCount, rewardFen, tasks: [] });
+    }
+  }
+  for (const { tripId, runnerId: owner, taskId, orderId, status, items } of state.tasks.values()) {
+    const trip = trips.get(tripId);
+    if (!trip || owner !== runnerId || status === "cancelled") continue;
+    const task = { taskId, orderId, status, pickedStores: [], pendingStores: [] };
+    for (const { itemId, merchantOrderId, pickupStatus } of items) {
+      if (!["picked_up", "pending"].includes(pickupStatus)) continue;
+      const { merchantId } = state.merchantOrders.get(merchantOrderId);
+      const merchantName = state.merchants[merchantId].name;
+      const stores = pickupStatus === "picked_up" ? task.pickedStores : task.pendingStores;
+      stores.push({ itemId, merchantOrderId, merchantId, merchantName, pickupStatus });
+    }
+    trip.tasks.push(task);
+  }
+  return { items: [...trips.values()] };
+}
+
 function claimTasks(auth, taskIds, tripId, requestId) {
   if (!Array.isArray(taskIds) || !taskIds.length) {
     return { status: 400, body: envelope("VALIDATION_ERROR", "taskIds 不能为空", null, requestId) };
@@ -443,6 +489,9 @@ function claimTasks(auth, taskIds, tripId, requestId) {
   if (trip) {
     if (trip.runnerId !== auth.runnerId) {
       return { status: 403, body: envelope("FORBIDDEN", "不能操作他人行程", null, requestId) };
+    }
+    if (trip.status !== "open") {
+      return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "行程不可追加", null, requestId) };
     }
     if (trip.channel !== channel) {
       return { status: 409, body: envelope("DELIVERY_CHANNEL_MISMATCH", "禁止混合热食与小卖部", null, requestId) };
@@ -469,8 +518,7 @@ function claimTasks(auth, taskIds, tripId, requestId) {
     task.claimedAt = nowIso();
     task.version += 1;
   });
-  trip.orderCount += tasks.length;
-  trip.rewardFen = PRICING[channel].tripFeeFen[trip.orderCount];
+  quoteOpenTrip(trip);
   trip.version += 1;
   tasks.forEach((task) => {
     emit({
@@ -552,7 +600,7 @@ async function handle(req, res) {
     if (path.startsWith("/api/v1/")) {
       try {
         const data = await persistence.authRoute(method,path.slice(7),body,req.pgAuth,token,requestId,
-          req.headers["idempotency-key"],hashText(JSON.stringify([method,req.url,body])));
+          req.headers["idempotency-key"],hashText(JSON.stringify([method,req.url,body])),url.searchParams.get("channel"));
         if (data !== undefined) return send(res,200,envelope("OK","成功",data,requestId));
       } catch (err) {
         if (persistenceFailure(res,requestId,err)) return;
@@ -701,7 +749,12 @@ async function handle(req, res) {
     if (await persistenceRoute(req, res, requestId, url, body)) return;
     return send(res, 404, envelope("NOT_FOUND", "PostgreSQL 模式未开放该接口", null, requestId));
   }
-  const service = commerce(state, { id, emit, releasePaidOrder, requestId });
+  if (method === "GET" && path === "/api/v1/deliveries/trips") {
+    const auth = requireAuth(req, res, requestId, ["runner"]);
+    if (!auth) return;
+    return send(res, 200, envelope("OK", "成功", listRunnerTrips(auth.runnerId), requestId));
+  }
+  const service = commerce(state, { id, emit, releasePaidOrder, refundDelivery, requestId });
   service.expire();
   if (commerceRoute(req, res, requestId, url, body, service)) return;
 
@@ -892,6 +945,15 @@ async function handle(req, res) {
       if (!item || !merchantOrder || merchantOrder.pickupCode !== body.pickupCode) {
         return { status: 400, body: envelope("VALIDATION_ERROR", "取餐码无效", null, requestId) };
       }
+      if (task.status !== "assigned" || item.pickupStatus !== "pending" || merchantOrder.kitchenStatus !== "ready") {
+        return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "当前状态不可取餐", null, requestId) };
+      }
+      const trip = state.trips.get(task.tripId);
+      if (trip.status === "open") {
+        quoteOpenTrip(trip);
+        trip.status = "locked";
+        trip.version += 1;
+      }
       item.pickupStatus = "picked_up";
       if (task.items.every((row) => row.pickupStatus === "picked_up")) {
         task.status = "picked_up";
@@ -922,21 +984,31 @@ async function handle(req, res) {
       const item = task.items.find((row) => row.itemId === completeMatch[2]);
       const order = state.orders.get(task.orderId);
       if (!item) return { status: 404, body: envelope("NOT_FOUND", "配送明细不存在", null, requestId) };
+      if (!["picked_up","delivering"].includes(task.status) ||
+          task.items.some(row => row.pickupStatus !== "picked_up" || row.dropoffStatus !== "pending"))
+        return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "尚未取齐或已交付", null, requestId) };
       if (!order || body.deliveryCode !== order.deliveryCode) {
         return { status: 400, body: envelope("DELIVERY_CODE_INVALID", "送达码无效", null, requestId) };
       }
-      item.dropoffStatus = "delivered";
-      emit({
-        eventId: id("evt"),
-        eventType: "delivery.item_delivered",
-        aggregateType: "delivery_item",
-        aggregateId: item.itemId,
-        aggregateVersion: 1,
-        requestId,
-        data: { taskId: task.taskId, itemId: item.itemId, orderId: order.orderId }
-      });
+      for (const item of task.items) {
+        item.dropoffStatus = "delivered";
+        emit({
+          eventId: id("evt"),
+          eventType: "delivery.item_delivered",
+          aggregateType: "delivery_item",
+          aggregateId: item.itemId,
+          aggregateVersion: 1,
+          requestId,
+          data: { taskId: task.taskId, itemId: item.itemId, orderId: order.orderId }
+        });
+      }
       if (task.items.every((row) => row.dropoffStatus === "delivered")) {
         task.status = "delivered";
+        const trip = state.trips.get(task.tripId);
+        if (trip.status === "locked" && activeTripTasks(trip).every(row => row.status === "delivered")) {
+          trip.status = "completed";
+          trip.version += 1;
+        }
         service.noodles(order, "consume");
         order.fulfillmentStatus = "delivered";
         task.version += 1;

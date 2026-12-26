@@ -21,7 +21,7 @@ function basket(channel = hot, cross = false) {
   };
 }
 async function fixture(t, context) {
-  const ctx = context ?? await setup(t);
+  const ctx = context ?? (await setup(t));
   const { api, db } = ctx;
   await api(
     merchant,
@@ -30,12 +30,14 @@ async function fixture(t, context) {
     200,
     "PATCH",
   );
+  const codes = new Map();
   async function pay(quoteId) {
-    const { orderId } = await api(buyer, "/orders", {
+    const { orderId, deliveryCode } = await api(buyer, "/orders", {
       quoteId,
       agreed: true,
       totalFen: 1,
     });
+    codes.set(orderId, deliveryCode);
     const { paymentId } = await api(buyer, "/orders/" + orderId + "/pay", {
       payChannel: "wechat_mock",
     });
@@ -82,46 +84,29 @@ async function fixture(t, context) {
       [id],
     );
     assert.equal(task.status, "unassigned");
-    for (const path of [
-      "trips",
-      task.id + "/claim",
-      task.id + "/pickup",
-      task.id + "/items/x/complete",
-    ])
-      await api(runner, "/deliveries/" + path, {}, 404);
-    await db.query(
-      "INSERT INTO runner_trips(id,runner_id,campus_id,channel,order_count,reward_fen,pricing_revision,status) VALUES($1,'run_demo_001','campus_demo',$2,1,1,1,'open')",
-      [id, channel],
-    );
-    const claim = () =>
-      db.query(
-        "UPDATE delivery_tasks SET trip_id=$1,runner_id='run_demo_001',status='assigned',claimed_at=now() WHERE order_id=$1 AND status='unassigned'",
-        [id],
+    const path = "/deliveries/" + task.id;
+    const claimed = cross
+      ? await api(runner, "/deliveries/trips", { taskIds: [task.id] })
+      : await api(runner, path + "/claim", {});
+    assert.equal(claimed.orderCount, 1);
+    const detail = await api(runner, path);
+    assert.ok(detail.address);
+    assert.equal(detail.items.length, stores.length);
+    for (const [i, m] of stores.entries()) {
+      const pickup = await api(runner, path + "/pickup", {
+        merchantOrderId: m.id,
+        pickupCode: m.pickup_code,
+      });
+      assert.equal(
+        pickup.status,
+        i + 1 === stores.length ? "picked_up" : "assigned",
       );
-    assert.equal(
-      (await Promise.all([claim(), claim()])).reduce(
-        (n, r) => n + r.rowCount,
-        0,
-      ),
-      1,
-    );
-    await db.withTransaction(async (tx) => {
-      for (const sql of [
-        "UPDATE runner_trips SET status='locked' WHERE id=$1",
-        "UPDATE delivery_items SET pickup_status='picked_up',picked_up_at=now() WHERE order_id=$1",
-        "UPDATE delivery_tasks SET status='picked_up',picked_up_at=now() WHERE order_id=$1",
-        "UPDATE delivery_tasks SET status='delivering' WHERE order_id=$1",
-        "UPDATE orders SET fulfillment_status='delivering' WHERE id=$1 AND fulfillment_status='ready'",
-        "UPDATE delivery_items SET dropoff_status='delivered',delivered_at=now() WHERE order_id=$1",
-        "UPDATE delivery_tasks SET status='delivered',delivered_at=now() WHERE order_id=$1",
-        "UPDATE orders SET fulfillment_status='delivered' WHERE id=$1",
-        "UPDATE runner_trips SET status='completed' WHERE id=$1",
-      ])
-        assert.equal(
-          (await tx.query(sql, [id])).rowCount,
-          sql.includes("delivery_items") ? stores.length : 1,
-        );
-    });
+    }
+    await api(runner, path + "/depart", {});
+    const finish = path + "/items/" + detail.items[0].itemId + "/complete";
+    const body = { deliveryCode: codes.get(id) };
+    assert.equal((await api(runner, finish, body)).status, "delivered");
+    await api(runner, finish, body, 409);
     assert.equal(
       (
         await db.one(
@@ -158,7 +143,7 @@ async function fixture(t, context) {
     }
     return items;
   }
-  return { ...ctx, pay, complete, settle };
+  return { ...ctx, codes, pay, complete, settle };
 }
 module.exports = {
   fixture,

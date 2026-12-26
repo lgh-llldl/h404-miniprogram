@@ -37,11 +37,29 @@ function main() {
     if (!yaml.includes(needle)) fail("OpenAPI missing " + needle);
   });
 
-  const py = spawnSync(process.platform === "win32" ? "python" : "python3", ["-c", "import yaml,sys; yaml.safe_load(open(sys.argv[1],encoding='utf-8'))", openapiPath], { encoding: "utf8", stdio: "inherit" });
+  const parse = [
+    "import json, sys, yaml",
+    "with open(sys.argv[1], encoding='utf-8') as source:",
+    "    schemas = yaml.safe_load(source)['components']['schemas']",
+    "print(json.dumps([schemas['TripTask']['properties'], schemas['PickupStatus']['enum']]))"
+  ].join("\n");
+  const py = spawnSync(process.platform === "win32" ? "python" : "python3", ["-c", parse, openapiPath],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
   if (py.status !== 0) {
     fail("OpenAPI YAML parse failed: " + (py.error || py.status));
   } else {
     console.log("openapi yaml parse ok");
+    const [task, statuses] = JSON.parse(py.stdout);
+    if (statuses.slice().sort().join(",") !== "cancelled,missing,pending,picked_up") fail("PickupStatus changed");
+    for (const [group, expected] of [["pickedStores", "picked_up"], ["pendingStores", "pending"]]) {
+      const parts = task[group]?.items?.allOf || [];
+      if (!parts.some(part => part.$ref === "#/components/schemas/TripStore")) fail(group + " missing TripStore");
+      const constraint = parts.find(part => part.properties?.pickupStatus);
+      for (const pickupStatus of statuses) {
+        const valid = validate(constraint, { pickupStatus }).length === 0;
+        if (valid !== (pickupStatus === expected)) fail(group + " invalid constraint for " + pickupStatus);
+      }
+    }
   }
 
   const envelope = loadJson("docs/contracts/schemas/event-envelope.schema.json");

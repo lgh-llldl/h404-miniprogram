@@ -66,6 +66,124 @@ async function quoteAndPay(port, token, items, extra) {
   return { quote: quote.body.data, orderId: created.body.data.orderId, paymentId: pay.body.data.paymentId };
 }
 
+async function checkTripRecovery(port, { customer, merchantA, merchantB, runner1, runner2, admin }) {
+  const trips = "/api/v1/deliveries/trips";
+  const get = (token, path = trips) => request(port, "GET", path, undefined, token && auth(token));
+  const post = async (token, path, body, key = path + (body.merchantOrderId || "")) => {
+    const result = await request(port, "POST", path, body, idem(token, key));
+    assert.strictEqual(result.status, 200);
+    return result.body.data;
+  };
+  assert.strictEqual((await get()).status, 401);
+  for (const role of [customer, merchantA, admin]) assert.strictEqual((await get(role)).status, 403);
+
+  async function newTask() {
+    const { orderId } = await quoteAndPay(port, customer, [
+      { skuId: "sku_hot_a_800", quantity: 1 }, { skuId: "sku_hot_b_800", quantity: 1 }
+    ]);
+    const orderPath = "/api/v1/orders/" + orderId;
+    const { deliveryTaskId, deliveryCode } = (await get(customer, orderPath)).body.data;
+    return { orderId, taskId: deliveryTaskId, orderPath, deliveryCode };
+  }
+  async function pickupInfo(order, merchant) {
+    const { items } = (await get(merchant, "/api/v1/merchant/orders")).body.data;
+    const { merchantOrderId, pickupCode } = items.find(row => row.orderId === order.orderId);
+    return { merchantOrderId, pickupCode };
+  }
+  async function readyStore(order, merchant) {
+    const body = await pickupInfo(order, merchant);
+    await post(merchant, "/api/v1/merchant/orders/" + body.merchantOrderId + "/ready", {});
+    return {
+      merchantOrderId: body.merchantOrderId,
+      pickup: () => post(runner1, "/api/v1/deliveries/" + order.taskId + "/pickup", body)
+    };
+  }
+  const original = await newTask();
+  const { orderId, orderPath, deliveryCode, taskId } = original;
+  const path = "/api/v1/deliveries/" + taskId;
+  const { tripId } = await post(runner1, path + "/claim", {});
+  const { task } = (await get(runner1, orderPath)).body.data;
+  async function ready(token, merchantId, merchantName) {
+    const { merchantOrderId, pickup } = await readyStore(original, token);
+    const { itemId } = task.items.find(item => item.merchantOrderId === merchantOrderId);
+    return { store: { itemId, merchantOrderId, merchantId, merchantName }, pickup };
+  }
+  const first = await ready(merchantA, "mer_hot_a", "热食档口 A（测试）");
+  const second = await ready(merchantB, "mer_hot_b", "热食档口 B（测试）");
+  assert.strictEqual((await get(runner1)).body.data.items[0].status, "open");
+  await first.pickup();
+  const response = await get(runner1);
+  assert.strictEqual(response.status, 200);
+  assert.ok(response.body.requestId);
+  assert.deepStrictEqual(response.body, {
+    code: "OK", message: "成功", requestId: response.body.requestId,
+    data: { items: [{
+      tripId, channel: "hot_food", status: "locked", orderCount: 1, rewardFen: 150,
+      tasks: [{
+        taskId, orderId, status: "assigned",
+        pickedStores: [{ ...first.store, pickupStatus: "picked_up" }],
+        pendingStores: [{ ...second.store, pickupStatus: "pending" }]
+      }]
+    }] }
+  });
+  assert.deepStrictEqual((await get(runner1)).body.data, response.body.data);
+  assert.deepStrictEqual((await get(runner2)).body.data, { items: [] });
+  assert.strictEqual((await get(runner2, orderPath)).status, 403);
+  assert.strictEqual((await second.pickup()).status, "picked_up");
+  await post(runner1, path + "/items/" + second.store.itemId + "/complete", { deliveryCode });
+  assert.deepStrictEqual((await get(runner1)).body.data, { items: [] });
+
+  // One cancellation before the first pickup, one after locking a two-store order.
+  async function refund(order) {
+    const body = { reason: "行程恢复测试" };
+    const { refundId } = await post(customer, order.orderPath + "/cancel", body);
+    const result = await post(admin, "/api/v1/admin/refunds/" + refundId + "/approve", body);
+    assert.strictEqual(result.status, "succeeded");
+  }
+  const a = await newTask(), b = await newTask(), extra = await newTask();
+  const batch = await post(runner1, trips, { taskIds: [a.taskId, b.taskId] });
+  assert.deepStrictEqual([batch.orderCount, batch.rewardFen], [2, 260]);
+  await refund(a);
+  const summary = async () => {
+    const { items } = (await get(runner1)).body.data;
+    assert.strictEqual(items.length, 1);
+    const [trip] = items;
+    assert.strictEqual(trip.tripId, batch.tripId);
+    return [trip.status, trip.orderCount, trip.rewardFen, trip.tasks.map(task => task.orderId)];
+  };
+  assert.deepStrictEqual(await summary(), ["open", 1, 150, [b.orderId]]);
+  const early = await request(port, "POST", "/api/v1/deliveries/" + b.taskId + "/pickup",
+    await pickupInfo(b, merchantA), idem(runner1, "early"));
+  assert.strictEqual(early.status, 409);
+  assert.deepStrictEqual(await summary(), ["open", 1, 150, [b.orderId]]);
+  await (await readyStore(b, merchantA)).pickup();
+  assert.deepStrictEqual(await summary(), ["locked", 1, 150, [b.orderId]]);
+  const append = await request(port, "POST", trips,
+    { tripId: batch.tripId, taskIds: [extra.taskId] }, idem(runner1, "locked-append"));
+  assert.strictEqual(append.status, 409);
+  assert.strictEqual(append.body.code, "ORDER_STATE_CONFLICT");
+  await refund(b);
+  assert.deepStrictEqual(await summary(), ["exception", 1, 150, []]);
+
+  // A rejected append leaves the task free. Refund it after a handoff on another trip.
+  const last = await newTask();
+  const pair = await post(runner1, trips, { taskIds: [extra.taskId, last.taskId] }, "second-trip");
+  const findPair = async () => (await get(runner1)).body.data.items.find(row => row.tripId === pair.tripId);
+  for (const merchant of [merchantA, merchantB]) {
+    const store = await readyStore(extra, merchant);
+    await store.pickup();
+  }
+  const picked = (await findPair()).tasks.find(row => row.taskId === extra.taskId);
+  await post(runner1, "/api/v1/deliveries/" + picked.taskId + "/items/" + picked.pickedStores[0].itemId +
+    "/complete", { deliveryCode: extra.deliveryCode });
+  const locked = await findPair();
+  assert.deepStrictEqual([locked.status, locked.orderCount, locked.rewardFen], ["locked", 2, 260]);
+  assert.deepStrictEqual(locked.tasks.map(row => row.status).sort(), ["assigned", "delivered"]);
+  await refund(extra);
+  assert.deepStrictEqual(await findPair(), { ...locked, status: "exception" });
+  assert.deepStrictEqual((await get(runner2)).body.data, { items: [] });
+}
+
 async function main() {
   const server = await start(0);
   const port = server.address().port;
@@ -248,6 +366,8 @@ async function main() {
     assert.strictEqual(loser.body.code, "DELIVERY_ALREADY_CLAIMED");
 
     await request(port, "POST", "/api/v1/mock/reset", {});
+    await checkTripRecovery(port, { customer, merchantA, merchantB, runner1, runner2, admin });
+    await request(port, "POST", "/api/v1/mock/reset", {});
     const tripOrders = [];
     for (let i = 0; i < 3; i += 1) {
       tripOrders.push(await quoteAndPay(port, customer, [{ skuId: "sku_hot_test_1500", quantity: 1 }], { payChannel: i % 2 ? "alipay_mock" : "wechat_mock" }));
@@ -258,6 +378,8 @@ async function main() {
     assert.strictEqual(trip.body.code, "OK", JSON.stringify(trip.body));
     assert.strictEqual(trip.body.data.orderCount, 3);
     assert.strictEqual(trip.body.data.rewardFen, 330);
+    const list = await request(port, "GET", "/api/v1/deliveries/trips", undefined, auth(runner1));
+    assert.deepStrictEqual(list.body.data.items[0].tasks.map(task => task.taskId), threeIds);
 
     const extraHot = await quoteAndPay(port, customer, [{ skuId: "sku_hot_test_1500", quantity: 1 }]);
     const convPaid = await quoteAndPay(port, customer, [{ skuId: "sku_conv_test_750", quantity: 1 }], { channel: "convenience" });
