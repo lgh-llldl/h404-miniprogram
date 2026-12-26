@@ -1,0 +1,127 @@
+<view class="page">
+  <brand-header
+    title="跑腿工作台"
+    subtitle="可领取任务与配送概览"
+    roleText="跑腿员 {{actorId}}"
+    envText="{{envLabel}}"
+  />
+
+  <session-bar
+    roleLabel="{{roleLabel}}"
+    actorId="{{actorId}}"
+    expiryText="{{expiryText}}"
+    expiryNote="{{expiryNote}}"
+    mock="{{mock}}"
+    actionText="退出登录"
+    bind:action="onLogout"
+  />
+
+  <view wx:if="{{loadError}}" class="notice notice--error">{{loadError}}</view>
+  <view wx:if="{{loadError}}" class="btn btn--secondary btn--small retry-btn" bindtap="onRefresh">重新加载</view>
+
+  <view class="section">
+    <view class="section__head">
+      <view class="section__head-main">
+        <text class="section__title">工作概览</text>
+        <text class="section__sub">可领取任务来自 GET /deliveries/available；其余指标当前无对应读接口，明确标为测试占位。</text>
+      </view>
+      <text class="section__action" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新'}}</text>
+    </view>
+    <view class="metric-grid">
+      <view class="metric-grid__item">
+        <metric-card
+          label="可领取任务"
+          value="{{availableCount}}"
+          unit="单"
+          hint="服务端 status = unassigned 的任务数"
+          loading="{{loading}}"
+        />
+      </view>
+      <view class="metric-grid__item">
+        <metric-card
+          label="工作状态"
+          placeholder="{{true}}"
+          hint="当前无工作状态查询接口，待 A 组联调"
+        />
+      </view>
+      <view class="metric-grid__item">
+        <metric-card
+          label="配送中订单"
+          placeholder="{{true}}"
+          hint="当前无跑腿员配送中列表接口，待 A 组联调"
+        />
+      </view>
+      <view class="metric-grid__item">
+        <metric-card
+          label="今日已完成"
+          placeholder="{{true}}"
+          hint="当前无完成任务统计接口，待 A 组联调"
+        />
+      </view>
+      <view class="metric-grid__item metric-grid__item--full">
+        <metric-card
+          label="今日预计收入"
+          placeholder="{{true}}"
+          hint="当前无收入/结算查询接口，不伪造金额；待 A 组联调"
+        />
+      </view>
+    </view>
+    <view class="tag-row task-meta">
+      <status-tag text="可领取任务报价合计 {{quotedRewardTotalText}}" type="brand" />
+      <status-tag text="最近刷新：{{lastLoadedAt || '—'}}" type="muted" outline="{{true}}" />
+    </view>
+    <text class="definition-item">报价合计仅汇总服务端返回的 quotedRewardFen，属于计价行程费示例口径，不代表实际收入。</text>
+  </view>
+
+  <view class="section">
+    <view class="section__head">
+      <view class="section__head-main">
+        <text class="section__title">可领取任务</text>
+        <text class="section__sub">仅展示服务端返回且状态为 unassigned 的任务；本页不提供抢单/取餐/送达操作。</text>
+      </view>
+    </view>
+
+    <view class="segmented">
+      <view
+        wx:for="{{channels}}"
+        wx:key="value"
+        class="segmented__item {{activeChannel === item.value ? 'segmented__item--active' : ''}} {{loading ? 'segmented__item--disabled' : ''}}"
+        bindtap="onSelectChannel"
+        data-channel="{{item.value}}"
+      >{{item.label}}</view>
+    </view>
+
+    <view wx:if="{{loading && !tasks.length}}" class="empty">正在加载可领取任务…</view>
+    <view wx:elif="{{!tasks.length}}" class="empty">当前筛选条件下暂无可领取任务</view>
+    <view wx:for="{{tasks}}" wx:key="taskId" class="task-card">
+      <view class="task-card__head">
+        <view class="task-card__ids">
+          <text class="task-card__order mono">订单 {{item.orderId}}</text>
+          <text class="task-card__task mono">任务 {{item.taskId}}</text>
+        </view>
+        <status-tag text="待领取" type="warn" />
+      </view>
+      <view class="task-card__row">
+        <text class="task-card__label">渠道</text>
+        <text class="task-card__value">{{item.channelLabel}}</text>
+      </view>
+      <view class="task-card__row">
+        <text class="task-card__label">校区</text>
+        <text class="task-card__value">{{item.campusId}}</text>
+      </view>
+      <view class="task-card__row">
+        <text class="task-card__label">商家数</text>
+        <text class="task-card__value">{{item.merchantCount}}</text>
+      </view>
+      <view class="task-card__reward">
+        <text class="task-card__reward-label">报价参考</text>
+        <text class="task-card__reward-value">{{item.quotedRewardText}}</text>
+      </view>
+      <text class="task-card__note">{{item.quotedRewardNote}}</text>
+    </view>
+  </view>
+
+  <view class="definition-item foot-note">
+    权限由服务端令牌与角色校验；本页前端守卫仅做体验层拦截，拦截后立即清空页面数据。抢单、配送、收入与工作状态接口及会话过期细分契约待 A 组联调。
+  </view>
+</view>

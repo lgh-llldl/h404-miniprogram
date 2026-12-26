@@ -1,0 +1,12 @@
+<view class="session-bar">
+  <view class="session-bar__info">
+    <view class="session-bar__line">
+      <text class="session-bar__role">{{roleLabel}}</text>
+      <text class="session-bar__actor">{{actorId}}</text>
+      <text wx:if="{{mock}}" class="session-bar__mock">Mock 身份</text>
+    </view>
+    <text class="session-bar__expiry">本地会话有效期至 {{expiryText}}</text>
+    <text wx:if="{{expiryNote}}" class="session-bar__note">{{expiryNote}}</text>
+  </view>
+  <view wx:if="{{actionText}}" class="session-bar__action" bindtap="onAction">{{actionText}}</view>
+</view>

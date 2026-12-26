@@ -1,0 +1,79 @@
+.metric-card {
+  background-color: #ffffff;
+  border: 2rpx solid #f0e4e4;
+  border-radius: 20rpx;
+  padding: 24rpx;
+  min-height: 190rpx;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.metric-card--brand {
+  background-color: #fff5f5;
+  border-color: #f3c6c9;
+}
+
+.metric-card--muted {
+  background-color: #faf7f7;
+}
+
+.metric-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.metric-card__label {
+  font-size: 25rpx;
+  color: #5f5555;
+  line-height: 1.4;
+}
+
+.metric-card__badge {
+  font-size: 19rpx;
+  line-height: 1;
+  padding: 6rpx 10rpx;
+  border-radius: 8rpx;
+  background-color: #fff0d4;
+  color: #8a5a00;
+  flex-shrink: 0;
+  margin-left: 8rpx;
+}
+
+.metric-card__value-row {
+  display: flex;
+  align-items: baseline;
+  margin-top: 14rpx;
+}
+
+.metric-card__value {
+  font-size: 52rpx;
+  line-height: 1.1;
+  font-weight: 700;
+  color: #1f1a1a;
+  word-break: break-all;
+}
+
+.metric-card--brand .metric-card__value {
+  color: #e10613;
+}
+
+.metric-card__value--muted {
+  color: #9a8f8f;
+}
+
+.metric-card__unit {
+  font-size: 24rpx;
+  color: #7d7272;
+  margin-left: 6rpx;
+}
+
+.metric-card__hint {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 21rpx;
+  line-height: 1.45;
+  color: #8f8383;
+}

@@ -1,0 +1,61 @@
+<view class="page">
+  <brand-header
+    title="访问被拒绝"
+    subtitle="H404 工作台权限校验"
+    roleText="安全拦截"
+    envText="{{envLabel}}"
+  />
+
+  <view class="notice notice--error">未授权访问不会建立工作台会话，也不会保留上一账号的业务数据。</view>
+
+  <view class="section denied-card">
+    <view class="denied-card__top">
+      <view class="denied-card__mark">!</view>
+      <view class="denied-card__head">
+        <text class="denied-card__title">{{title}}</text>
+        <view class="tag-row">
+          <status-tag text="{{tagText}}" type="{{tagType}}" />
+          <status-tag text="{{code}}" type="muted" outline="{{true}}" />
+        </view>
+      </view>
+    </view>
+    <text class="denied-card__desc">{{desc}}</text>
+    <text class="denied-card__note">{{note}}</text>
+  </view>
+
+  <view class="section">
+    <view class="section__head">
+      <view class="section__head-main">
+        <text class="section__title">校验详情</text>
+        <text class="section__sub">以下信息来自本次请求或页面参数，仅作提示，不代表服务端授权结论。</text>
+      </view>
+    </view>
+    <view class="definition-list">
+      <view wx:if="{{identityText}}" class="definition-item">
+        <text class="definition-item__label">请求身份</text>
+        <text class="definition-item__value mono">{{identityText}}</text>
+      </view>
+      <view wx:if="{{serverMessage}}" class="definition-item">
+        <text class="definition-item__label">服务端消息</text>
+        <text class="definition-item__value">{{serverMessage}}</text>
+      </view>
+      <view wx:if="{{reason === 'customer'}}" class="definition-item">
+        <text class="definition-item__label">处理建议</text>
+        <text class="definition-item__value">请使用顾客端小程序，不要登录 H404 工作台。</text>
+      </view>
+      <view class="definition-item">
+        <text class="definition-item__label">本地状态</text>
+        <text class="definition-item__value">{{localCleared ? '会话与业务缓存已清除' : '无需清理'}}</text>
+      </view>
+      <view class="definition-item">
+        <text class="definition-item__label">服务端校验</text>
+        <text class="definition-item__value">权限、停用与会话过期细分以后端为准，待 A 组联调。</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="denied-actions">
+    <view class="btn btn--primary" bindtap="goEntry">返回登录页重新认证</view>
+    <view class="denied-actions__hint">返回登录页后不会自动恢复上一账号会话或业务缓存。</view>
+  </view>
+</view>

@@ -1,0 +1,141 @@
+<view class="page">
+  <brand-header
+    title="管理员工作台"
+    subtitle="全量订单与运营概览"
+    roleText="管理员 {{actorId}}"
+    envText="{{envLabel}}"
+  />
+
+  <session-bar
+    roleLabel="{{roleLabel}}"
+    actorId="{{actorId}}"
+    expiryText="{{expiryText}}"
+    expiryNote="{{expiryNote}}"
+    mock="{{mock}}"
+    actionText="退出登录"
+    bind:action="onLogout"
+  />
+
+  <view wx:if="{{loadError}}" class="notice notice--error">{{loadError}}</view>
+  <view wx:if="{{loadError}}" class="btn btn--secondary btn--small retry-btn" bindtap="onRefresh">重新加载</view>
+
+  <view class="section">
+    <view class="section__head">
+      <view class="section__head-main">
+        <text class="section__title">运营概览</text>
+        <text class="section__sub">实值来自 GET /admin/orders 当前返回列表（非“今日”口径）；无数据源指标标为测试占位。</text>
+      </view>
+      <text class="section__action" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新'}}</text>
+    </view>
+    <view class="metric-grid">
+      <view class="metric-grid__item">
+        <metric-card
+          label="今日订单"
+          placeholder="{{true}}"
+          hint="订单数据无 createdAt，无法可靠按今日筛选；待 A 组联调"
+        />
+      </view>
+      <view class="metric-grid__item">
+        <metric-card
+          label="已支付订单"
+          value="{{summary.paid}}"
+          unit="单"
+          hint="paymentStatus = paid，当前返回列表口径"
+          loading="{{loading}}"
+        />
+      </view>
+      <view class="metric-grid__item">
+        <metric-card
+          label="待接单订单"
+          value="{{summary.pending}}"
+          unit="单"
+          hint="任一商家单 kitchenStatus = pending"
+          loading="{{loading}}"
+        />
+      </view>
+      <view class="metric-grid__item">
+        <metric-card
+          label="配送中订单"
+          value="{{summary.delivering}}"
+          unit="单"
+          hint="deliveryStatus ∈ assigned/picked_up/delivering 或 fulfillmentStatus = delivering"
+          loading="{{loading}}"
+        />
+      </view>
+      <view class="metric-grid__item">
+        <metric-card
+          label="异常订单"
+          placeholder="{{true}}"
+          hint="当前 Mock 无异常单契约与字段，待 A 组联调"
+        />
+      </view>
+      <view class="metric-grid__item">
+        <metric-card
+          label="在线商家"
+          placeholder="{{true}}"
+          hint="当前 Mock 无在线商家来源，待 A 组联调"
+        />
+      </view>
+      <view class="metric-grid__item metric-grid__item--full">
+        <metric-card
+          label="在线跑腿员"
+          placeholder="{{true}}"
+          hint="当前 Mock 无在线跑腿员来源，待 A 组联调"
+        />
+      </view>
+    </view>
+    <view class="tag-row overview-meta">
+      <status-tag text="返回订单总数 {{summary.total}}" type="brand" />
+      <status-tag text="已关闭/取消 {{summary.closedOrCancelled}}" type="muted" outline="{{true}}" />
+      <status-tag text="最近刷新：{{lastLoadedAt || '—'}}" type="muted" outline="{{true}}" />
+    </view>
+    <text class="definition-item">“今日订单 / 异常订单 / 在线商家 / 在线跑腿员”在当前内存 Mock 中无确认的数据来源或统一定义，页面仅保留占位，不编造数值。</text>
+  </view>
+
+  <view class="section">
+    <view class="section__head">
+      <view class="section__head-main">
+        <text class="section__title">订单列表</text>
+        <text class="section__sub">订单号与状态优先展示；商家单明细仅列服务端返回字段。</text>
+      </view>
+    </view>
+    <view wx:if="{{loading && !orders.length}}" class="empty">正在加载订单…</view>
+    <view wx:elif="{{!orders.length}}" class="empty">当前没有服务端返回的订单</view>
+    <view wx:for="{{orders}}" wx:key="key" class="admin-order">
+      <view class="admin-order__head">
+        <view class="admin-order__ids">
+          <text class="admin-order__no mono">订单号 {{item.orderNo}}</text>
+          <text class="admin-order__id mono">orderId {{item.orderId}}</text>
+        </view>
+        <status-tag text="{{item.paymentLabel}}" type="{{item.paymentTagType}}" />
+      </view>
+      <view class="admin-order__facts">
+        <text class="admin-order__fact">渠道 {{item.channelLabel}}</text>
+        <text class="admin-order__fact">金额 {{item.totalText}}</text>
+        <text class="admin-order__fact">履约 {{item.fulfillmentText}}</text>
+        <text wx:if="{{item.deliveryStatus}}" class="admin-order__fact">配送 {{item.deliveryStatus}}</text>
+      </view>
+      <view wx:if="{{item.addressText}}" class="admin-order__address">配送地址：{{item.addressText}}</view>
+      <view wx:if="{{item.merchantOrders.length}}" class="admin-order__merchants">
+        <view wx:for="{{item.merchantOrders}}" wx:for-item="mo" wx:key="key" class="merchant-row">
+          <view class="merchant-row__main">
+            <text class="merchant-row__store mono">{{mo.merchantId}}</text>
+            <text class="merchant-row__sub">商家单 {{mo.merchantOrderId}} · 取餐码 {{mo.pickupCode}}</text>
+          </view>
+          <status-tag
+            text="{{mo.kitchenStatusLabel}}"
+            type="{{mo.kitchenStatusLabel === '待接单' ? 'warn' : (mo.kitchenStatusLabel === '已拒单' ? 'danger' : (mo.kitchenStatusLabel === '待取餐' ? 'success' : 'brand'))}}"
+            outline="{{true}}"
+          />
+        </view>
+      </view>
+      <view wx:else class="admin-order__empty">服务端未返回商家单明细</view>
+      <view wx:if="{{item.hasPendingKitchen}}" class="admin-order__flag">含待接单商家单，计入“待接单订单”指标</view>
+    </view>
+    <text class="definition-item">“配送中订单”口径整合了 deliveryStatus 与 fulfillmentStatus，具体统计口径待 A 组联调确认。</text>
+  </view>
+
+  <view class="definition-item foot-note">
+    管理员接口由服务端令牌与角色校验；本页前端守卫仅做体验层拦截，拦截后立即清空页面数据。跨角色访问由服务端返回 403，停用账号与会话过期细分契约待 A 组联调。
+  </view>
+</view>
