@@ -1,12 +1,31 @@
 # A06-2 本地验收记录
 
-2026-12-26，分支 `feat/pg-a06-2-deliveries`，基线 `origin/main` 4f97d0e（PR #38）。仅运行本地隔离 TEST；真实资金、真实商家、自动电话、公网发布和顾客端 UI 均未开启。
+2026-12-26，分支 `feat/pg-a06-2-deliveries`，行程恢复增量基线 `f4f2d37`。仅运行本地隔离 TEST；真实资金、真实商家、自动电话、公网发布和顾客端 UI 均未开启。
 
 ## 环境与复测方式
 
-- PostgreSQL 16.16，Node 22.23.5，npm 10.9.9，pg 8.23.1。独占实例监听本机 5442；`pool.js` 只允许 `h404_pgtest*` 系列数据库并检查连接串密码非空。
-- 全新空库为 `h404_pgtest_a062_final_20261226`。首轮正式迁移 `0001`–`0021` 共 21 个 `migrated`；第二轮 21 个 `applied`，版本顺序与校验和一致。
+- PostgreSQL 16.16，Node 22.23.5，npm 10.9.9，pg 8.23.1。本次连接独占实例 5442，`DATABASE_URL` 与 `H404_PG_TEST_DATABASE_URL` 指向同一隔离库。
+- 全新空库为 `h404_pgtest_a062_trips_20261226_r1`，建库后确认 `public` 为 0 张表。首轮迁移 `0001`–`0021` 共 21 个 `migrated`；第二轮 21 个 `applied`，版本顺序与校验和一致。
 - 数据库套件使用随机 `h404_pgtest_*` schema，用后删除。默认套件只重启 API 子进程；真实 PostgreSQL 重启另由显式开启的 `check:pg-restart` 完成。
+
+## 跑腿行程恢复验收方法
+
+`tests/a06_2_delivery.test.js` 和 `checks/pg_restart.js` 共用 `tests/trip_recovery.js`。前者随 `npm test` 运行，后者在只取完第一家时额外重启独占 PostgreSQL。
+
+1. 用两个测试商家的热食 SKU 各一份报价、模拟付款并分别出餐。跑腿员通过 `POST /api/v1/auth/workbench` 登录，领取一笔主单，首次查询为 `open`、两店待取。只核验 A 店取餐码，任务仍为 `assigned`。
+2. 第一阶段结束时丢弃跑腿客户端，测试只保留对照数据。调用 `workbench_server.restart()` 向本用例 API 子进程发送 `SIGKILL`，等待退出，重新 `fork` 并断言 PID 改变。新客户端仅接收新服务地址和跑腿测试身份，不传原令牌、任务号或行程号。无 Bearer 重新登录，用新令牌直接 GET 行程。
+3. 按完整预期对象比较本人唯一行程，核对 `locked`、一单、150 分、A 店已取和 B 店待取。核对门店、子单及明细 ID 和名称，并排除地址、房间、床位、手机号、姓名及两类码。重复 GET 前后对比行程、任务、明细版本及幂等、审计、outbox、账本记录数。
+4. 另一跑腿员独立登录，普通查询和传入领取者的 `runnerId` 都只得到空数组，任务与主单详情均为 403、`data: null`。未登录为 401，顾客、商家及管理员均为 403。
+5. 用恢复结果中的 ID 继续履约。门店端提供 B 店取餐码，取齐后用顾客下单获得的正确送达码提交。首次提交返回 200，同键重放返回相同结果，新键重提返回 409。对比重放前后的账本，验证所属跑腿员、行程结算键、150 分和 `live_payout=false`。行程完成后列表为空。
+
+Mock 契约套件另验两店字段白名单、权限、重复查询、完成后消失和三单分组。Mock 只在进程内模拟进度，跨进程持久性由 PG 套件验证。
+
+### 本次实测证据
+
+- `db-test.log` 的第 76 项通过重启和新客户端恢复验收。第 77 项通过多行程分组验收，覆盖同一跑腿的多单锁价行程与另一趟 open 行程，以及另一跑腿的独立行程。第 79、84 项分别确认异常行程可见和取消行程消失。
+- 仅在独占实例用 `H404_PG_RESTART_CHECK=1` 和 `H404_PG_RESTART_CMD` 指定本地重启脚本。北京时间 2026-12-26，`pg_postmaster_start_time()` 从 18:37:13.298325 变为 18:48:12.841847，恢复用 API 子进程 PID 从 5185 变为 5214。重启时旧连接池记录 6 条 `PG_IDLE_CONNECTION_ERROR`，重连后两组断言均通过，临时 schema 剩余 0 个。
+- `restart.log` 的 `recovery` 实测为 `{"oldPid":5185,"newPid":5214,"picked":1,"pending":1,"payableCount":1,"payableFen":150}`。本次跨店订单仅生成一笔 150 分应付。原有错码检查使用另一独立 schema，结果不计入此订单。
+- 日志位于本机 `/tmp/h404-a062-trips-20261226_r1/`，包括两轮迁移、全量 TAP、重启前后时间、各脚本输出和补充校验。日志和辅助脚本均不入库。
 
 ## 审计修复回归
 
@@ -22,24 +41,30 @@
 
 ## 全量结果
 
-|命令或检查|实际结果|
-|---|---|
-|`backend/db npm test`|268/268 通过，失败 0，跳过 0|
-|其中 A06-2 审计修复后场景|20/20|
-|其中 A10 acceptance|5/5|
-|其中 A11 deploy|6/6|
-|其中 guards|11/11|
-|`backend/mock npm run check:sql`|1/1，21 个迁移及校验和通过|
-|`backend/mock npm run check:contracts`|1/1，YAML 与契约文件通过|
-|`backend/mock npm test`|1/1 契约套件通过|
-|`backend/mock node tests/membership.test.js`|5/5 场景组通过|
-|`node scripts/smoke.js`|1/1|
-|`node scripts/cart-checkout.js`|9/9 验收组|
-|`node scripts/store.js`|8/8 金额与组合场景|
-|`node scripts/vip.js`|5/5 验收组|
-|`npm run check:pg-restart`|1/1 真实 PostgreSQL 重启通过|
-|JavaScript 语法检查|7/7 个改动文件通过|
-|`git diff --check`|通过|
+Node 测试按 TAP 的 tests 计数，其中 A06-2 等子集不重复累加。其余按脚本输出的场景组计数，没有分组的按一次套件或检查计数。
+
+|命令或检查|tests|pass|fail|
+|---|---:|---:|---:|
+|`backend/db npm run migrate` 首次|21|21|0|
+|`backend/db npm run migrate` 第二次，逐项比较版本与校验和|21|21|0|
+|`backend/db npm test`，跳过和取消均为 0|270|270|0|
+|其中 A06-2 配送|22|22|0|
+|其中 A10 acceptance|5|5|0|
+|其中 A11 deploy|6|6|0|
+|其中 guards|11|11|0|
+|`backend/db npm run check:pg-restart`，一次重启覆盖两个场景|1|1|0|
+|`backend/mock npm run check:sql`，实跑 21 个迁移和六项关闭开关|1|1|0|
+|`backend/mock npm run check:contracts`|1|1|0|
+|`backend/mock npm test` 契约套件|1|1|0|
+|`backend/mock node tests/membership.test.js`|5|5|0|
+|`node scripts/smoke.js`|1|1|0|
+|`node scripts/cart-checkout.js`|9|9|0|
+|`node scripts/store.js`|8|8|0|
+|`node scripts/vip.js`|5|5|0|
+|补充检查，OpenAPI 样例、空列表、非法字段、完成态及两种枚举与表约束比对|6|6|0|
+|补充检查，PG 只读事务内调用 GET 路由查空列表|1|1|0|
+|改动文件 `node --check`|7|7|0|
+|`git diff --check`|1|1|0|
 
 ## 保留的决定
 

@@ -590,7 +590,23 @@ paths:
         - $ref: "#/components/parameters/Id"
       responses:
         "200":
-          $ref: "#/components/responses/Ok"
+          description: 任务与取餐状态和本人行程列表共用枚举
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          status: { $ref: "#/components/schemas/DeliveryTaskStatus" }
+                          items:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                pickupStatus: { $ref: "#/components/schemas/PickupStatus" }
   /api/v1/deliveries/{id}/claim:
     post:
       tags: [Delivery]
@@ -639,6 +655,53 @@ paths:
                 state:
                   value: { code: ORDER_STATE_CONFLICT, message: 当前状态不可操作, data: null, requestId: req_demo }
   /api/v1/deliveries/trips:
+    get:
+      tags: [Delivery]
+      summary: 跑腿员只读查询本人未完成行程及逐店取餐进度
+      description: |
+        仅限跑腿角色，按会话确定本人和校区。无需提供任务 ID 或幂等键。
+        只列 open、locked、exception 行程，无本人行程时 items 为空数组。
+        不返回学生姓名、地址、楼栋、房间、床位、手机号、取餐码或送达码。
+      operationId: listDeliveryTrips
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 本人行程、报酬和门店进度
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required: [items]
+                        properties:
+                          items:
+                            type: array
+                            items: { $ref: "#/components/schemas/UnfinishedTrip" }
+              example:
+                code: OK
+                message: 成功
+                data:
+                  items:
+                    - tripId: trp_demo
+                      channel: hot_food
+                      status: locked
+                      orderCount: 1
+                      rewardFen: 150
+                      tasks:
+                        - taskId: tsk_demo
+                          orderId: ord_demo
+                          status: assigned
+                          pickedStores:
+                            - { itemId: dli_1, merchantOrderId: mo_1, merchantId: m_1, merchantName: 一店, pickupStatus: picked_up }
+                          pendingStores:
+                            - { itemId: dli_2, merchantOrderId: mo_2, merchantId: m_2, merchantName: 二店, pickupStatus: pending }
+                requestId: req_demo
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [Delivery]
       summary: 同业务领取或追加 1–5 单并返回本趟总报酬
@@ -2044,6 +2107,52 @@ components:
     Channel:
       type: string
       enum: [hot_food, convenience]
+    DeliveryTaskStatus:
+      type: string
+      enum: [unassigned, assigned, picked_up, delivering, delivered, cancelled, exception]
+    PickupStatus:
+      type: string
+      enum: [pending, picked_up, missing, cancelled]
+    TripStore:
+      type: object
+      additionalProperties: false
+      required: [itemId, merchantOrderId, merchantId, merchantName, pickupStatus]
+      properties:
+        itemId: { type: string }
+        merchantOrderId: { type: string }
+        merchantId: { type: string }
+        merchantName: { type: string }
+        pickupStatus: { $ref: "#/components/schemas/PickupStatus" }
+    TripTask:
+      type: object
+      additionalProperties: false
+      required: [taskId, orderId, status, pickedStores, pendingStores]
+      properties:
+        taskId: { type: string }
+        orderId: { type: string }
+        status: { $ref: "#/components/schemas/DeliveryTaskStatus" }
+        pickedStores:
+          description: 仅含 pickupStatus 为 picked_up 的门店
+          type: array
+          items: { $ref: "#/components/schemas/TripStore" }
+        pendingStores:
+          description: 仅含 pickupStatus 为 pending 的门店
+          type: array
+          items: { $ref: "#/components/schemas/TripStore" }
+    UnfinishedTrip:
+      type: object
+      additionalProperties: false
+      required: [tripId, channel, status, orderCount, rewardFen, tasks]
+      properties:
+        tripId: { type: string }
+        channel: { $ref: "#/components/schemas/Channel" }
+        status: { type: string, enum: [open, locked, exception] }
+        orderCount: { type: integer, minimum: 1, maximum: 5 }
+        rewardFen: { type: integer, minimum: 1 }
+        tasks:
+          type: array
+          description: 本人行程内未取消的任务，保留同趟已送达任务的状态
+          items: { $ref: "#/components/schemas/TripTask" }
     FinanceSheet:
       type: object
       required: [id, week_start, owner_type, owner_id, total_fen, status]

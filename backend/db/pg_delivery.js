@@ -9,6 +9,50 @@ const capacity = () => fail("DELIVERY_CAPACITY_EXCEEDED", "超出行程容量");
 const mismatch = () => fail("DELIVERY_CHANNEL_MISMATCH", "不能混合业务");
 const bump = "version=version+1,updated_at=clock_timestamp()";
 
+// Read one snapshot without loading order addresses or either verification code.
+async function listTrips(db, { runnerId, campusId }) {
+  const rows = await db.many(
+    `SELECT r.id AS trip_id,r.channel,r.status AS trip_status,r.order_count,r.reward_fen,
+            d.id AS task_id,d.order_id,d.status AS task_status,
+            i.id AS item_id,i.pickup_status,mo.id AS merchant_order_id,
+            m.id AS merchant_id,m.name AS merchant_name
+       FROM runner_trips r
+       LEFT JOIN delivery_tasks d ON d.trip_id=r.id AND d.runner_id=r.runner_id
+         AND d.campus_id=r.campus_id AND d.channel=r.channel AND d.status<>'cancelled'
+       LEFT JOIN delivery_items i ON i.task_id=d.id AND i.order_id=d.order_id
+       LEFT JOIN merchant_orders mo ON mo.id=i.merchant_order_id AND mo.order_id=d.order_id
+       LEFT JOIN merchants m ON m.id=mo.merchant_id AND m.campus_id=r.campus_id
+      WHERE r.runner_id=$1 AND r.campus_id=$2 AND r.status IN ('open','locked','exception')
+      ORDER BY r.created_at DESC,r.id,d.claimed_at,d.id,i.id`,
+    [runnerId, campusId],
+  );
+  const items = [];
+  for (const row of rows) {
+    if (items.at(-1)?.tripId !== row.trip_id) {
+      items.push({
+        tripId: row.trip_id, channel: row.channel, status: row.trip_status,
+        orderCount: row.order_count, rewardFen: row.reward_fen, tasks: [],
+      });
+    }
+    if (!row.task_id) continue;
+    const tasks = items.at(-1).tasks;
+    if (tasks.at(-1)?.taskId !== row.task_id) {
+      tasks.push({
+        taskId: row.task_id, orderId: row.order_id, status: row.task_status,
+        pickedStores: [], pendingStores: [],
+      });
+    }
+    if (!row.merchant_id || !["picked_up", "pending"].includes(row.pickup_status)) continue;
+    const task = tasks.at(-1);
+    const stores = row.pickup_status === "picked_up" ? task.pickedStores : task.pendingStores;
+    stores.push({
+      itemId: row.item_id, merchantOrderId: row.merchant_order_id,
+      merchantId: row.merchant_id, merchantName: row.merchant_name, pickupStatus: row.pickup_status,
+    });
+  }
+  return { items };
+}
+
 // Same lock order as refund: parent orders (stable order), trip, then tasks.
 async function parents(tx, ids, a) {
   const rows = await tx.many(
@@ -321,7 +365,7 @@ async function resume(tx,a,id,reason,requestId) {
   return {taskId:id,status,codeReset,tripStatus};
 }
 
-module.exports = async function deliveryRequest(path, b, a, requestId, write) {
+async function deliveryRequest(path, b, a, requestId, write) {
   if (!a) fail("UNAUTHORIZED", "未登录", 401);
   if(path.startsWith("/orders/")) {
     if(a.role!=="customer") denied();
@@ -349,4 +393,6 @@ module.exports = async function deliveryRequest(path, b, a, requestId, write) {
     fail(code, message, status);
   }
   return result;
-};
+}
+
+module.exports = { deliveryRequest, listTrips };

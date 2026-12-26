@@ -11,6 +11,7 @@ const {
   hot,
   shop,
 } = require("./a10_fixture");
+const { prepareTripRecovery } = require("./trip_recovery");
 const other = "mock-runner-run_demo_002";
 const trips = "/deliveries/trips";
 async function setup(t) {
@@ -115,6 +116,27 @@ test("A06-2 overlapping claims are atomic, scoped and capped", async (t) => {
     5,
   );
 });
+test("A06-2 recover a partially picked trip after API restart and fresh runner login", async (t) => {
+  const recover = await prepareTripRecovery(t);
+  await recover();
+});
+test("A06-2 list keeps tasks grouped by trip and scoped to each runner", async (t) => {
+  const { api, order } = await setup(t);
+  const first = await order(), second = await order(), extra = await order(shop), theirs = await order();
+  const batch = await api(runner, trips, { taskIds: [first.task, second.task] });
+  const single = await api(runner, extra.path + "/claim", {});
+  const separate = await api(other, theirs.path + "/claim", {});
+  await deliver(api, first);
+  const { items } = await api(runner, trips);
+  assert.equal(items.length, 2);
+  const locked = items.find(trip => trip.tripId === batch.tripId);
+  assert.equal(locked.status, "locked");
+  assert.deepEqual(locked.tasks.map(task => task.status).sort(), ["assigned", "delivered"]);
+  const open = items.find(trip => trip.tripId === single.tripId);
+  assert.equal(open.status, "open");
+  assert.deepEqual(open.tasks.map(task => task.taskId), [extra.task]);
+  assert.deepEqual((await api(other, trips)).items.map(trip => trip.tripId), [separate.tripId]);
+});
 test("A06-2 multi-store pickup, replay and one ledger posting after restart", async (t) => {
   const { api, db, order, restart } = await setup(t);
   const { path, stores, ready, pickup, deliveryCode } = await order(hot, true);
@@ -162,6 +184,10 @@ test("A06-2 wrong attempts survive restart, exception is audited", async (t) => 
   await restart();
   await api(runner, finish, { deliveryCode }, 409);
   await api(runner, path + "/exception", { reason: "无人接收" });
+  const { items: [exception] } = await api(runner, trips);
+  assert.equal(exception.status, "exception");
+  assert.equal(exception.tasks[0].status, "exception");
+  assert.equal(exception.tasks[0].pickedStores.length, 1);
   assert.equal(
     (
       await db.one(
@@ -293,6 +319,7 @@ test("B01 empty open trip closes without payable",async t=>{
  await api(runner,trips,{taskIds:[a.task,b.task]});
  await refund(api,a);await refund(api,b);
  assert.equal((await db.one("SELECT status FROM runner_trips")).status,"cancelled");
+ assert.deepEqual(await api(runner,trips),{items:[]});
  assert.equal(await db.one("SELECT * FROM settlement_entries WHERE entry_type='runner_payable'"),null);
 });
 

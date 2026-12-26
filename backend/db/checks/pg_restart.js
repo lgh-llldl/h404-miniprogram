@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const { exec } = require("node:child_process");
 const { promisify } = require("node:util");
 const { fixture, basket, buyer, runner, hot } = require("../tests/a10_fixture");
+const { prepareTripRecovery } = require("../tests/trip_recovery");
 const { createPool } = require("../pool");
 const { createDal } = require("../dal");
 
@@ -112,6 +113,9 @@ async function main() {
     assert.equal(before.invalid.n, 2);
     assert.equal(before.ledger.n, 0);
 
+    const recover = await prepareTripRecovery(t);
+    const started = "SELECT pg_postmaster_start_time()::text AS started";
+    const original = await db.one(started);
     const restart = await run(restartCommand, { timeout: 120000 });
     if (restart.stdout.trim()) console.error(restart.stdout.trim());
     if (restart.stderr.trim()) console.error(restart.stderr.trim());
@@ -119,6 +123,8 @@ async function main() {
     postPool = createPool({ test: true, schema: ctx.schema });
     const postDb = createDal(postPool);
     await waitForDatabase(postDb);
+    assert.notEqual((await postDb.one(started)).started, original.started);
+    const recovery = await recover();
     await ctx.restart();
 
     assert.deepEqual(await snapshot(postDb, orderId, taskId, claim.tripId), before);
@@ -164,6 +170,7 @@ async function main() {
         database,
         taskId,
         tripId: claim.tripId,
+        recovery,
         invalidBefore: before.invalid.n,
         payableFen: claim.rewardFen,
       }),

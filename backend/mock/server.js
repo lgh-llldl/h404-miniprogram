@@ -423,6 +423,34 @@ function releasePaidOrder(order, payment, requestId) {
   return { duplicated: false };
 }
 
+function listRunnerTrips(runnerId) {
+  const trips = new Map();
+  for (const { tripId, runnerId: owner, channel, status, orderCount, rewardFen } of state.trips.values()) {
+    if (owner === runnerId && ["open", "locked", "exception"].includes(status)) {
+      trips.set(tripId, { tripId, channel, status, orderCount, rewardFen, tasks: [] });
+    }
+  }
+  for (const { tripId, runnerId: owner, taskId, orderId, status, items } of state.tasks.values()) {
+    const trip = trips.get(tripId);
+    if (!trip || owner !== runnerId || status === "cancelled") continue;
+    const task = { taskId, orderId, status, pickedStores: [], pendingStores: [] };
+    for (const { itemId, merchantOrderId, pickupStatus } of items) {
+      if (!["picked_up", "pending"].includes(pickupStatus)) continue;
+      const { merchantId } = state.merchantOrders.get(merchantOrderId);
+      const merchantName = state.merchants[merchantId].name;
+      const stores = pickupStatus === "picked_up" ? task.pickedStores : task.pendingStores;
+      stores.push({ itemId, merchantOrderId, merchantId, merchantName, pickupStatus });
+    }
+    // Mock records pickups and handoffs on tasks. Derive the trip view without mutating state.
+    if (status === "exception") trip.status = "exception";
+    if (trip.status === "open" && task.pickedStores.length) trip.status = "locked";
+    trip.tasks.push(task);
+  }
+  const items = [...trips.values()].filter(trip =>
+    trip.status === "exception" || trip.tasks.some(task => task.status !== "delivered"));
+  return { items };
+}
+
 function claimTasks(auth, taskIds, tripId, requestId) {
   if (!Array.isArray(taskIds) || !taskIds.length) {
     return { status: 400, body: envelope("VALIDATION_ERROR", "taskIds 不能为空", null, requestId) };
@@ -702,6 +730,11 @@ async function handle(req, res) {
   if (persistence) {
     if (await persistenceRoute(req, res, requestId, url, body)) return;
     return send(res, 404, envelope("NOT_FOUND", "PostgreSQL 模式未开放该接口", null, requestId));
+  }
+  if (method === "GET" && path === "/api/v1/deliveries/trips") {
+    const auth = requireAuth(req, res, requestId, ["runner"]);
+    if (!auth) return;
+    return send(res, 200, envelope("OK", "成功", listRunnerTrips(auth.runnerId), requestId));
   }
   const service = commerce(state, { id, emit, releasePaidOrder, requestId });
   service.expire();

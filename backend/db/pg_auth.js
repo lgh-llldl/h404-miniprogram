@@ -1,6 +1,7 @@
 "use strict";
 const { randomUUID, randomBytes, createHash } = require("node:crypto");
 const { fail } = require("../mock/lib/quote");
+const { listTrips, deliveryRequest } = require("./pg_delivery");
 const hash = (token) => createHash("sha256").update(token).digest("hex");
 const mock = () => (process.env.H404_WECHAT_LOGIN_MODE || "mock") === "mock";
 const fixtures = () => mock() && process.env.H404_MOCK_FIXTURES === "1";
@@ -372,8 +373,14 @@ async function route(db, method, path, b, a, token, requestId, authorizedWrite, 
   const post = method === "POST",
     read = method === "GET";
   if (post && ["/auth/wechat", "/auth/workbench"].includes(path)) return login(db, path, b, a, token);
+  if (read && path === "/deliveries/trips") {
+    if (!a) fail("UNAUTHORIZED", "未登录", 401);
+    if (a.role !== "runner") denied();
+    return listTrips(db, a);
+  }
   if (post && (path.startsWith("/deliveries/") ||
-      /^\/(orders\/[^/]+\/delivery-code\/rotate|admin\/deliveries\/[^/]+\/resume)$/.test(path))) return require("./pg_delivery")(path,b,a,requestId,authorizedWrite);
+      /^\/(orders\/[^/]+\/delivery-code\/rotate|admin\/deliveries\/[^/]+\/resume)$/.test(path)))
+    return deliveryRequest(path, b, a, requestId, authorizedWrite);
   const config = path.match(/^\/admin\/config\/([^/]+)$/);
   if ((read || method === "PATCH") && config) {
     if (!a) fail("UNAUTHORIZED", "未登录", 401);

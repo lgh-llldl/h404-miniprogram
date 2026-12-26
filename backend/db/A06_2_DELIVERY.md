@@ -9,6 +9,7 @@
 |方法和路径|请求与结果|
 |---|---|
 |GET `/deliveries/available`|可选 `channel`。只列本校区未分配且付款有效的任务，含门店数和单单报价，不含地址、取餐码或送达码。|
+|GET `/deliveries/trips`|仅跑腿本人，按会话恢复未完成行程和各店取餐进度，不依赖客户端保存的任务 ID。|
 |GET `/deliveries/{id}`|本人任务返回 `tripId` 和 `items`，含 `itemId`、`merchantOrderId`、取送状态。仅 `assigned`、`picked_up`、`delivering` 期间向本人返回地址。其他跑腿无权查看已领任务。|
 |POST `/deliveries/{id}/claim`|可选 `tripId`；追加到本人同校区、同频道的 open 行程，省略时新建行程。|
 |POST `/deliveries/trips`|`taskIds` 为不重复的任务 ID 数组，可传 `tripId`。两种领取均返回 `tripId`、`channel`、`orderCount`、`rewardFen` 和本次 `taskIds`。|
@@ -18,6 +19,17 @@
 |POST `/deliveries/{id}/exception`|提交 1–300 字符非空 `reason`，记录审计，任务和行程转 `exception`。原因不进入广播。|
 |POST `/orders/{id}/delivery-code/rotate`|仅订单所属顾客。生成新六位码并使旧码立即失效，记录 `delivery.rotate` 审计；成功响应只返回一次明文码。该接口目前仅 PostgreSQL 提供。|
 |POST `/admin/deliveries/{id}/resume`|仅管理员。要求任务和行程均为 `exception`、任务属于锁价快照，并提交 1–300 字符原因；恢复为可继续取餐或送达的状态并写 `delivery.resume` 审计。|
+
+## 跑腿员重新登录后的行程恢复
+
+2026-12-26 在 `f4f2d37` 上补充 `GET /api/v1/deliveries/trips`，供 B 组工作台在丢失本地缓存后恢复进度。用新会话的 Bearer 令牌直接查询，无需行程号、任务号、身份参数或幂等键。未登录返回 401，顾客、商家和管理员返回 403。没有本人未完成行程时返回 200，信封内的 `data` 为 `{"items":[]}`。
+
+- `data.items[]` 只列本人本校区的 `open`、`locked`、`exception` 行程。每趟返回 `tripId`、`channel`、`status`、`orderCount`、`rewardFen`、`tasks`。主订单数和整趟报酬读取行程记录，跨两店的一个主订单仍算一单。
+- `tasks[]` 返回 `taskId`、`orderId`、`status`、`pickedStores` 和 `pendingStores`。任务也须属于该跑腿员、校区和频道。已取消任务不列出，同趟其他任务未完成时保留已送达任务的状态。
+- 门店只返回 `itemId`、`merchantOrderId`、`merchantId`、`merchantName`、`pickupStatus`。已取只列 `picked_up`，待取只列 `pending`。缺餐和取消明细不归入这两组。任务和取餐状态与详情接口共用 OpenAPI 的 `DeliveryTaskStatus` 和 `PickupStatus`，取完第一店时任务仍为 `assigned`。
+- PG 优先匹配此 GET，原同路径 POST 继续负责领取和追加。查询用一条参数化 SELECT 读取同一快照，不读取地址、学生资料、取餐码或送达码，不写入业务表、幂等记录、账本或 outbox。Mock 从内存中的任务和取餐记录推导进度，查询不会触发过期清理。跨进程恢复依赖 PostgreSQL。
+
+继续履约时，取餐使用待取项的 `merchantOrderId`，送达使用恢复的 `taskId` 和 `itemId`。取餐码由门店提供，送达码由顾客提供。正确送达后，整趟完成即从列表消失。查询不触发结算，仍由既有账本按行程唯一键记应付。
 
 ## 送达码与恢复
 
@@ -39,7 +51,7 @@
 
 `0021_delivery_resume.sql` 保留在仓库。它只替换既有 `price_trip()` 触发器函数，使管理员审计恢复能把异常行程重新置为 `locked`，同时保留原锁价、归属、冻结任务、完成状态及唯一 `runner_payable` 校验；没有建表、加列或修改 0001–0020。
 
-`backend/db/checks/pg_restart.js` 保留为默认不执行的可选验收。只有同时设置 `H404_PG_RESTART_CHECK=1` 和真实的 `H404_PG_RESTART_CMD`，且连接的是独占 `h404_pgtest*` 数据库时才会重启 PostgreSQL。`npm test` 不调用它，避免普通测试误重启共享实例。验收覆盖重启前后任务、错码计数、幂等记录、outbox 和账本。
+`backend/db/checks/pg_restart.js` 保留为默认不执行的可选验收。只有同时设置 `H404_PG_RESTART_CHECK=1` 和真实的 `H404_PG_RESTART_CMD`，且连接的是独占 `h404_pgtest*` 数据库时才会重启 PostgreSQL。`npm test` 不调用它，避免普通测试误重启共享实例。验收覆盖重启前后任务、错码计数、幂等记录、outbox 和账本。另用独立 schema 在同一次数据库重启前只取完第一店，核对 PostgreSQL 启动时间变化后，复用 `tests/trip_recovery.js` 重启后端、重新登录并从列表恢复配送。
 
 ## 边界
 
