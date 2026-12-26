@@ -124,11 +124,15 @@ async function lockMerchantActor(tx, auth, token) {
     if (!await tx.one("SELECT id FROM merchant_members WHERE user_id=$1 AND merchant_id=$2 AND active FOR SHARE",
       [auth.userId, auth.merchantId])) denied();
   }
+  if (auth.role === "runner")
+    await tx.query("SELECT id FROM runners WHERE id=$1 FOR SHARE", [auth.runnerId]);
   if (!token || !await tx.one("SELECT role_id FROM sessions WHERE token_hash=$1 AND role_id=$2 FOR SHARE",
     [hash(token), auth.roleId])) denied();
   const current = await authenticate(tx, token);
   if (!current || current.roleId !== auth.roleId || current.userId !== auth.userId ||
-      current.role !== auth.role || current.merchantId !== auth.merchantId) denied();
+      current.role !== auth.role || current.merchantId !== auth.merchantId ||
+      current.actorId !== auth.actorId || current.campusId !== auth.campusId) denied();
+  return current;
 }
 
 async function login(db, path, b, auth, sourceToken) {

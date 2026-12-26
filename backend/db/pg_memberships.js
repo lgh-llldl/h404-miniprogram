@@ -35,15 +35,26 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
   }
 
   async function close(tx, orderId, purchaseId, requestId, failed = false) {
-    await tx.query(`UPDATE payments SET status=$3,version=version+1,updated_at=now()
-      WHERE (order_id=$1 OR membership_purchase_id=$2) AND status IN ('created','pending')`,
+    const closed = await tx.many(`UPDATE payments SET status=$3,version=version+1,updated_at=now()
+      WHERE (order_id=$1 OR membership_purchase_id=$2) AND status IN ('created','pending') RETURNING *`,
     [orderId, purchaseId, failed ? "failed" : "closed"]);
+    if (failed) for (const payment of closed) {
+      await insertOutbox(tx, {
+        eventType: "payment.exception", aggregateType: "payment", aggregateId: payment.id,
+        aggregateVersion: payment.version, requestId,
+        data: { paymentId: payment.id, orderId, membershipPurchaseId: purchaseId, code: "failed", status: "failed" }
+      });
+    }
     await tx.query(`UPDATE membership_purchases SET payment_status='closed',membership_status='expired',
       version=version+1,updated_at=now() WHERE (id=$1 OR order_id=$2) AND payment_status='unpaid'`, [purchaseId, orderId]);
     if (!orderId) return;
     const o = await tx.one(`UPDATE orders SET payment_status='closed',fulfillment_status='cancelled',
       version=version+1,updated_at=now() WHERE id=$1 AND payment_status='unpaid' RETURNING *`, [orderId]);
     if (!o) return;
+    await insertOutbox(tx, {
+      eventType: "order.cancelled", aggregateType: "order", aggregateId: orderId,
+      aggregateVersion: o.version, requestId, data: { orderId, channel: o.channel, status: "cancelled" }
+    });
     await releaseReservations(tx, orderId);
     await settle(tx, orderId, "release", requestId);
   }

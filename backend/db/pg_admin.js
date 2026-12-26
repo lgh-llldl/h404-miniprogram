@@ -428,6 +428,13 @@ async function handle(insertOutbox, tx, auth, type, q, b, requestId, post) {
   }
   valid(str(b.reason));
   const [id, before, after] = await edit(tx, type, b, auth.actorId);
+  if (type === "exceptions") {
+    await insertOutbox(tx, {
+      eventType: "admin.exception_updated", aggregateType: "admin_case", aggregateId: id,
+      aggregateVersion: after.version, requestId,
+      data: { orderId: id, action: b.action, status: after.status }
+    });
+  }
   if (type === "merchants" && before.accept_mode !== after.accept_mode) {
     await insertOutbox(tx, {
       eventType: "merchant.accept_mode_changed",

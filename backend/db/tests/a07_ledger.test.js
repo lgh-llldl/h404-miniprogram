@@ -816,3 +816,35 @@ test("A07 weekly whitelist applies to generation, approval and mock payment", as
   await review(merchant,"approved",409);
   await review(rider,"settled_mock",409);
 });
+
+for (const expand of [false, true]) {
+  test("A09 B4 claim pricing for " + (expand ? "one order expanded to three" : "three orders at once"), async t => {
+    const { db, order } = await fixture(t);
+    const ids = await paidBatch(order, 3);
+    await db.query(`INSERT INTO runner_trips(id,runner_id,campus_id,channel,order_count,reward_fen,pricing_revision,status)
+      VALUES('batch','run_demo_001','campus_demo','hot_food',1,$1,1,'open')`, [expand ? 150 : 1]);
+    const assign = orders => db.query(`UPDATE delivery_tasks SET trip_id='batch',runner_id='run_demo_001',
+      status='assigned' WHERE order_id=ANY($1)`, [orders]);
+    const claims = () => db.many(`SELECT payload FROM outbox_events
+      WHERE event_type='delivery.claimed' AND payload->>'tripId'='batch'`);
+    if (expand) {
+      await assign(ids.slice(0, 1));
+      const first = await claims();
+      assert.equal(first.length, 1);
+      assert.equal(first[0].payload.tripOrderCount, 1);
+      assert.equal(first[0].payload.rewardFen, 150);
+    }
+    await assign(ids.slice(expand ? 1 : 0));
+    const locked = await db.one(`UPDATE runner_trips SET status='locked' WHERE id='batch'
+      RETURNING status,order_count,reward_fen`);
+    assert.deepEqual(locked, { status: "locked", order_count: 3, reward_fen: 330 });
+    const events = await claims();
+    assert.equal(events.length, 3);
+    assert.deepEqual(new Set(events.map(e => e.payload.orderId)), new Set(ids));
+    for (const { payload } of events) {
+      const original = expand && payload.orderId === ids[0];
+      assert.equal(payload.tripOrderCount, original ? 1 : locked.order_count);
+      assert.equal(payload.rewardFen, original ? 150 : locked.reward_fen);
+    }
+  });
+}

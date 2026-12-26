@@ -766,6 +766,11 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
       [reconciliationId, payment.id, payment.channel, receipt.channelTradeNo,
         payment.amount_fen, receipt.amountFen, result, receiptDigest(receipt)]
     );
+    await insertOutbox(tx, {
+      eventType: "payment.exception", aggregateType: "reconciliation", aggregateId: reconciliationId,
+      aggregateVersion: 1, requestId,
+      data: { paymentId: payment.id, orderId: payment.order_id, membershipPurchaseId: payment.membership_purchase_id, status: result, code: result }
+    });
     const reason = result === "late" ? "迟到支付核对" : "重复支付核对";
     const insertedRefund = await tx.query(
       `INSERT INTO refunds (id, refund_no, order_id, membership_purchase_id, amount_fen,
@@ -1164,6 +1169,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
       select: ", dt.runner_id IS NULL AS unassigned",
       clause: `(oe.event_type LIKE 'delivery.%' OR (oe.event_type='merchant.ready'
         AND dt.order_id=di.order_id AND dt.status IN ('assigned','picked_up','delivering'))) AND dt.campus_id=$2 AND dt.status<>'cancelled'
+        AND (oe.payload->>'runnerId' IS NULL OR oe.payload->>'runnerId'=$1)
         AND (dt.runner_id=$1 OR (oe.event_type='delivery.task_opened'
           AND dt.runner_id IS NULL AND dt.status='unassigned'))`,
       params: [auth.runnerId, auth.campusId]
@@ -1240,6 +1246,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     listOrdersForAdmin,
     listMerchantOrders,
     listOutboxEvents,
+    consumeOutbox: require("./pg_outbox")(db, outboxScope, eventEnvelope),
     loadOrder
   };
 }

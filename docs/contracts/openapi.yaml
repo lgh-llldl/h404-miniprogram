@@ -840,6 +840,89 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Ok"
+  /api/v1/events/outbox/claim:
+    post:
+      tags: [Events]
+      summary: PostgreSQL 领取事件，租约 30 秒
+      operationId: claimOutbox
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OutboxPoll"
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/OutboxBatch"
+        "400": { description: 参数无效 }
+        "401": { description: 凭证无效 }
+        "403": { description: 无权限 }
+  /api/v1/events/outbox/ack:
+    post:
+      tags: [Events]
+      summary: PostgreSQL 确认消费
+      operationId: ackOutbox
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OutboxLease"
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/OutboxResult"
+        "400": { description: 参数无效 }
+        "401": { description: 凭证无效 }
+        "403": { description: 无权限 }
+        "409": { description: 租约失效、已处理或不属于当前账号 }
+  /api/v1/events/outbox/nack:
+    post:
+      tags: [Events]
+      summary: PostgreSQL 失败退避或转入死信
+      operationId: nackOutbox
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OutboxLease"
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/OutboxResult"
+        "400": { description: 参数无效 }
+        "401": { description: 凭证无效 }
+        "403": { description: 无权限 }
+        "409": { description: 租约失效、已处理或不属于当前账号 }
   /api/v1/events/stream:
     get:
       tags: [Events]
@@ -1709,6 +1792,43 @@ components:
       name: pageSize
       schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
   schemas:
+    OutboxPoll:
+      type: object
+      properties:
+        pageSize: { type: integer, minimum: 1, maximum: 50, default: 20 }
+    OutboxLease:
+      type: object
+      required: [eventId, leaseToken]
+      properties:
+        eventId: { type: string }
+        leaseToken: { type: string, format: uuid }
+    ClaimedEvent:
+      allOf:
+        - $ref: "./schemas/event-envelope.schema.json"
+        - type: object
+          required: [businessType, parentOrderId, subOrderId, status]
+    OutboxBatch:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [event, attempts, leaseToken, leaseUntil]
+            properties:
+              event:
+                $ref: "#/components/schemas/ClaimedEvent"
+              attempts: { type: integer, minimum: 1, maximum: 5 }
+              leaseToken: { type: string, format: uuid }
+              leaseUntil: { type: string, format: date-time }
+    OutboxResult:
+      type: object
+      required: [state, attempts, nextAttemptAt]
+      properties:
+        state: { type: string, enum: [acked, retry, dead] }
+        attempts: { type: integer }
+        nextAttemptAt: { type: [string, "null"], format: date-time }
     AdminPricingChanges:
       type: object
       additionalProperties: false
