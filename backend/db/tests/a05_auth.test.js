@@ -32,6 +32,9 @@ test("A05 concurrent identity, durable opaque sessions, logout, expiry and user 
   await api(null, "/auth/wechat", { code: "unused" }, 503);
   await api(admin, me, null, 401);
 });
+async function staffVersion(api, id) {
+  return (await api(admin, "/admin/staff")).items.find(r => r.id === id).version;
+}
 test("A05 admin review, rollback, restart, binding, role expiry and disable", async (t) => {
   const { api, db, restart, login } = await setup(t);
   const demo = await api(null, bench, { role: "runner", actorId: "run_demo_002" });
@@ -53,7 +56,7 @@ test("A05 admin review, rollback, restart, binding, role expiry and disable", as
   const role = "/admin/roles/" + roleId;
   const work = () => api(token, bench, { role: "merchant" });
   const session = await work();
-  await api(admin, role + "/binding", { ...body, merchantId: "mer_hot_b" });
+  await api(admin, role + "/binding", { expectedVersion: await staffVersion(api, roleId), ...body, merchantId: "mer_hot_b" });
   await api(session.token, me, null, 401);
   const next = await work();
   await restart();
@@ -66,7 +69,7 @@ test("A05 admin review, rollback, restart, binding, role expiry and disable", as
   assert.equal((await api(token, bench, { role: "runner" })).campusId, "campus_demo");
   await db.query("UPDATE user_roles SET expires_at=now() WHERE id=$1", [roleId]);
   await api(next.token, me, null, 401);
-  await api(admin, role + "/disable", { reason: "test" });
+  await api(admin, role + "/disable", { expectedVersion: await staffVersion(api, roleId), reason: "test" });
   await api(token, bench, { role: "merchant" }, 403);
   assert.equal(
     (
@@ -318,8 +321,9 @@ test("A05 fixture opt-in and environment isolation", async (t) => {
 
 test("A05 config revisions and atomic audit", async (t) => {
   const { api, db, restart, login } = await setup(t);
+  let expectedRevision = 0;
   const patch = (key, value, status = 200, token = admin, reason = "test") =>
-    api(token, "/admin/config/" + key, { value, reason }, status, "PATCH");
+    api(token, "/admin/config/" + key, { value, reason, expectedRevision }, status, "PATCH");
   for (const key of [
     "liveMerchantFulfillment",
     "liveMembershipBilling",
@@ -331,7 +335,16 @@ test("A05 config revisions and atomic audit", async (t) => {
     await patch(key, true, 403);
   await patch("demo", 1, 403, (await login("customer")).token);
   await patch("demo", 1, 400, admin, " ");
-  await patch("demo", 1);
+  const readDemo = () => api(admin, "/admin/config/demo");
+  await api(null, "/admin/config/demo", null, 401);
+  await api((await login("customer")).token, "/admin/config/demo", null, 403);
+  await api(admin, "/admin/config/livePayment", null, 400);
+  assert.deepEqual(await readDemo(), { key: "demo", value: null, revision: 0 });
+  const saved = await patch("demo", 1);
+  await patch("demo", 1, 409);
+  const refreshed = await readDemo();
+  assert.deepEqual(refreshed, { key: "demo", value: 1, revision: saved.revision });
+  expectedRevision = refreshed.revision;
   await db.query("ALTER TABLE audit_logs ADD CONSTRAINT stop_write CHECK(false) NOT VALID");
   await patch("demo", 2, 500);
   await db.query("ALTER TABLE audit_logs DROP CONSTRAINT stop_write");
@@ -369,19 +382,21 @@ test("A05 concurrent login, rebind, revoke and reapproval", async (t) => {
   const { roleId } = await approve();
   const path = "/admin/roles/" + roleId;
   const old = await api(token, bench, body);
+  const bindingVersion = await staffVersion(api, roleId);
   const [session] = await Promise.all([
     api(token, bench, body),
-    api(admin, path + "/binding", { reason, merchantId: "mer_hot_b" }),
+    api(admin, path + "/binding", { expectedVersion: bindingVersion, reason, merchantId: "mer_hot_b" }),
   ]);
   await api(session.token, me, null, session.merchantId === "mer_hot_a" ? 401 : 200);
   const next = await api(token, bench, body);
+  const revokeVersion = await staffVersion(api, roleId);
   const [last] = await Promise.all([
     api(token, bench, body, [200, 403]),
-    api(admin, path + "/revoke", { reason }),
+    api(admin, path + "/revoke", { expectedVersion: revokeVersion, reason }),
   ]);
   await approve({ validFrom: new Date(Date.now() + 86400000) });
   await api(token, bench, body, 403);
-  await api(admin, path + "/revoke", { reason });
+  await api(admin, path + "/revoke", { expectedVersion: await staffVersion(api, roleId), reason });
   await approve();
   await restart("mock", "0");
   for (const s of [old, next, last].filter((x) => x?.token)) await api(s.token, me, null, 401);

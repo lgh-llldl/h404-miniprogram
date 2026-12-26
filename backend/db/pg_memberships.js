@@ -58,6 +58,9 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
     if (action === "consume" && !["paid", "partially_refunded"].includes(order.payment_status))
       fail("ORDER_STATE_CONFLICT", "未支付订单不能核销");
     await post(tx, order.membership_id, action, reserved, orderId, requestId);
+    // The ledger trigger already advanced the membership version for this consume.
+    if (action === "consume")
+      await tx.query("UPDATE memberships SET used_noodle_free=true WHERE id=$1", [order.membership_id]);
     return true;
   }
 
@@ -135,7 +138,7 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
   }
 
   async function history(tx, user, limit, offset) {
-    const rows = await tx.many(`SELECT p.*,plan.duration_seconds,plan.noodle_free_uses_per_period,m.id mid,m.expires_at,b.id pid,b.channel pay_channel,b.amount_fen,
+    const rows = await tx.many(`SELECT p.*,coalesce((p.benefit_snapshot->>'member_duration_seconds')::int,plan.duration_seconds) duration_seconds,coalesce((p.benefit_snapshot->>'noodle_free_uses_per_period')::int,plan.noodle_free_uses_per_period) noodle_free_uses_per_period,m.id mid,m.expires_at,b.id pid,b.channel pay_channel,b.amount_fen,
       r.id rid,r.status refund_status,
       CASE WHEN m.status='active' AND m.expires_at>clock_timestamp() THEN
         (SELECT ${availableSql}
@@ -170,16 +173,19 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
     if ((await context(tx, user, channel)).member) fail("MEMBER_ALREADY_ACTIVE", "有效期内禁止重复购买");
     if (await tx.one(`SELECT id FROM membership_purchases WHERE user_id=$1 AND channel=$2
       AND payment_status IN ('unpaid','refund_pending')`, [user, channel])) fail("PAYMENT_PENDING", "已有待付款或售后申请");
-    const row = await enabledPlan(tx, channel);
+    const row = await require("./pg_admin").plan(tx,await enabledPlan(tx, channel));
     const p = await tx.one(`INSERT INTO membership_purchases
-      (id,purchase_no,user_id,plan_id,channel,price_fen,payment_status,membership_status,rule_version,order_id,agreed_at)
-      VALUES ($1,$2,$3,$4,$5,$6,'unpaid','pending_payment',$7,$8,now()) RETURNING *`,
-    [id("mp"), id("M"), user, row.id, channel, row.price_fen, row.rule_version, orderId]);
+      (id,purchase_no,user_id,plan_id,channel,price_fen,payment_status,membership_status,rule_version,order_id,agreed_at,benefit_snapshot)
+      VALUES ($1,$2,$3,$4,$5,$6,'unpaid','pending_payment',$7,$8,now(),$9) RETURNING *`,
+    [id("mp"), id("M"), user, row.id, channel, row.price_fen, row.rule_version, orderId,row.config]);
     return view({ ...row, ...p });
   }
 
   async function activate(tx, p, payment, paidAt, requestId) {
     const row = await enabledPlan(tx, p.channel);
+    const snapshot=p.benefit_snapshot;
+    if(snapshot) Object.assign(row,{price_fen:snapshot.member_price_fen,rule_version:snapshot.revision,
+      duration_seconds:snapshot.member_duration_seconds,noodle_free_uses_per_period:snapshot.noodle_free_uses_per_period});
     if (row.id !== p.plan_id || row.price_fen !== p.price_fen || row.rule_version !== p.rule_version)
       fail("ORDER_STATE_CONFLICT", "月卡方案已变更");
     await tx.query(`UPDATE membership_purchases SET payment_status='paid',membership_status='active',
@@ -201,9 +207,12 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
     if (!mid) return;
     const { n } = await tx.one("SELECT sum(noodle_free_qty)::int n FROM order_items WHERE order_id=$1", [order.id]);
     if (combined) await post(tx, mid, "reserve", n, order.id, requestId);
-    await tx.query(`UPDATE memberships SET used_delivery_waiver=true,used_min_waiver=used_min_waiver OR $2,
-      used_noodle_free=used_noodle_free OR $3,version=version+1,updated_at=now() WHERE id=$1`,
-    [mid, order.subtotal_fen < plans[order.channel].minSubtotalFen, n > 0]);
+    await tx.query(`UPDATE memberships SET
+      used_delivery_waiver=used_delivery_waiver OR $2 < p.delivery_fee_fen,
+      used_min_waiver=used_min_waiver OR $3 < p.min_subtotal_fen,
+      version=version+1,updated_at=now()
+      FROM channel_pricing p WHERE memberships.id=$1 AND p.channel=$4 AND p.revision=$5`,
+    [mid, order.delivery_fee_fen, order.subtotal_fen, order.channel, order.pricing_revision]);
     await post(tx, mid, "apply", 0, order.id, requestId);
   }
 
@@ -504,7 +513,12 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
     if (pass) {
       const m = await tx.one("SELECT * FROM memberships WHERE purchase_id=$1 FOR UPDATE", [target]);
       review = missingTrade || m.status === "expired" || m.used_delivery_waiver || m.used_min_waiver || m.used_noodle_free ||
-        !!await tx.one(`SELECT 1 FROM orders WHERE membership_id=$1 AND paid_at IS NOT NULL
+        !!await tx.one(`SELECT 1 FROM orders o JOIN channel_pricing p
+          ON p.channel=o.channel AND p.revision=o.pricing_revision
+          WHERE o.membership_id=$1 AND o.paid_at IS NOT NULL AND
+          (o.delivery_fee_fen<p.delivery_fee_fen OR o.subtotal_fen<p.min_subtotal_fen
+            OR o.noodle_service_fee_fen<p.noodle_service_fee_fen *
+              (SELECT sum(noodle_paid_qty) FROM order_items WHERE order_id=o.id))
           UNION ALL SELECT 1 FROM entitlement_ledger WHERE membership_id=$1
           HAVING sum(CASE WHEN action='reserve' THEN quantity WHEN action IN ('release','consume') THEN -quantity ELSE 0 END)>0
             OR sum(CASE WHEN action='consume' THEN quantity WHEN action='restore' THEN -quantity ELSE 0 END)>0
