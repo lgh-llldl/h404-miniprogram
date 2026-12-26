@@ -9,26 +9,42 @@ const capacity = () => fail("DELIVERY_CAPACITY_EXCEEDED", "超出行程容量");
 const mismatch = () => fail("DELIVERY_CHANNEL_MISMATCH", "不能混合业务");
 const bump = "version=version+1,updated_at=clock_timestamp()";
 
-// Read one snapshot without loading order addresses or either verification code.
+// Count before joining stores. Only open trips follow the latest tier, as in price_trip().
 async function listTrips(db, { runnerId, campusId }) {
   const rows = await db.many(
-    `SELECT r.id AS trip_id,r.channel,r.status AS trip_status,r.order_count,r.reward_fen,
-            d.id AS task_id,d.order_id,d.status AS task_status,
+    `WITH trip_tasks AS (
+       SELECT r.id AS trip_id,r.channel,r.campus_id,r.created_at,r.status AS trip_status,
+              r.order_count,r.reward_fen,d.id AS task_id,d.order_id,d.status AS task_status,d.claimed_at
+         FROM runner_trips r
+         LEFT JOIN delivery_tasks d ON d.trip_id=r.id AND d.runner_id=r.runner_id
+           AND d.campus_id=r.campus_id AND d.channel=r.channel AND d.status<>'cancelled'
+        WHERE r.runner_id=$1 AND r.campus_id=$2 AND r.status IN ('open','locked','exception')
+     ), open_counts AS (
+       SELECT trip_id,count(DISTINCT order_id)::int AS n
+         FROM trip_tasks WHERE trip_status='open' GROUP BY trip_id
+     )
+     SELECT t.trip_id,t.channel,t.trip_status,
+            CASE WHEN t.trip_status='open' THEN c.n ELSE t.order_count END AS order_count,
+            CASE WHEN t.trip_status='open' THEN (
+              SELECT f.reward_fen FROM runner_trip_fee_tiers f
+               WHERE f.channel=t.channel AND f.order_count=c.n
+               ORDER BY f.pricing_revision DESC LIMIT 1
+            ) ELSE t.reward_fen END AS reward_fen,
+            t.task_id,t.order_id,t.task_status,
             i.id AS item_id,i.pickup_status,mo.id AS merchant_order_id,
             m.id AS merchant_id,m.name AS merchant_name
-       FROM runner_trips r
-       LEFT JOIN delivery_tasks d ON d.trip_id=r.id AND d.runner_id=r.runner_id
-         AND d.campus_id=r.campus_id AND d.channel=r.channel AND d.status<>'cancelled'
-       LEFT JOIN delivery_items i ON i.task_id=d.id AND i.order_id=d.order_id
-       LEFT JOIN merchant_orders mo ON mo.id=i.merchant_order_id AND mo.order_id=d.order_id
-       LEFT JOIN merchants m ON m.id=mo.merchant_id AND m.campus_id=r.campus_id
-      WHERE r.runner_id=$1 AND r.campus_id=$2 AND r.status IN ('open','locked','exception')
-      ORDER BY r.created_at DESC,r.id,d.claimed_at,d.id,i.id`,
+       FROM trip_tasks t
+       LEFT JOIN open_counts c ON c.trip_id=t.trip_id
+       LEFT JOIN delivery_items i ON i.task_id=t.task_id AND i.order_id=t.order_id
+       LEFT JOIN merchant_orders mo ON mo.id=i.merchant_order_id AND mo.order_id=t.order_id
+       LEFT JOIN merchants m ON m.id=mo.merchant_id AND m.campus_id=t.campus_id
+      ORDER BY t.created_at DESC,t.trip_id,t.claimed_at,t.task_id,i.id`,
     [runnerId, campusId],
   );
   const items = [];
   for (const row of rows) {
     if (items.at(-1)?.tripId !== row.trip_id) {
+      if (row.reward_fen == null) conflict();
       items.push({
         tripId: row.trip_id, channel: row.channel, status: row.trip_status,
         orderCount: row.order_count, rewardFen: row.reward_fen, tasks: [],

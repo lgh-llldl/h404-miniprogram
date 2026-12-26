@@ -12,6 +12,7 @@ const {
   shop,
 } = require("./a10_fixture");
 const { prepareTripRecovery } = require("./trip_recovery");
+const { route } = require("../pg_auth");
 const other = "mock-runner-run_demo_002";
 const trips = "/deliveries/trips";
 async function setup(t) {
@@ -136,6 +137,11 @@ test("A06-2 list keeps tasks grouped by trip and scoped to each runner", async (
   assert.equal(open.status, "open");
   assert.deepEqual(open.tasks.map(task => task.taskId), [extra.task]);
   assert.deepEqual((await api(other, trips)).items.map(trip => trip.tripId), [separate.tripId]);
+
+  // A refund on the delivered order flags the unfinished trip without undoing the handoff.
+  await refund(api, first);
+  const review = (await api(runner, trips)).items.find(trip => trip.tripId === batch.tripId);
+  assert.deepEqual(review, { ...locked, status: "exception" });
 });
 test("A06-2 multi-store pickup, replay and one ledger posting after restart", async (t) => {
   const { api, db, order, restart } = await setup(t);
@@ -305,6 +311,85 @@ async function deliver(api, o, picked = false) {
   const path = o.path + "/items/" + items[0].itemId + "/complete";
   for (const status of [200,409]) await api(runner,path,{deliveryCode:o.deliveryCode},status);
 }
+test("A06-2 recover the current quote after a pre-lock refund and API restart", async t => {
+  const { api, db, order, pid, restart, codes } = await setup(t);
+  const cancelled = await order(), remaining = await order();
+  const claim = await api(runner, trips, { taskIds: [cancelled.task, remaining.task] });
+  assert.deepEqual([claim.orderCount, claim.rewardFen], [2, 260]);
+  await refund(api, cancelled);
+  await remaining.ready(remaining.stores[0]);
+
+  const oldPid = pid();
+  await restart();
+  assert.notEqual(pid(), oldPid);
+  const actorId = "run_demo_001";
+  const { token } = await api(null, "/auth/workbench", { role: "runner", actorId });
+  assert.ok(token);
+  const { items } = await api(token, trips);
+  assert.equal(items.length, 1);
+  const [trip] = items;
+  assert.equal(trip.tripId, claim.tripId);
+  assert.deepEqual([trip.status, trip.orderCount, trip.rewardFen], ["open", 1, 150]);
+  assert.deepEqual(trip.tasks.map(task => task.orderId), [remaining.id]);
+  await db.withTransaction(async tx => {
+    await tx.query("SET TRANSACTION READ ONLY");
+    const actor = await tx.one('SELECT runner_id AS "runnerId", campus_id AS "campusId" FROM runner_trips');
+    const result = await route(tx, "GET", trips, null, { ...actor, role: "runner" });
+    assert.deepEqual(result, { items });
+  });
+  const [task] = trip.tasks;
+  const [store] = task.pendingStores;
+  const path = "/deliveries/" + task.taskId;
+  await api(token, path + "/pickup", {
+    merchantOrderId: store.merchantOrderId, pickupCode: remaining.stores[0].pickup_code,
+  });
+  const [locked] = (await api(token, trips)).items;
+  assert.deepEqual([locked.status, locked.orderCount, locked.rewardFen], ["locked", 1, 150]);
+  const finish = path + "/items/" + store.itemId + "/complete";
+  const body = { deliveryCode: codes.get(task.orderId) };
+  const done = await api(token, finish, body, 200, "POST", "refund-finish");
+  assert.equal(done.status, "delivered");
+  assert.deepEqual(await api(token, finish, body, 200, "POST", "refund-finish"), done);
+  await api(token, finish, body, 409);
+  assert.deepEqual(await api(token, trips), { items: [] });
+  assert.deepEqual(await db.many(
+    `SELECT settlement_key,counterparty_id,amount_fen::int,live_payout
+       FROM settlement_entries WHERE entry_type='runner_payable'`,
+  ), [{
+    settlement_key: "trip:runner_payable:" + trip.tripId, counterparty_id: actorId,
+    amount_fen: 150, live_payout: false,
+  }]);
+});
+
+test("A06-2 open trips use current tiers, locked and exception trips keep the snapshot", async t => {
+  const { api, db, order } = await setup(t);
+  const o = await order(hot, true);
+  const { tripId } = await api(runner, o.path + "/claim", {});
+  const check = async (status, rewardFen) => {
+    const { items } = await api(runner, trips);
+    assert.equal(items.length, 1);
+    const [trip] = items;
+    assert.deepEqual([trip.tripId, trip.status, trip.orderCount, trip.rewardFen],
+      [tripId, status, 1, rewardFen]);
+    return trip.tasks;
+  };
+  await check("open", 150);
+  // Test-only revisions. A higher revision for another tier must not affect this trip.
+  await db.query(`INSERT INTO runner_trip_fee_tiers(channel,pricing_revision,order_count,reward_fen)
+    VALUES ('hot_food',2,1,175),('hot_food',3,2,280),('convenience',4,1,125)`);
+  const [task] = await check("open", 175);
+  assert.equal(task.pendingStores.length, 2);
+  assert.deepEqual(await db.one("SELECT reward_fen,pricing_revision FROM runner_trips"),
+    { reward_fen: 150, pricing_revision: 1 });
+  await o.ready(o.stores[0]);
+  await o.pickup(o.stores[0]);
+  await db.query(`INSERT INTO runner_trip_fee_tiers(channel,pricing_revision,order_count,reward_fen)
+    VALUES ('hot_food',5,1,190)`);
+  await check("locked", 175);
+  await refund(api, o);
+  assert.deepEqual(await check("exception", 175), []);
+});
+
 test("B01 pre-lock refund leaves one payable", async t => {
   const { api, db, order } = await setup(t);
   const a = await order(), b = await order();

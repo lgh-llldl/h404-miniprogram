@@ -174,7 +174,7 @@ function emit(event) {
 function transaction(fn) {
   const before = {};
   for (const key of ["quotes", "orders", "payments", "memberships", "membershipPurchases",
-    "entitlements", "merchantOrders", "tasks", "refunds"]) before[key] = state[key];
+    "entitlements", "merchantOrders", "tasks", "trips", "refunds"]) before[key] = state[key];
   Object.assign(state, structuredClone(before));
   state.staged = [];
   try {
@@ -423,6 +423,27 @@ function releasePaidOrder(order, payment, requestId) {
   return { duplicated: false };
 }
 
+function activeTripTasks(trip) {
+  return [...state.tasks.values()].filter(task => task.tripId === trip.tripId && task.status !== "cancelled");
+}
+
+function quoteOpenTrip(trip) {
+  const tasks = activeTripTasks(trip);
+  trip.orderCount = new Set(tasks.map(task => task.orderId)).size;
+  if (trip.orderCount) trip.rewardFen = PRICING[trip.channel].tripFeeFen[trip.orderCount];
+  else trip.status = "cancelled";
+}
+
+function refundDelivery(task) {
+  // A completed handoff stays visible while the rest of a locked trip is under review.
+  if (task.status !== "delivered") task.status = "cancelled";
+  const trip = state.trips.get(task.tripId);
+  if (!trip || !["open", "locked"].includes(trip.status)) return;
+  if (trip.status === "open") quoteOpenTrip(trip);
+  else trip.status = "exception";
+  trip.version += 1;
+}
+
 function listRunnerTrips(runnerId) {
   const trips = new Map();
   for (const { tripId, runnerId: owner, channel, status, orderCount, rewardFen } of state.trips.values()) {
@@ -441,14 +462,9 @@ function listRunnerTrips(runnerId) {
       const stores = pickupStatus === "picked_up" ? task.pickedStores : task.pendingStores;
       stores.push({ itemId, merchantOrderId, merchantId, merchantName, pickupStatus });
     }
-    // Mock records pickups and handoffs on tasks. Derive the trip view without mutating state.
-    if (status === "exception") trip.status = "exception";
-    if (trip.status === "open" && task.pickedStores.length) trip.status = "locked";
     trip.tasks.push(task);
   }
-  const items = [...trips.values()].filter(trip =>
-    trip.status === "exception" || trip.tasks.some(task => task.status !== "delivered"));
-  return { items };
+  return { items: [...trips.values()] };
 }
 
 function claimTasks(auth, taskIds, tripId, requestId) {
@@ -473,6 +489,9 @@ function claimTasks(auth, taskIds, tripId, requestId) {
   if (trip) {
     if (trip.runnerId !== auth.runnerId) {
       return { status: 403, body: envelope("FORBIDDEN", "不能操作他人行程", null, requestId) };
+    }
+    if (trip.status !== "open") {
+      return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "行程不可追加", null, requestId) };
     }
     if (trip.channel !== channel) {
       return { status: 409, body: envelope("DELIVERY_CHANNEL_MISMATCH", "禁止混合热食与小卖部", null, requestId) };
@@ -499,8 +518,7 @@ function claimTasks(auth, taskIds, tripId, requestId) {
     task.claimedAt = nowIso();
     task.version += 1;
   });
-  trip.orderCount += tasks.length;
-  trip.rewardFen = PRICING[channel].tripFeeFen[trip.orderCount];
+  quoteOpenTrip(trip);
   trip.version += 1;
   tasks.forEach((task) => {
     emit({
@@ -736,7 +754,7 @@ async function handle(req, res) {
     if (!auth) return;
     return send(res, 200, envelope("OK", "成功", listRunnerTrips(auth.runnerId), requestId));
   }
-  const service = commerce(state, { id, emit, releasePaidOrder, requestId });
+  const service = commerce(state, { id, emit, releasePaidOrder, refundDelivery, requestId });
   service.expire();
   if (commerceRoute(req, res, requestId, url, body, service)) return;
 
@@ -927,6 +945,15 @@ async function handle(req, res) {
       if (!item || !merchantOrder || merchantOrder.pickupCode !== body.pickupCode) {
         return { status: 400, body: envelope("VALIDATION_ERROR", "取餐码无效", null, requestId) };
       }
+      if (task.status !== "assigned" || item.pickupStatus !== "pending" || merchantOrder.kitchenStatus !== "ready") {
+        return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "当前状态不可取餐", null, requestId) };
+      }
+      const trip = state.trips.get(task.tripId);
+      if (trip.status === "open") {
+        quoteOpenTrip(trip);
+        trip.status = "locked";
+        trip.version += 1;
+      }
       item.pickupStatus = "picked_up";
       if (task.items.every((row) => row.pickupStatus === "picked_up")) {
         task.status = "picked_up";
@@ -977,6 +1004,11 @@ async function handle(req, res) {
       }
       if (task.items.every((row) => row.dropoffStatus === "delivered")) {
         task.status = "delivered";
+        const trip = state.trips.get(task.tripId);
+        if (trip.status === "locked" && activeTripTasks(trip).every(row => row.status === "delivered")) {
+          trip.status = "completed";
+          trip.version += 1;
+        }
         service.noodles(order, "consume");
         order.fulfillmentStatus = "delivered";
         task.version += 1;

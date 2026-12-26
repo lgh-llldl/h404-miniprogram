@@ -661,6 +661,7 @@ paths:
       description: |
         仅限跑腿角色，按会话确定本人和校区。无需提供任务 ID 或幂等键。
         只列 open、locked、exception 行程，无本人行程时 items 为空数组。
+        open 按未取消主订单数和当前频道阶梯报价，locked、exception 保留锁价时的单数与整趟报酬。
         不返回学生姓名、地址、楼栋、房间、床位、手机号、取餐码或送达码。
       operationId: listDeliveryTrips
       security: [{ bearerAuth: [] }]
@@ -2134,11 +2135,21 @@ components:
         pickedStores:
           description: 仅含 pickupStatus 为 picked_up 的门店
           type: array
-          items: { $ref: "#/components/schemas/TripStore" }
+          items:
+            allOf:
+              - $ref: "#/components/schemas/TripStore"
+              - type: object
+                properties:
+                  pickupStatus: { const: picked_up }
         pendingStores:
           description: 仅含 pickupStatus 为 pending 的门店
           type: array
-          items: { $ref: "#/components/schemas/TripStore" }
+          items:
+            allOf:
+              - $ref: "#/components/schemas/TripStore"
+              - type: object
+                properties:
+                  pickupStatus: { const: pending }
     UnfinishedTrip:
       type: object
       additionalProperties: false
