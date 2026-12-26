@@ -1,0 +1,15 @@
+[Unit]
+Description=H404 local TEST
+StartLimitIntervalSec=60
+StartLimitBurst=6
+[Service]
+User=h404
+WorkingDirectory=/opt/h404/backend/deploy
+EnvironmentFile=/etc/h404/test.env
+ExecStart=/usr/local/bin/node server.js
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=18
+NoNewPrivileges=yes
+[Install]
+WantedBy=multi-user.target
