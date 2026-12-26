@@ -400,7 +400,7 @@ test("A06 runner recovers ready suborders behind cursor on assignment", async t 
   const cursor = (await api(runner, "/events/outbox")).items.at(-1);
   assert.notEqual(cursor.data.orderId, m.order_id);
   await db.query("UPDATE delivery_tasks SET runner_id='run_demo_001',status='assigned' WHERE order_id=$1", [m.order_id]);
-  assert.deepEqual((await api(runner, "/events/outbox?afterEventId=" + cursor.eventId)).items, []);
+  assert.deepEqual((await api(runner, "/events/outbox?afterEventId=" + cursor.eventId)).items.map(e => e.eventType), ["delivery.task_updated"]);
   assert.deepEqual((await api(runner, path)).readyMerchantOrderIds, [m.id]);
   await api("mock-runner-run_demo_002", path, null, 403);
 });

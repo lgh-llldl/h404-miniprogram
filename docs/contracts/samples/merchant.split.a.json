@@ -1,0 +1,26 @@
+{
+  "eventId": "evt_split_a",
+  "eventType": "merchant.order_created",
+  "schemaVersion": 1,
+  "occurredAt": "2026-12-24T02:00:01Z",
+  "aggregateType": "merchant_order",
+  "aggregateId": "mo_split_a",
+  "aggregateVersion": 1,
+  "merchantId": "mer_hot_a",
+  "requestId": "req_evt_split_a",
+  "dedupeKey": "merchant.order_created:mo_split_a:1:workbench",
+  "data": {
+    "merchantOrderId": "mo_split_a",
+    "orderId": "ord_split_09",
+    "merchantId": "mer_hot_a",
+    "channel": "hot_food",
+    "kitchenStatus": "pending",
+    "acceptMode": "auto",
+    "pickupCode": "A1024",
+    "ruleVersion": 1
+  },
+  "parentOrderId": "ord_split_09",
+  "subOrderId": "mo_split_a",
+  "businessType": "hot_food",
+  "status": "pending"
+}

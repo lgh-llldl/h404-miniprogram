@@ -11,12 +11,23 @@ async function record(tx, row, remote, result, refund = false) {
     Number.isInteger(amount) && amount >= 0 && amount <= 2147483647 ? amount : null,
     result === "missing_provider" ? "pending" : result,
   ];
-  if (refund)
-    return tx.query(
+  if (refund) {
+    await tx.query(
       `INSERT INTO refund_reconciliations
     (id,refund_id,expected_amount_fen,reported_amount_fen,result) VALUES($1,$2,$3,$4,$5)`,
       values,
     );
+    const code = remote?.status === "abnormal" ? "abnormal" : result;
+    if (["abnormal", "amount_mismatch", "failed"].includes(code))
+      await tx.query(`INSERT INTO outbox_events(event_id,event_type,schema_version,aggregate_type,
+        aggregate_id,aggregate_version,request_id,payload,dedupe_key,status,created_at)
+        VALUES(gen_random_uuid(),'refund.exception',1,'refund',$1,$2,$3,$4,$5,'pending',clock_timestamp())
+        ON CONFLICT(dedupe_key) DO NOTHING`, [row.id, row.version, values[0], {
+          refundId: row.id, paymentId: row.payment_id, orderId: row.order_id,
+          membershipPurchaseId: row.membership_purchase_id, status: code, code
+        }, ["refund.exception", row.id, code].join(":")]);
+    return;
+  }
   const digest = createHash("sha256")
     .update(JSON.stringify(remote ?? null))
     .digest("hex");
@@ -26,6 +37,17 @@ async function record(tx, row, remote, result, refund = false) {
     VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
     [...values, row.channel, remote?.channelTradeNo, digest],
   );
+  if (["amount_mismatch", "forged", "late", "duplicate"].includes(result)) {
+    const identity = createHash("sha256").update(JSON.stringify([
+      remote?.channelTradeNo, remote?.amountFen, remote?.currency, remote?.result ?? remote?.status
+    ])).digest("hex");
+    await tx.query(`INSERT INTO outbox_events(event_id,event_type,schema_version,aggregate_type,
+      aggregate_id,aggregate_version,request_id,payload,dedupe_key,status,created_at)
+      VALUES(gen_random_uuid(),'payment.exception',1,'reconciliation',$1,1,$1,$2,$3,'pending',clock_timestamp())
+      ON CONFLICT(dedupe_key) DO NOTHING`, [values[0], {
+        paymentId: row.id, orderId: row.order_id, membershipPurchaseId: row.membership_purchase_id, status: result, code: result
+      }, ["payment.exception", row.id, result, identity].join(":")]);
+  }
 }
 
 const { paymentInput, refundTrade } = require("./shared");
@@ -63,7 +85,7 @@ function lifecycle(db, adapter, callback) {
       fail("ORDER_STATE_CONFLICT", "支付单不匹配");
     const status = report.result === "cancelled" ? "closed" : report.result;
     const result = await reconcile(id, { ...report, status });
-    if (adapter.provider === "wechat_v3" && result === "amount_mismatch") fail("PAYMENT_AMOUNT_MISMATCH", "查单金额不符");
+    if (result === "amount_mismatch") fail("PAYMENT_AMOUNT_MISMATCH", "查单金额不符");
     if (report.result !== "pending") await callback(report, row.channel, requestId);
     return { result, status: (await payment(id)).status };
   }

@@ -23,6 +23,7 @@
       "enum": [
         "payment.succeeded",
         "payment.exception",
+        "admin.exception_updated",
         "merchant.order_created",
         "merchant.accepted",
         "merchant.rejected",
@@ -41,6 +42,7 @@
         "entitlement.updated",
         "order.cancelled",
         "refund.updated",
+        "refund.exception",
         "print.requested",
         "print.failed",
         "notification.failed"
@@ -54,6 +56,10 @@
     "merchantId": { "type": "string", "minLength": 1 },
     "requestId": { "type": "string", "minLength": 1 },
     "dedupeKey": { "type": "string", "minLength": 8 },
+    "businessType": { "type": "string", "minLength": 1 },
+    "parentOrderId": { "type": ["string", "null"] },
+    "subOrderId": { "type": ["string", "null"] },
+    "status": { "type": "string", "minLength": 1 },
     "data": { "type": "object" }
   }
 }

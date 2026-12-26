@@ -657,6 +657,26 @@ async function handle(req, res) {
     return;
   }
 
+  const delivery = /^\/api\/v1\/events\/outbox\/(claim|ack|nack)$/.exec(path);
+  if (persistence && method === "POST" && delivery) {
+    const auth = requireAuth(req, res, requestId, ["admin", "merchant", "runner"]);
+    if (!auth) return;
+    const valid = delivery[1] === "claim"
+      ? body.pageSize === undefined || (Number.isInteger(body.pageSize) && body.pageSize >= 1 && body.pageSize <= 50)
+      : [body.eventId, body.leaseToken].every(v => typeof v === "string" && v.length > 0);
+    if (!valid) return send(res, 400, envelope("VALIDATION_ERROR", "参数无效", null, requestId));
+    let result;
+    try {
+      const token = /^Bearer (.+)$/.exec(req.headers.authorization)?.[1];
+      result = await persistence.consumeOutbox(auth, delivery[1], body, token);
+    } catch (err) {
+      if (persistenceFailure(res, requestId, err)) return;
+      throw err;
+    }
+    if (!result) return send(res, 409, envelope("ORDER_STATE_CONFLICT", "租约无效", null, requestId));
+    return send(res, 200, envelope("OK", "成功", result, requestId));
+  }
+
   if (method === "GET" && path === "/api/v1/events/outbox") {
     if (persistence) {
       const handled = await persistenceOutbox(req, res, requestId, url, persistence);

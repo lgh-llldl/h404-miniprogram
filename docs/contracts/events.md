@@ -84,11 +84,17 @@ PG 跑腿端按当前任务归属过滤 `merchant.ready`，分配不会重发旧
 
 `merchantOrderId`、`orderId`、`merchantId`、`channel`、`kitchenStatus`、`acceptMode`、`pickupCode`（仅商家/内部）、`ruleVersion`
 
-### `delivery.task_opened` / `delivery.claimed`
+### `delivery.task_opened`
 
-`taskId`、`orderId`、`channel`、`campusId`、`buildingHint`（未领取仅楼栋）、`merchantCount`、`quotedRewardFen`、`tripOrderCount`
+必填字段为 `taskId`、`orderId`、`channel`、`campusId`、`merchantCount`、`quotedRewardFen`、`tripOrderCount`。任务开放时按单单档报价，`tripOrderCount` 为 1，`quotedRewardFen` 单位为分。
 
-未领取事件不得包含寝室号、床位、手机号、送达码。
+当前 PG 和 Mock 均不发送可选的 `buildingHint`（仅限楼栋）。未领取事件不得包含寝室号、床位、手机号、送达码。
+
+### `delivery.claimed`
+
+v1 必填字段为 `taskId`、`orderId`、`channel`、`runnerId`、`tripId`、`tripOrderCount`、`rewardFen`。PG 还发送可选的 `status`（`assigned`）。
+
+`tripOrderCount` 是领取时的行程订单数，`rewardFen` 是该次领取时整趟行程的报酬（分）。同一批送的多条领取事件不能累加报酬。后续扩单不改写此前的领取事件。
 
 ### `membership.activated`
 
@@ -115,3 +121,7 @@ PG 跑腿端按当前任务归属过滤 `merchant.ready`，分配不会重发旧
 ### PG 退款停做通知
 
 订单退款成功时，每个转为 cancelled 的商家子单在同一事务写入一条 `order.cancelled`。聚合为主订单，使用退款后的订单版本。信封按 merchantId 隔离，data 包含 orderId、merchantOrderId、merchantId 和 kitchenStatus（cancelled）。工作台按 eventId 或 dedupeKey 去重，按 merchantOrderId 定位已有小票并提示停做。跨店事件共享订单版本，不能仅按主订单和版本去重。原 refund.updated 保留。
+
+### A09 PostgreSQL 消费
+
+B 组可通过 POST /api/v1/events/outbox/claim、/ack、/nack 独立消费，详见 [租约、重试和权限](../../backend/db/A09_OUTBOX.md)。claim 在 v1 事件上增加 businessType、parentOrderId、subOrderId、status。跨店示例见 merchant.split.a.json 与 merchant.split.b.json。admin.exception_updated 为管理员专属。无行程分配发 delivery.task_updated（assigned），补绑有效行程后按任务与行程发一次完整 delivery.claimed。明细异常在 delivery.task_updated 中用 stage 区分 pickup、dropoff。新增管理员事件 refund.exception，按 refundId 和 code 去重，code 可为 abnormal、amount_mismatch、failed。
