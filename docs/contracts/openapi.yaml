@@ -474,10 +474,14 @@ paths:
               properties:
                 acceptMode: { type: string, enum: [auto, manual] }
                 merchantId: { type: string, description: 管理员切换时指定门店，商家仅使用服务端绑定 }
+                expectedVersion: { type: integer, minimum: 1, description: PG 管理员必填商家 version，过期返回 409 VERSION_CONFLICT，商家端可省略 }
+                reason: { type: string, minLength: 1, description: PostgreSQL 管理员切换时必填 }
             example: { acceptMode: manual }
       responses:
         "200":
           $ref: "#/components/responses/Ok"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/v1/merchant/orders/{id}/accept:
     post:
       tags: [Merchant]
@@ -683,10 +687,61 @@ paths:
           $ref: "#/components/responses/Ok"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /api/v1/admin/roles/{id}/{action}:
+    post:
+      tags: [Admin]
+      summary: PG 管理员变更角色绑定或撤销授权
+      operationId: adminChangeRole
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - in: path
+          name: action
+          required: true
+          schema: { type: string, enum: [binding, disable, revoke] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, expectedVersion]
+              properties:
+                reason: { type: string, minLength: 1 }
+                merchantId: { type: string, description: binding 必填 }
+                expectedVersion: { type: integer, minimum: 1, description: staff 或 runners 列表中的 version }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/v1/admin/config/{key}:
+    get:
+      tags: [Admin]
+      summary: PostgreSQL 管理员读取 demo 配置
+      operationId: adminGetDemoConfig
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: key
+          required: true
+          schema: { type: string, const: demo }
+      responses:
+        "200":
+          description: data 返回 key、value 和 revision，未写入时 value 为 null，revision 为 0
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     patch:
       tags: [Admin]
       summary: 管理员修改规则并写审计
+      description: >-
+        PG 模式仅允许 demo（值为字符串、安全整数、布尔值或 null）及以下仅可提交布尔值 false 的开关：
+        liveMerchantFulfillment、liveMembershipBilling、livePayment、liveSettlement、autoVoiceCall、productionPublish。
+        业务定价及超时提醒配置请使用 POST /api/v1/admin/pricing。
       operationId: adminPatchConfig
       security:
         - bearerAuth: []
@@ -704,6 +759,7 @@ paths:
               type: object
               required: [value, reason]
               properties:
+                expectedRevision: { type: integer, minimum: 0, description: 仅 PG demo 必填，首次传 0，后续传最新 revision，过期返回 409 VERSION_CONFLICT }
                 value: {}
                 reason: { type: string }
       responses:
@@ -984,8 +1040,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [skuId, priceFen, reason]
+              required: [skuId, priceFen, reason, expectedRevision]
               properties:
+                expectedRevision: { type: integer, minimum: 0, description: 该 SKU 最新协议价 revision，首次传 0，过期返回 409 VERSION_CONFLICT }
                 skuId: { type: string }
                 priceFen: { type: integer, minimum: 0, maximum: 2147483647 }
                 reason: { type: string, minLength: 1 }
@@ -1018,8 +1075,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [channel, rates, reason]
+              required: [channel, rates, reason, expectedRevision]
               properties:
+                expectedRevision: { type: integer, minimum: 1, description: 当前频道最大 pricing_revision，过期返回 409 VERSION_CONFLICT }
                 channel: { $ref: "#/components/schemas/Channel" }
                 rates: { type: array, minItems: 5, maxItems: 5, items: { type: integer, minimum: 1, maximum: 2147483647 } }
                 reason: { type: string, minLength: 1 }
@@ -1119,8 +1177,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [entryId, frozen, reason]
+              required: [entryId, frozen, reason, expectedVersion]
               properties:
+                expectedVersion: { type: integer, minimum: 0, description: 账本条目的 hold_version，过期返回 409 VERSION_CONFLICT }
                 entryId: { type: string }
                 frozen: { type: boolean }
                 reason: { type: string, minLength: 1 }
@@ -1207,6 +1266,419 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/pricing:
+    get:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 get pricing
+      operationId: adminGetPricing
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: channel, required: true, schema: { enum: [hot_food, convenience] } }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    post:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 post pricing
+      operationId: adminPostPricing
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, channel, expectedRevision]
+              oneOf:
+                - required: [changes]
+                - required: [revertRevision]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 256 }
+                channel: { enum: [hot_food, convenience] }
+                expectedRevision: { type: integer, minimum: 1, maximum: 10000000 }
+                changes: { $ref: "#/components/schemas/AdminPricingChanges" }
+                revertRevision: { type: integer, minimum: 1, maximum: 10000000 }
+                effectiveAt:
+                  type: string
+                  format: date-time
+                  pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$'
+                  description: 仅接受未来的 UTC 时间，须以 Z 结尾，可含 1 至 3 位小数秒。省略时立即生效。
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/products:
+    get:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 get products
+      operationId: adminGetProducts
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    post:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 post products
+      operationId: adminPostProducts
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, skuId]
+              if:
+                required: [create]
+                properties:
+                  create: { const: true }
+              then:
+                required: [productId, name, categoryId, categoryName, merchantId, channel, priceFen, inventory]
+              else:
+                required: [expectedVersion]
+                dependentRequired:
+                  inventory: [expectedSkuVersion]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 256 }
+                expectedVersion: { type: integer, minimum: 1 }
+                expectedSkuVersion: { type: integer, minimum: 1 }
+                skuId: { type: string, minLength: 1, maxLength: 256 }
+                create: { type: boolean }
+                productId: { type: string, minLength: 1, maxLength: 256 }
+                categoryId: { type: string, minLength: 1, maxLength: 256 }
+                categoryName: { type: string, minLength: 1, maxLength: 256 }
+                merchantId: { type: string, minLength: 1, maxLength: 256 }
+                name: { type: string, minLength: 1, maxLength: 256 }
+                channel: { enum: [hot_food, convenience] }
+                specLabel: { type: string, maxLength: 256, pattern: '^(?![\s\S]*\u0000)(?:$|[\s\S]*\S)' }
+                imageRef:
+                  type: [string, "null"]
+                  minLength: 1
+                  maxLength: 256
+                  pattern: '^(?![\s\S]*\u0000)[\s\S]*\S'
+                  description: 传 null 清除图片。字符串须含非空白字符，不含 NUL，最多 256 个 UTF-16 代码单元。
+                priceFen: { type: integer, minimum: 0, maximum: 10000000 }
+                inventory: { type: integer, minimum: 0, maximum: 10000000 }
+                status: { enum: [on_sale, off_sale] }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/merchants:
+    get:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 get merchants
+      operationId: adminGetMerchants
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    post:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 post merchants
+      operationId: adminPostMerchants
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, id]
+              allOf:
+                - required: [expectedVersion]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 256 }
+                id: { type: string, minLength: 1, maxLength: 256 }
+                name: { type: string, minLength: 1, maxLength: 256 }
+                expectedVersion: { type: integer, minimum: 1 }
+                businessHours: { type: [array, "null"], items: { type: string }, minItems: 2, maxItems: 2 }
+                capacity: { type: [integer, "null"], minimum: 1 }
+                acceptMode: { enum: [auto, manual] }
+                businessStatus: { enum: [open, closed, paused] }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/staff:
+    get:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 get staff
+      operationId: adminGetStaff
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    post:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 post staff
+      operationId: adminPostStaff
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, id]
+              allOf:
+                - required: [expectedVersion]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 256 }
+                id: { type: string, minLength: 1, maxLength: 256 }
+                merchantId: { type: string, minLength: 1, maxLength: 256 }
+                enabled: { type: boolean }
+                expectedVersion: { type: integer, minimum: 1 }
+                unbind: { type: boolean }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/runners:
+    get:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 get runners
+      operationId: adminGetRunners
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    post:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 post runners
+      operationId: adminPostRunners
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, id]
+              allOf:
+                - required: [expectedVersion]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 256 }
+                id: { type: string, minLength: 1, maxLength: 256 }
+                expectedVersion: { type: integer, minimum: 1 }
+                orderCap: { type: integer, minimum: 1, maximum: 5 }
+                enabled: { type: boolean }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/exceptions:
+    get:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 get exceptions
+      operationId: adminGetExceptions
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    post:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 post exceptions
+      operationId: adminPostExceptions
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, id, action]
+              description: 首次创建异常可省略版本，更新已有异常必须提交 expectedVersion。
+              if:
+                properties:
+                  action: { const: resolve }
+              then:
+                required: [expectedVersion]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 256 }
+                id: { type: string, minLength: 1, maxLength: 256 }
+                expectedVersion: { type: integer, minimum: 1 }
+                action: { enum: [mark, resolve, note] }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/payments:
+    get:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 get payments
+      operationId: adminGetPayments
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/refunds:
+    get:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 get refunds
+      operationId: adminGetRefunds
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/memberships:
+    get:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 get memberships
+      operationId: adminGetMemberships
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/deliveries:
+    get:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 get deliveries
+      operationId: adminGetDeliveries
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/admin/audit:
+    get:
+      tags: [Admin]
+      summary: PostgreSQL 管理后台 get audit
+      operationId: adminGetAudit
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
 components:
   securitySchemes:
     bearerAuth:
@@ -1237,6 +1709,22 @@ components:
       name: pageSize
       schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
   schemas:
+    AdminPricingChanges:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        minSubtotalFen: { type: integer, minimum: 0, maximum: 10000000 }
+        deliveryFeeFen: { type: integer, minimum: 0, maximum: 10000000 }
+        memberPriceFen: { type: integer, minimum: 1, maximum: 10000000 }
+        memberDurationDays: { type: integer, minimum: 1, maximum: 3650 }
+        memberMinSubtotalFen: { type: integer, minimum: 0, maximum: 10000000 }
+        memberDeliveryFeeFen: { type: integer, minimum: 0, maximum: 10000000 }
+        noodleFreeUsesPerPeriod: { type: integer, minimum: 0, maximum: 10000000 }
+        noodleServiceFeeFen: { type: integer, minimum: 0, maximum: 10000000 }
+        etaMinutes: { type: [integer, "null"], minimum: 1, maximum: 10080 }
+        timeoutMinutes: { type: [integer, "null"], minimum: 1, maximum: 10080 }
+        phoneMinutes: { type: [integer, "null"], minimum: 1, maximum: 10080 }
     Channel:
       type: string
       enum: [hot_food, convenience]
@@ -1315,6 +1803,7 @@ components:
               entry_type: { type: string }
               amount_fen: { type: [integer, string], description: 超出安全整数范围时返回十进制字符串 }
               counterparty_id: { type: string, description: 仅管理员 }
+              hold_version: { type: integer, minimum: 0, description: 仅管理员账本返回，冻结或解冻时回传 }
               counterparty_type: { type: string, description: 仅管理员 }
               snapshot: { type: [object, array, "null"], description: 仅管理员 }
               available: { type: boolean }

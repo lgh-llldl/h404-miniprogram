@@ -12,7 +12,7 @@ async function fixture(t) {
   const ctx = await setup(t);
   const { api, db } = ctx;
   const mode = (acceptMode, user = a, key, status = 200) =>
-    api(user, settings + "/accept-mode", { acceptMode, merchantId: "mer_hot_a" }, status, "PATCH", key);
+    api(user, settings + "/accept-mode", { acceptMode, merchantId: "mer_hot_a", ...(user === admin ? { expectedVersion: 2, reason: "test" } : {}) }, status, "PATCH", key);
   async function prepare(cross = false, buyer = customer, addressId = "addr_demo_001") {
     const { quoteId } = await api(buyer, "/checkout/quote", {
       addressId,
@@ -67,7 +67,7 @@ test("A06 mode replay, manual backlog, restart, authorization and privacy", asyn
 });
 test("A06 auto acceptance, repeated callback and concurrent capacity", async (t) => {
   const { prepare, count, db, act, api } = await fixture(t);
-  await db.query("UPDATE merchants SET capacity_limit=1");
+  await api(admin, "/admin/merchants", {expectedVersion:1, id:"mer_hot_a", capacity:1, reason:"test"});
   const { token } = await api(null, "/auth/wechat", { code: "second-buyer" });
   const { addressId } = await api(token, "/addresses", {
     buildingId: "building_demo_001",
@@ -165,8 +165,10 @@ test("A06 outbox rollback and competing decisions", async (t) => {
 });
 test("A06 configurable timeout sweep and refund exclusion", async (t) => {
   const { mode, prepare, act, db, count, api } = await fixture(t);
-  await mode("manual");
+  await api(admin, "/admin/merchants", {expectedVersion:1, id:"mer_hot_a", acceptMode:"manual", reason:"test"});
+  await api(admin, "/admin/pricing", {channel:"hot_food", expectedRevision:1, changes:{deliveryFeeFen:90}, reason:"test"});
   const [m] = await (await prepare())();
+  assert.equal(m.kitchen_status,"pending");
   const sweep = createOrderPersistence({ db }).sweepMerchantAcceptTimeouts;
   await db.query("UPDATE merchant_orders SET created_at=now()-interval '2 hours'");
   assert.equal(await sweep(), 0);
@@ -217,10 +219,11 @@ for (const change of ["revoke", "binding"]) {
     const { db, api, mode, prepare, act } = await fixture(t);
     await mode("manual", a, "old");
     const [m] = await (await prepare())();
+    const { version } = (await api(admin, "/admin/staff")).items.find(r => r.id === "demo_mer_hot_a");
     let review, write;
     await db.withTransaction(async tx => {
       await tx.query("SELECT id FROM users WHERE id='usr_mer_hot_a' FOR UPDATE");
-      review = api(admin, "/admin/roles/demo_mer_hot_a/" + change, { reason: "test", merchantId: "mer_hot_b" });
+      review = api(admin, "/admin/roles/demo_mer_hot_a/" + change, { expectedVersion: version, reason: "test", merchantId: "mer_hot_b" });
       await queued(tx, 1);
       write = change === "binding" ? mode("manual", a, "old", 403) : act(m, "accept", 403);
       await queued(tx, 2);

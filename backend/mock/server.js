@@ -551,7 +551,8 @@ async function handle(req, res) {
       return send(res,403,envelope("FORBIDDEN","无权限",null,requestId));
     if (path.startsWith("/api/v1/")) {
       try {
-        const data = await persistence.authRoute(method,path.slice(7),body,req.pgAuth,token,requestId);
+        const data = await persistence.authRoute(method,path.slice(7),body,req.pgAuth,token,requestId,
+          req.headers["idempotency-key"],hashText(JSON.stringify([method,req.url,body])));
         if (data !== undefined) return send(res,200,envelope("OK","成功",data,requestId));
       } catch (err) {
         if (persistenceFailure(res,requestId,err)) return;
@@ -598,6 +599,9 @@ async function handle(req, res) {
     if (channel !== "hot_food" && channel !== "convenience") {
       return send(res, 400, envelope("CHANNEL_MISMATCH", "需要 channel=hot_food 或 convenience", null, requestId));
     }
+    if (persistence) return send(res, 200, envelope("OK", "成功", {
+      channel, items: await persistence.listProducts(channel), menuSource: "postgres"
+    }, requestId));
     const items = state.catalog.skus.filter((sku) => sku.channel === channel).map((sku) => ({
       skuId: sku.skuId,
       productId: sku.productId,
@@ -998,6 +1002,15 @@ async function persistenceRoute(req, res, requestId, url, body) {
     const post = method === "POST";
     const read = method === "GET";
     const route = path.slice("/api/v1".length);
+    const management = path.match(/^\/api\/v1\/admin\/(pricing|products|merchants|staff|runners|exceptions|payments|refunds|memberships|deliveries|audit)$/);
+    if (management && (read || (post && ["pricing","products","merchants","staff","runners","exceptions"].includes(management[1])))) {
+      const auth = requireAuth(req,res,requestId,["admin"]);
+      if (!auth) return true;
+      const result = await persistence.management(auth, /^Bearer (.+)$/.exec(req.headers.authorization)?.[1],
+        management[1],url.searchParams,body,idempotencyKey(),requestHash(),requestId,post);
+      send(res,result.status,result.body);
+      return true;
+    }
     const finance = route.match(/^\/(admin\/finance|merchant|runner)\/([a-z]+)$/);
     if (finance && path.startsWith("/api/v1/")) {
       const role = finance[1].split("/")[0];

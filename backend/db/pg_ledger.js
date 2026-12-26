@@ -69,7 +69,7 @@ async function read(tx, auth, action, q) {
   if (action === "sheets") return { items: await tx.many("SELECT * FROM finance_sheets") };
   return {
     items: entryAmounts(await tx.many(
-      "SELECT e.*,sheet_id FROM finance_available e LEFT JOIN active_lines ON entry_id=e.id",
+      "SELECT e.*,sheet_id,coalesce(h.xmin::text::bigint::float8,0) AS hold_version FROM finance_available e LEFT JOIN active_lines l ON l.entry_id=e.id LEFT JOIN finance_holds h ON h.entry_id=e.id",
     )),
     missingPayables: await tx.many(pending),
     unconfigured: await tx.many(pending + " AND NOT EXISTS(SELECT FROM agreed_prices WHERE sku_id=i.sku_id)"),
@@ -81,6 +81,10 @@ async function read(tx, auth, action, q) {
 
 async function modify(tx, actor, action, b, requestId) {
   validate(typeof b.reason === "string" && b.reason.trim());
+  function checkRevision(current) {
+    validate(fen(b.expectedRevision) && (action === "price" || b.expectedRevision > 0));
+    if (b.expectedRevision !== current) fail("VERSION_CONFLICT", "修订号已更新，请刷新", 409);
+  }
   // Serialize administrative revisions and sheet membership across server processes.
   await tx.query("SELECT pg_advisory_xact_lock(404,707)");
   async function audit(id, before, after, deltaFen) {
@@ -124,7 +128,9 @@ async function modify(tx, actor, action, b, requestId) {
       if (!b.frozen && entry.entry_type !== "compensation" &&
           !await tx.one("SELECT id FROM verified_postings WHERE id=$1", [entry.id]))
         fail("ORDER_STATE_CONFLICT", "重复或异常应付不能通过普通解冻解除", 409);
-      const prior = await tx.one("SELECT * FROM finance_holds WHERE entry_id=$1", [entry.id]);
+      const prior = await tx.one("SELECT *,xmin::text::bigint::float8 AS version FROM finance_holds WHERE entry_id=$1 FOR UPDATE", [entry.id]);
+      validate(Number.isSafeInteger(b.expectedVersion) && b.expectedVersion >= 0);
+      if (b.expectedVersion !== (prior?.version ?? 0)) fail("VERSION_CONFLICT", "冻结状态已更新，请刷新");
       const row = await tx.one(
         `INSERT INTO finance_holds VALUES($1,$2)
         ON CONFLICT(entry_id) DO UPDATE SET frozen=excluded.frozen RETURNING *`,
@@ -161,6 +167,7 @@ async function modify(tx, actor, action, b, requestId) {
     const prev = await tx.one("SELECT * FROM agreed_prices WHERE sku_id=$1 ORDER BY revision DESC LIMIT 1", [
       b.skuId,
     ]);
+    checkRevision(prev?.revision ?? 0);
     const missing = await tx.many("SELECT DISTINCT id FROM (" + pending + ") p WHERE sku_id=$1 ORDER BY id", [
       b.skuId,
     ]);
@@ -184,6 +191,7 @@ async function modify(tx, actor, action, b, requestId) {
     return row;
   }
   if (action === "rates") {
+    validate(Object.keys(b).every(k=>["channel","rates","reason","expectedRevision"].includes(k)));
     validate(
       ["hot_food", "convenience"].includes(b.channel) &&
         Array.isArray(b.rates) &&
@@ -194,6 +202,7 @@ async function modify(tx, actor, action, b, requestId) {
       "SELECT * FROM runner_trip_fee_tiers WHERE channel=$1 ORDER BY pricing_revision DESC,order_count LIMIT 5",
       [b.channel],
     );
+    checkRevision(prev[0].pricing_revision);
     const revision = prev[0].pricing_revision + 1;
     for (const [i, n] of b.rates.entries()) {
       const row = await tx.one("INSERT INTO runner_trip_fee_tiers VALUES($1,$2,$3,$4) RETURNING *", [
@@ -267,7 +276,7 @@ async function modify(tx, actor, action, b, requestId) {
 }
 
 module.exports =
-  ({ db, beginIdempotency, finishIdempotency, envelope }) =>
+  ({ db, beginIdempotency, finishIdempotency, envelope, handler }) =>
   (auth, token, action, q, b, key, hash, requestId, post) =>
     db.withTransaction(async (tx) => {
       const authorize = () => lockMerchantActor(tx, auth, token);
@@ -283,7 +292,7 @@ module.exports =
         );
         if (replay) return replay;
       } else await authorize();
-      const data = post
+      const data = handler ? await handler(tx,auth,action,q,b,requestId,post) : post
         ? await modify(tx, auth.actorId, action, b, requestId)
         : await read(tx, auth, action, q);
       const body = envelope("OK", "成功", data, requestId);

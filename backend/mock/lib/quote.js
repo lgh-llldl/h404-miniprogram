@@ -53,11 +53,14 @@ function calculate(state, userId, body, member, available, plan = plans[body.cha
   const discountFen = Math.min(couponFen, subtotalFen);
   const deliveryFeeFen = benefit ? plan.memberDeliveryFeeFen : plan.deliveryFeeFen;
   const unit = plan.noodleServiceFeeFen || 0;
-  const memberFree = Math.min(noodleQty, member ? available : plan.noodleFreeUsesPerPeriod || 0);
+  const normalUnit = plan.normalNoodleFeeFen ?? unit;
+  const memberFree = unit > 0
+    ? Math.min(noodleQty, member ? available : plan.noodleFreeUsesPerPeriod || 0)
+    : 0;
   const noodleFreeQty = benefit ? memberFree : 0;
   const noodlePaidQty = noodleQty - noodleFreeQty;
   const noodleServiceFeeFen = noodlePaidQty * unit;
-  const normalTotalFen = subtotalFen - discountFen + plan.deliveryFeeFen + noodleQty * unit;
+  const normalTotalFen = subtotalFen - discountFen + plan.deliveryFeeFen + noodleQty * normalUnit;
   const memberTotalFen = subtotalFen - discountFen + plan.memberDeliveryFeeFen + (noodleQty - memberFree) * unit;
   const passFen = buyPass ? plan.priceFen : 0;
   const goodsTotalFen = benefit ? memberTotalFen : normalTotalFen;
@@ -68,7 +71,7 @@ function calculate(state, userId, body, member, available, plan = plans[body.cha
     memberActive: !!member, membershipId: member ? member.membershipId : null,
     remainingFreeNoodleUses: available, merchantCount: merchants.size, pricingRevision: plan.ruleVersion ?? 1,
     passId: plan.passId, buyPass, passPriceFen: plan.priceFen, passFen,
-    deliverySavingFen: plan.deliveryFeeFen - deliveryFeeFen, noodleSavingFen: noodleFreeQty * unit,
+    deliverySavingFen: plan.deliveryFeeFen - deliveryFeeFen, noodleSavingFen: noodleQty * normalUnit - noodleServiceFeeFen,
     normalTotalFen, memberTotalFen, goodsTotalFen, totalFen: goodsTotalFen + passFen
   };
 }

@@ -14,7 +14,7 @@ async function fixture(t, legacy = false) {
   const ctx = await setup(t, "1", undefined, legacy);
   const { api, db } = ctx;
   const config = (skuId = "sku_hot_a_800", priceFen = 307) =>
-    api(admin, root + "price", { skuId, priceFen, reason });
+    api(admin, root + "price", { skuId, priceFen, reason, expectedRevision: 0 });
   async function order(channel = hot, cross = false, couponId) {
     const items = (
       channel === shop
@@ -180,7 +180,7 @@ test("A07 ten batch tiers, revision and frozen historical snapshot", async (t) =
         await o.pay();
         ids.push(o.orderId);
       }
-      if (n === 6) await api(admin, root + "rates", { channel, rates: [111, 222, 333, 444, 555], reason });
+      if (n === 6) await api(admin, root + "rates", { expectedRevision: 1, channel, rates: [111, 222, 333, 444, 555], reason });
       const row = await trip(channel, ids);
       assert.equal(row.reward_fen, n === 6 ? 111 : rates[n - 1]);
       assert.equal(row.pricing_revision, n === 6 ? 2 : 1);
@@ -212,9 +212,11 @@ test("A07 frozen sheet, settled adjustment, late refund and reason", async (t) =
   const sheetId = gen.items.find((x) => x.owner_type === "merchant").id;
   const entryId = (await ledger()).items.find((x) => x.entry_type === "goods_payable").id;
   const review = (status, code) => api(admin, root + "review", { sheetId, status, reason }, code);
-  await api(admin, root + "hold", { entryId, frozen: true, reason });
+  await api(admin, root + "hold", { entryId, frozen: true, reason, expectedVersion: 0 });
   await review("approved", 409);
-  await api(admin, root + "hold", { entryId, frozen: false, reason });
+  await api(admin, root + "hold", { entryId, frozen: false, reason, expectedVersion: 0 }, 409);
+  const expectedVersion = (await ledger()).items.find(x => x.id === entryId).hold_version;
+  await api(admin, root + "hold", { entryId, frozen: false, reason, expectedVersion });
   await review("approved");
   await review("settled_mock");
   await api(admin, root + "adjust", { entryId, deltaFen: -1, reason: "  " }, 400);
@@ -288,7 +290,7 @@ for (const cancel of [false, true]) test("A07 locked quote after " + (cancel ? "
   const { api, db, order, trip, ledger } = await fixture(t);
   const ids = await paidBatch(order, 3);
   const row = await trip(hot, ids, async () => {
-    await api(admin, root + "rates", { channel: hot, rates: [150,260,280,400,450], reason });
+    await api(admin, root + "rates", { expectedRevision: 1, channel: hot, rates: [150,260,280,400,450], reason });
     if (cancel) await db.query("UPDATE delivery_tasks SET status='cancelled' WHERE order_id=$1", [ids[0]]);
   });
   assert.deepEqual([row.reward_fen,row.order_count,row.pricing_revision], [330,3,1]);
@@ -552,7 +554,7 @@ for (const mode of ["single", "duplicate", "paid_mock"]) test("A07 upgrade legac
 test("A07 task event and locked trip use the new runner revision", async t => {
   const { api, db, order, trip } = await fixture(t);
   const old = await paidBatch(order,1);
-  await api(admin,root+"rates",{channel:hot,rates:[180,260,330,400,450],reason});
+  await api(admin,root+"rates",{ expectedRevision: 1,channel:hot,rates:[180,260,330,400,450],reason});
   const ids = await paidBatch(order,1);
   const quote = id => db.one(`SELECT pricing_revision,quoted_reward_fen,(payload->>'quotedRewardFen')::int event
     FROM delivery_tasks JOIN outbox_events ON aggregate_id=id WHERE order_id=$1 AND event_type='delivery.task_opened'`,[id]);

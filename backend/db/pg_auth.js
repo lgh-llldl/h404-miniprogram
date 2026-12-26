@@ -48,7 +48,7 @@ async function bind(tx, role, user, scope, runner = randomUUID()) {
   } else if (role === "runner") {
     await tx.query(
       `INSERT INTO runners(id,user_id,campus_id,status) VALUES($1,$2,$3,'active')
-      ON CONFLICT(user_id) DO UPDATE SET status='active',campus_id=excluded.campus_id`,
+      ON CONFLICT(user_id) DO UPDATE SET status='active',campus_id=excluded.campus_id,version=runners.version+1,updated_at=now()`,
       [runner, user, scope],
     );
   }
@@ -191,11 +191,18 @@ async function review(tx, a, match, b, requestId) {
   const before = await tx.one(
     application
       ? "SELECT * FROM role_applications WHERE id=$1 FOR UPDATE"
-      : "SELECT * FROM user_roles WHERE id=$1 FOR UPDATE",
+      : "SELECT *,xmin::text::bigint::float8 AS edit_version FROM user_roles WHERE id=$1 FOR UPDATE",
     [id],
   );
   if (!before) missing();
   const { user_id: user, role } = before;
+  if (!application) {
+    const version = role === "runner"
+      ? (await tx.one("SELECT version FROM runners WHERE user_id=$1 FOR UPDATE", [user]))?.version
+      : before.edit_version;
+    require("./pg_admin").checkVersion(b.expectedVersion, version ?? before.edit_version);
+    delete before.edit_version;
+  }
   if (application && before.status !== "pending") fail("ORDER_STATE_CONFLICT", "已处理");
   let assignment = application ? null : before;
   const previous = application
@@ -230,7 +237,7 @@ async function review(tx, a, match, b, requestId) {
     ]);
     if (role === "merchant")
       await tx.query("UPDATE merchant_members SET active=false WHERE user_id=$1", [user]);
-    if (role === "runner") await tx.query("UPDATE runners SET status='suspended' WHERE user_id=$1", [user]);
+    if (role === "runner") await tx.query("UPDATE runners SET status='suspended',version=version+1,updated_at=now() WHERE user_id=$1", [user]);
   }
   if (assignment)
     await tx.query("UPDATE sessions SET revoked_at=now() WHERE role_id=$1 AND revoked_at IS NULL", [
@@ -348,17 +355,24 @@ async function delivery(db, a, taskId, orderId) {
   return taskId || orderId ? rows[0] || denied() : { items: rows };
 }
 
-async function route(db, method, path, b, a, token, requestId) {
+async function route(db, method, path, b, a, token, requestId, adminWrite) {
   const post = method === "POST",
     read = method === "GET";
   if (post && ["/auth/wechat", "/auth/workbench"].includes(path)) return login(db, path, b, a, token);
   const config = path.match(/^\/admin\/config\/([^/]+)$/);
-  if (method === "PATCH" && config) {
+  if ((read || method === "PATCH") && config) {
     if (!a) fail("UNAUTHORIZED", "未登录", 401);
     if (a.role !== "admin") denied();
-    return db.withTransaction((tx) =>
-      changeConfig(tx, a, required(decodeURIComponent(config[1])), b, requestId),
-    );
+    const key = required(decodeURIComponent(config[1]));
+    if (read) {
+      if (key !== "demo") invalid();
+      const row = await latestConfig(db, key);
+      const value = row?.value_type === "int"
+        ? Number(row.value_int)
+        : row?.value_bool ?? row?.value_text ?? null;
+      return { key, value, revision: row?.revision ?? 0 };
+    }
+    return adminWrite((tx) => changeConfig(tx, a, key, b, requestId));
   }
   const addr = path.match(/^\/addresses(?:\/([^/]+)(\/default)?)?$/);
   const task = path.match(/^\/deliveries\/([^/]+)$/);
@@ -385,7 +399,7 @@ async function route(db, method, path, b, a, token, requestId) {
     if (a.role !== "admin") denied();
     if (read && !reviewPath)
       return { items: await db.many("SELECT * FROM role_applications ORDER BY created_at DESC") };
-    if (post && reviewPath) return db.withTransaction((tx) => review(tx, a, reviewPath, b, requestId));
+    if (post && reviewPath) return adminWrite((tx) => review(tx, a, reviewPath, b, requestId));
     missing();
   }
   if (task) {
@@ -405,7 +419,7 @@ async function route(db, method, path, b, a, token, requestId) {
   }
   missing();
 }
-module.exports = { seed, authenticate, lockMerchantActor, route, delivery };
+module.exports = { bind, seed, authenticate, lockMerchantActor, route, delivery };
 
 const closed = new Set([
   "liveMerchantFulfillment",
@@ -416,8 +430,16 @@ const closed = new Set([
   "productionPublish",
 ]);
 
-async function changeConfig(tx, actor, key, { value, reason }, requestId) {
+function latestConfig(tx, key) {
+  return tx.one(
+    `SELECT * FROM business_config WHERE config_key=$1
+    AND scope_type='global' AND scope_id='' ORDER BY revision DESC LIMIT 1`,
+    [key],
+  );
+}
+async function changeConfig(tx, actor, key, { value, reason, expectedRevision }, requestId) {
   if (closed.has(key) && value !== false) denied();
+  if (!closed.has(key) && key !== "demo") invalid();
   reason = required(reason);
   const type =
     value === null
@@ -430,11 +452,11 @@ async function changeConfig(tx, actor, key, { value, reason }, requestId) {
             ? "text"
             : invalid();
   await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["config:" + key]);
-  const before = await tx.one(
-    `SELECT * FROM business_config WHERE config_key=$1
-    AND scope_type='global' AND scope_id='' ORDER BY revision DESC LIMIT 1`,
-    [key],
-  );
+  const before = await latestConfig(tx, key);
+  if (key === "demo") {
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) invalid();
+    if (expectedRevision !== (before?.revision ?? 0)) fail("VERSION_CONFLICT", "配置已更新，请刷新");
+  }
   const after = await tx.one(
     `INSERT INTO business_config(config_key,scope_type,value_type,
     value_int,value_bool,value_text,revision,effective_at,changed_by)
@@ -454,5 +476,5 @@ async function changeConfig(tx, actor, key, { value, reason }, requestId) {
     VALUES($1,$2,'config.patch',$3,$4,$5,$6,$7)`,
     [randomUUID(), actor.actorId, key, reason, before || { exists: false }, after, requestId],
   );
-  return { key, value, audited: true, reason };
+  return { key, value, audited: true, reason, revision: after.revision };
 }

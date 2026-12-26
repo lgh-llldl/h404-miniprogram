@@ -64,15 +64,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
   require("./payment/shared").requireProvider(adapter);
   const wx = adapter.provider === "wechat_v3";
   const catalog = loadCatalog();
-  const merchants = {};
-  for (const [merchantId, merchant] of Object.entries(catalog.merchants)) {
-    merchants[merchantId] = {
-      ...merchant,
-      businessStatus: "open",
-      acceptModeVersion: 1
-    };
-  }
-  const pricingState = { catalog, merchants };
+  const admin = require("./pg_admin");
   let initialized = false;
 
   async function seedReferenceData(tx) {
@@ -342,14 +334,32 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
   }
 
   function planView(row) {
-    return { ...plans[row.channel], planId: row.id, ruleVersion: row.rule_version, priceFen: row.price_fen,
+    const c = row.config;
+    const benefits = [
+      { icon:"bag", title:c.member_min_subtotal_fen ? "会员起送" : "免起送", text:c.member_min_subtotal_fen / 100 + "元起送" },
+      { icon:"ride", title:c.member_delivery_fee_fen ? "会员配送" : "免配送", text:"配送费" + c.member_delivery_fee_fen / 100 + "元" }
+    ];
+    if (row.channel === "convenience") benefits.push({ icon:"cup", title:"泡面服务",
+      text:"每周期赠送" + row.noodle_free_uses_per_period + "次，超出后" + c.noodle_service_fee_fen / 100 + "元/次" });
+    const summary = benefits.map(b => b.title.startsWith("免") ? b.title : b.text).join(" · ");
+    return { ...plans[row.channel], benefits, summary, minSubtotalFen:c.min_subtotal_fen, deliveryFeeFen:c.delivery_fee_fen,
+      memberMinSubtotalFen:c.member_min_subtotal_fen, memberDeliveryFeeFen:c.member_delivery_fee_fen,
+      noodleServiceFeeFen:c.noodle_service_fee_fen, planId: row.id, ruleVersion: row.rule_version, priceFen: row.price_fen,
       price: (row.price_fen / 100).toFixed(2), durationSeconds: row.duration_seconds,
       days: row.duration_seconds / 86400, autoRenew: row.auto_renew,
       noodleFreeUsesPerPeriod: row.noodle_free_uses_per_period ?? undefined };
   }
 
+  async function listProducts(channel) {
+    const rows = await db.many(admin.productQuery() +
+      " JOIN merchants m ON m.id=p.merchant_id WHERE p.channel=$1 AND p.status='on_sale' AND s.status='on_sale' ORDER BY s.id", [channel]);
+    return rows.map(({skuId, productId, merchantId, categoryId, categoryName, name, specLabel, priceFen, imageRef}) =>
+      ({skuId, productId, merchantId, channel, categoryId, categoryName, name, specLabel, salePriceFen:priceFen, imageRef,
+        fixture:!!catalog.byId.get(skuId)?.fixture, source:catalog.byId.get(skuId)?.source || "postgres"}));
+  }
+
   async function listPlans() {
-    return (await db.many("SELECT * FROM membership_plans WHERE enabled ORDER BY channel DESC")).map(planView);
+    return Promise.all((await db.many("SELECT * FROM membership_plans WHERE enabled ORDER BY channel DESC")).map(async row=>planView(await admin.plan(db,row))));
   }
 
   async function price(tx, user, input, member, available, submitting = false) {
@@ -366,7 +376,42 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     const address = await tx.one("SELECT * FROM addresses WHERE id=$1 AND status='active' FOR SHARE",[input.addressId]);
     if (!address) fail("VALIDATION_ERROR","地址无效",400);
     if (address.user_id !== user) fail("FORBIDDEN","无权限",403);
-    const fresh = calculate(pricingState, user, input, member, available, planView(row), couponFen, address.id);
+    if (submitting && input.buyPass)
+      await tx.query("SELECT pg_advisory_xact_lock_shared(hashtext($1))", ["pricing:" + input.channel]);
+    const live = await admin.plan(tx,row);
+    const plan = planView(live);
+    plan.normalNoodleFeeFen = plan.noodleServiceFeeFen ?? 0;
+    if (member) {
+      const snapshot = (await tx.one("SELECT to_jsonb(p)->'benefit_snapshot' AS benefit FROM membership_purchases p JOIN memberships m ON m.purchase_id=p.id WHERE m.id=$1",[member.membershipId]))?.benefit;
+      if(snapshot) {
+        plan.memberMinSubtotalFen = Math.min(snapshot.member_min_subtotal_fen, live.config.min_subtotal_fen);
+        plan.memberDeliveryFeeFen = Math.min(snapshot.member_delivery_fee_fen, live.config.delivery_fee_fen);
+        plan.noodleServiceFeeFen = Math.min(snapshot.noodle_service_fee_fen, live.config.noodle_service_fee_fen);
+      }
+    }
+    const ids = Array.isArray(input.items) ? input.items.map(i=>i?.skuId).filter(id=>typeof id==="string") : [];
+    const byId = new Map(), merchants = Object.create(null);
+    if (submitting) await tx.query(`SELECT id FROM merchants WHERE id IN
+      (SELECT merchant_id FROM products p JOIN skus s ON s.product_id=p.id WHERE s.id=ANY($1))
+      ORDER BY id FOR NO KEY UPDATE`,[ids]);
+    const rows = await tx.many(admin.productQuery("s.inventory_mode, m.business_status, to_jsonb(m)->'business_hours' hours, to_char(now() AT TIME ZONE 'Asia/Shanghai','HH24:MI') local_time, ")+
+      " JOIN merchants m ON m.id=p.merchant_id WHERE s.id=ANY($1) ORDER BY s.id"+(submitting?" FOR UPDATE OF s FOR SHARE OF p,m":""),[ids]);
+    for (const sku of rows) {
+      const open = !sku.hours || (sku.hours[0]<=sku.local_time && sku.local_time<sku.hours[1]);
+      merchants[sku.merchantId]={businessStatus:open?sku.business_status:"closed"};
+      if(sku.productStatus==="on_sale") byId.set(sku.skuId,{...sku,salePriceFen:sku.priceFen});
+    }
+    const fresh = calculate({catalog:{byId},merchants}, user, input, member, available, plan, couponFen, address.id);
+    const requested = new Map();
+    for (const {skuId, quantity} of fresh.items) {
+      const sku = byId.get(skuId);
+      const total = (requested.get(skuId) || 0) + quantity;
+      if (sku.inventory_mode === "tracked" && total > sku.inventory) fail("OUT_OF_STOCK", "库存不足", 400);
+      requested.set(skuId, total);
+    }
+    if(fresh.totalFen>2147483647 || fresh.subtotalFen>2147483647) fail("VALIDATION_ERROR","金额超限",400);
+    fresh.configSnapshot=JSON.parse(JSON.stringify(live.config));
+    for(const line of fresh.items) line.specLabel=byId.get(line.skuId).specLabel;
     return { fresh, planId: row.id, couponFen };
   }
 
@@ -392,7 +437,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
           fresh.subtotalFen, fresh.discountFen, fresh.deliveryFeeFen,
           fresh.noodleServiceFeeFen, fresh.goodsTotalFen, fresh.minimumSubtotalFen,
           fresh.memberActive, fresh.merchantCount, fresh.pricingRevision, fresh.noodleQty,
-          fresh.noodleFreeQty, fresh.noodlePaidQty, expiresAt, fresh.buyPass ? planId : null, fresh.passFen, { pricing: fresh, revision, couponFen }]
+          fresh.noodleFreeQty, fresh.noodlePaidQty, expiresAt, fresh.buyPass ? planId : null, fresh.passFen, { schemaVersion: 2, pricing: fresh, revision, couponFen }]
       );
       for (const line of fresh.items) {
         await tx.query(
@@ -404,7 +449,8 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
         );
       }
 
-      const { userId: owner, membershipId, ...view } = fresh;
+      const { userId: owner, membershipId, configSnapshot, ...view } = fresh;
+      view.etaMinutes = configSnapshot.eta_minutes ?? null;
       return { ...view, quoteId, expiresAt };
     });
   }
@@ -433,7 +479,12 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
       if (revision !== q.pricing_snapshot.revision || !!member !== pricing.memberActive)
         fail("QUOTE_CHANGED", "会员权益变化，请重新确认");
       const { fresh, couponFen } = await price(tx, userId, { ...pricing, preview: true }, member, available, true);
-      if (couponFen !== q.pricing_snapshot.couponFen || !isDeepStrictEqual(fresh, pricing)) fail("QUOTE_CHANGED", "报价变化，请重新确认");
+      let comparable = fresh;
+      if (q.pricing_snapshot.schemaVersion === undefined && !Object.hasOwn(pricing, "configSnapshot")) {
+        const { configSnapshot, items, ...legacy } = fresh;
+        comparable = { ...legacy, items: items.map(({specLabel, ...line}) => line) };
+      }
+      if (couponFen !== q.pricing_snapshot.couponFen || !isDeepStrictEqual(comparable, pricing)) fail("QUOTE_CHANGED", "报价变化，请重新确认");
       if (!fresh.eligible) fail("MIN_SUBTOTAL_NOT_MET", "未达起送金额", 400);
       const orderId = id("ord");
       const orderNo = "H" + crypto.randomBytes(7).toString("hex").toUpperCase();
@@ -467,14 +518,14 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
         const freeQty = Math.min(freeLeft, serviceQty);
         freeLeft -= freeQty;
         const paidQty = serviceQty - freeQty;
-        const sku = catalog.byId.get(line.skuId);
+
         await tx.query(
           `INSERT INTO order_items (id, order_id, merchant_order_id, merchant_id, sku_id,
             product_name_snapshot, spec_snapshot, unit_price_fen, quantity, line_subtotal_fen,
             discount_alloc_fen, remark, noodle_service_qty, noodle_free_qty, noodle_paid_qty)
            VALUES ($1, $2, NULL, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
           [itemId, orderId, line.merchantId, line.skuId, line.name,
-            sku ? sku.specLabel : "", line.unitPriceFen, line.quantity,
+            line.specLabel, line.unitPriceFen, line.quantity,
             line.lineSubtotalFen, discountAllocations[lineIndex], remark || null,
             serviceQty, freeQty, paidQty]
         );
@@ -1160,11 +1211,21 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
 
   return {
     authenticate: token => authService.authenticate(db,token),
-    authRoute: (...args) => authService.route(db,...args),
+    authRoute: (method,path,b,a,token,requestId,key,hash) =>
+      authService.route(db,method,path,b,a,token,requestId,write => db.withTransaction(async tx => {
+        if (!key) fail("VALIDATION_ERROR","缺少 Idempotency-Key",400);
+        const replay = await beginIdempotency(tx,a.userId,key,hash+":"+a.roleId,false,
+          () => authService.lockMerchantActor(tx,a,token));
+        if (replay) return replay.body.data;
+        const data = await write(tx);
+        await finishIdempotency(tx,a.userId,key,200,envelope("OK","成功",data,requestId));
+        return data;
+      })),
     ...lifecycle(db, adapter, applyReceipt),
     syncRefund: passes.syncRefund,
     retryExceptionRefund: passes.retryExceptionRefund,
-    init, quote, operation, listPlans,
+    init, quote, operation, listPlans, listProducts,
+    management: require("./pg_ledger")({ db, beginIdempotency, finishIdempotency, envelope, handler: admin.handle.bind(null, insertOutbox) }),
     finance: require("./pg_ledger")({ db, beginIdempotency, finishIdempotency, envelope }),
     merchantRequest: kitchen.merchantRequest,
     sweepMerchantAcceptTimeouts: kitchen.sweepMerchantAcceptTimeouts,

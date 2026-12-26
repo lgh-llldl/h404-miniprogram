@@ -27,6 +27,10 @@ function merchantService({ settle, db, id, insertOutbox, beginIdempotency, finis
   }
   async function blocked(tx, mo, store) {
     if (store.business_status !== "open") return "closed";
+    if (store.business_hours) {
+      const { local } = await tx.one("SELECT to_char(now() AT TIME ZONE 'Asia/Shanghai','HH24:MI') AS local");
+      if (local < store.business_hours[0] || local >= store.business_hours[1]) return "closed";
+    }
     // Tracked quantities were already deducted at reservation, including the last unit.
     const items = await tx.many(
       `SELECT s.status,p.status product FROM order_items i JOIN skus s ON s.id=i.sku_id
@@ -200,6 +204,9 @@ function merchantService({ settle, db, id, insertOutbox, beginIdempotency, finis
           data.pauseReason =
             store.business_status !== "open" ? "closed" : (await full(tx, store)) ? "capacity" : null;
         } else {
+          if (auth.role === "admin" && (typeof input.reason !== "string" || !input.reason.trim() || input.reason.includes("\0")))
+            fail("VALIDATION_ERROR", "管理员须填写原因", 400);
+          if (auth.role === "admin") require("./pg_admin").checkVersion(input.expectedVersion, store.version);
           if (!["auto", "manual"].includes(input.acceptMode)) fail("VALIDATION_ERROR", "接单模式无效", 400);
           await tx.query(
             "UPDATE merchants SET accept_mode=$2,accept_mode_version=accept_mode_version+1,version=version+1,updated_at=clock_timestamp() WHERE id=$1",
@@ -221,7 +228,7 @@ function merchantService({ settle, db, id, insertOutbox, beginIdempotency, finis
             actor,
             store.accept_mode,
             data.acceptMode,
-            "切换接单模式",
+            auth.role === "admin" ? input.reason : "切换接单模式",
           );
         }
       } else {
@@ -263,12 +270,17 @@ function merchantService({ settle, db, id, insertOutbox, beginIdempotency, finis
   async function sweepMerchantAcceptTimeouts(requestId = id("sweep")) {
     return db.withTransaction(async (tx) => {
       const rows = await tx.many(`SELECT m.*,m.created_at+c.seconds*interval '1 second' due FROM orders o
-        JOIN merchant_orders m ON m.order_id=o.id CROSS JOIN LATERAL (
+        JOIN merchant_orders m ON m.order_id=o.id
+        JOIN quotes q ON q.id=o.quote_id
+        CROSS JOIN LATERAL (
+          SELECT (q.pricing_snapshot #>> '{pricing,configSnapshot,timeout_minutes}')::int * 60 AS seconds
+          WHERE q.pricing_snapshot #>> '{pricing,configSnapshot,timeout_minutes}' IS NOT NULL
+          UNION ALL (
           SELECT CASE WHEN value_type='int' THEN value_int END seconds FROM business_config
-          WHERE config_key='merchant_accept_timeout_seconds' AND effective_at<=now() AND
+          WHERE q.pricing_snapshot #>> '{pricing,configSnapshot,timeout_minutes}' IS NULL AND config_key='merchant_accept_timeout_seconds' AND effective_at<=now() AND
           ((scope_type='merchant' AND scope_id=m.merchant_id) OR (scope_type='channel' AND scope_id=m.channel)
            OR (scope_type='global' AND scope_id=''))
-          ORDER BY CASE scope_type WHEN 'merchant' THEN 1 WHEN 'channel' THEN 2 ELSE 3 END,revision DESC LIMIT 1
+          ORDER BY CASE scope_type WHEN 'merchant' THEN 1 WHEN 'channel' THEN 2 ELSE 3 END,revision DESC LIMIT 1)
         ) c WHERE o.payment_status IN ('paid','partially_refunded') AND o.fulfillment_status IN ('paid','preparing') AND m.kitchen_status='pending' AND c.seconds>=0
         AND m.created_at+c.seconds*interval '1 second'<=now() ORDER BY o.id,m.id FOR UPDATE OF o,m SKIP LOCKED`);
       let count = 0;
