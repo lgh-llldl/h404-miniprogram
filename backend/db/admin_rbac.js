@@ -12,10 +12,12 @@ const OPERATIONS_WRITE_ACTIONS = new Set([
   "management:staff",
   "management:runners",
   "management:exceptions",
+  "management:after_sales",
 ]);
 
 const FUNDS_APPROVAL_ACTIONS = new Set([
   "refund:approve",
+  "refund:reject",
   "finance:review",
   "finance:adjust",
   "finance:resolve",

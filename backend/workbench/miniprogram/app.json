@@ -4,7 +4,11 @@
     "pages/denied/index",
     "pages/merchant/home/index",
     "pages/runner/pool/index",
-    "pages/admin/overview/index"
+    "pages/admin/overview/index",
+    "pages/admin/identities/index",
+    "pages/admin/rules/index",
+    "pages/admin/after-sales/index",
+    "pages/admin/settlement/index"
   ],
   "window": {
     "backgroundTextStyle": "dark",

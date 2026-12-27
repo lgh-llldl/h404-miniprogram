@@ -373,13 +373,13 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
     let response;
     try {
       response = await withExpiryCleanup(requestId, async (tx, lock) => {
-      const authorize = action === "approve" ? async () => {
+      const authorize = (action === "approve" || action === "reject") ? async () => {
         if (auth?.role !== "admin" || auth.userId !== userId || args[2] !== userId)
           fail("FORBIDDEN", "无审批权限", 403);
         await authService.lockMerchantActor(tx, auth, token);
         require("./admin_rbac").enforceAdminSeparation({
           auth,
-          actionKey: "refund:approve",
+          actionKey: action === "reject" ? "refund:reject" : "refund:approve",
           businessId: args[0],
           requestId,
         });
@@ -388,10 +388,10 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
         const replay = await beginIdempotency(tx, userId, key, hash, false, authorize);
         if (replay) return replay;
       } else if (authorize) await authorize();
-      if (action === "approve" || action === "refund")
+      if (action === "approve" || action === "reject" || action === "refund")
         await tx.query("SELECT pg_advisory_xact_lock_shared(404,708)");
       let owner = args[0];
-      if (action === "approve") {
+      if (action === "approve" || action === "reject") {
         const target = await tx.one(`SELECT coalesce(o.customer_id,p.user_id) AS owner FROM refunds r
           LEFT JOIN orders o ON o.id=r.order_id LEFT JOIN membership_purchases p ON p.id=r.membership_purchase_id
           WHERE r.id=$1`, [args[0]]);
@@ -1370,6 +1370,8 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
     listOrdersForAdmin,
     createAfterSale: afterSales.createTicket,
     listAfterSales: afterSales.listTickets,
+    listAdminAfterSales: afterSales.listAllTickets,
+    decideAfterSale: afterSales.decideTicket,
     listMerchantOrders,
     listOutboxEvents,
     consumeOutbox: require("./pg_outbox")(db, outboxScope, eventEnvelope),

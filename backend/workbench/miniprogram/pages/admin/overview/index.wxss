@@ -116,3 +116,33 @@
   margin-top: 10rpx;
   padding: 0 8rpx;
 }
+
+.panel-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.panel-card {
+  width: 48%;
+  box-sizing: border-box;
+  border: 2rpx solid #f0e4e4;
+  border-radius: 16rpx;
+  padding: 20rpx;
+  margin-bottom: 16rpx;
+  background-color: #fffafa;
+}
+
+.panel-card__title {
+  display: block;
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #211c1c;
+}
+
+.panel-card__desc {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #6f6464;
+}

@@ -751,12 +751,24 @@ test('C07 refunds, settlement ledger and admin configuration with audit trail', 
     pricingTimeout: pricingChange.status + ' ' + (pricingChange.json.code || ''), auditEntries: audit.length, auditActions: audit.map(x => x.action), disabledRunner: disabledRunner.status, disabledRunnerPool: disabledRunnerPool.status, stalePricing: stalePricing.status, liveSettlement: live.status + ' ' + live.json.code });
 });
 
-test('C07 workbench audit: admin native page is read-only overview; release API base unset; customer client pinned to demo endpoint', async () => {
+test('C07 workbench audit: admin operational workbench wired (D03); release API base unset; customer client env-aware', async () => {
   const adminWxml = fs.readFileSync(path.join(ROOT, 'backend/workbench/miniprogram/pages/admin/overview/index.wxml'), 'utf8');
   const actions = [...adminWxml.matchAll(/bindtap="(\w+)"/g)].map(m => m[1]);
-  assert.deepEqual([...new Set(actions)].sort(), ['onRefresh']);
+  assert.deepEqual([...new Set(actions)].sort(), ['onNavigate', 'onRefresh']);
+  const wbApp = JSON.parse(fs.readFileSync(path.join(ROOT, 'backend/workbench/miniprogram/app.json'), 'utf8'));
+  for (const page of [
+    'pages/admin/overview/index',
+    'pages/admin/identities/index',
+    'pages/admin/rules/index',
+    'pages/admin/after-sales/index',
+    'pages/admin/settlement/index',
+  ]) {
+    assert.ok(wbApp.pages.includes(page), 'missing admin page ' + page);
+  }
   const adminApi = fs.readFileSync(path.join(ROOT, 'backend/workbench/miniprogram/api/admin.js'), 'utf8');
-  assert.doesNotMatch(adminApi, /refunds|finance|pricing|merchants|runners|config/);
+  for (const fn of ['updateMerchant', 'updateStaff', 'updateRunner', 'updatePricing', 'decideAfterSale', 'approveRefund', 'rejectRefund', 'getFinanceDaily', 'reviewFinanceSheet']) {
+    assert.ok(adminApi.includes(fn), 'missing admin api ' + fn);
+  }
   const cfg = require(path.join(ROOT, 'backend/workbench/miniprogram/config/index.js'));
   assert.equal(cfg.ENV_CONFIGS.release.apiBaseUrl, '');
   assert.equal(cfg.ENV_CONFIGS.trial.allowMockIdentityPicker, false);
@@ -764,5 +776,5 @@ test('C07 workbench audit: admin native page is read-only overview; release API 
   const vip = fs.readFileSync(path.join(ROOT, 'utils/vip.js'), 'utf8');
   assert.doesNotMatch(vip, /172\.20\.10\.7/);
   assert.doesNotMatch(vip, /mock-customer-usr_customer_demo/);
-  console.log('C07 workbench audit', { adminActions: [...new Set(actions)], releaseApiBaseUrl: '(unset)', customerDefaultBase: 'env-aware (develop loopback / release https required)' });
+  console.log('C07 workbench audit', { adminActions: [...new Set(actions)], adminPages: 5, releaseApiBaseUrl: '(unset)', customerDefaultBase: 'env-aware (develop loopback / release https required)' });
 });

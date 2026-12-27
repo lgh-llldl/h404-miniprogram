@@ -1140,12 +1140,13 @@ async function persistenceRoute(req, res, requestId, url, body) {
     const admin = route.startsWith("/admin/");
     const cancel = route.match(/^\/(orders|membership\/purchases)\/([^/]+)\/(cancel|refund)$/);
     const approve = route.match(/^\/admin\/refunds\/([^/]+)\/approve$/);
+    const rejectRefund = route.match(/^\/admin\/refunds\/([^/]+)\/reject$/);
     const fixture = post && route === "/mock/membership/activate";
     const purchase = post && route === "/membership/purchases";
     const history = read && ["/membership/purchases", "/admin/membership/purchases"].includes(route);
     const quote = post && route === "/checkout/quote";
     if (path.startsWith("/api/v1/") && (quote || fixture || purchase || history ||
-        (read && route === "/membership/me") || (post && (cancel || approve)))) {
+        (read && route === "/membership/me") || (post && (cancel || approve || rejectRefund)))) {
       const auth = requireAuth(req, res, requestId, [admin ? "admin" : "customer"]);
       if (!auth) return true;
       const user = auth.userId;
@@ -1167,6 +1168,7 @@ async function persistenceRoute(req, res, requestId, url, body) {
       else if (history) result = await op("history", admin ? null : user, normalizePageSize(url.searchParams.get("pageSize")),
         Math.max(0, Number(url.searchParams.get("offset")) || 0));
       else if (approve) result = await op("approve", approve[1], body.reason, user);
+      else if (rejectRefund) result = await op("reject", rejectRefund[1], body.reason, user);
       else if (cancel) result = await op("refund", user, cancel[2], cancel[1] !== "orders",
         cancel[1] !== "orders" && cancel[3] === "cancel", body.reason);
       else result = await op("me", user);
@@ -1293,6 +1295,35 @@ async function persistenceRoute(req, res, requestId, url, body) {
       if (!auth) return true;
       const data = await persistence.listMerchantOrders(auth.merchantId);
       send(res, 200, envelope("OK", "成功", data, requestId));
+      return true;
+    }
+
+    if (method === "GET" && path === "/api/v1/admin/after-sales") {
+      const auth = requireAuth(req, res, requestId, ["admin"]);
+      if (!auth) return true;
+      const data = await persistence.listAdminAfterSales(auth, {
+        status: url.searchParams.get("status") || "",
+        orderId: url.searchParams.get("orderId") || "",
+        requestId
+      });
+      send(res, 200, envelope("OK", "成功", data, requestId));
+      return true;
+    }
+
+    const adminAfterSaleDecision = path.match(/^\/api\/v1\/admin\/after-sales\/([^/]+)\/decision$/);
+    if (method === "POST" && adminAfterSaleDecision) {
+      const auth = requireAuth(req, res, requestId, ["admin"]);
+      if (!auth) return true;
+      const result = await persistence.decideAfterSale({
+        auth,
+        ticketId: adminAfterSaleDecision[1],
+        status: body.status,
+        reason: body.reason,
+        key: idempotencyKey(),
+        hash: requestHash(),
+        requestId
+      });
+      send(res, result.status, result.body);
       return true;
     }
 

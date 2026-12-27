@@ -1,7 +1,7 @@
 <view class="page">
   <brand-header
     title="管理员工作台"
-    subtitle="全量订单与运营概览"
+    subtitle="全量订单与运营操作中心"
     roleText="管理员 {{actorId}}"
     envText="{{envLabel}}"
   />
@@ -22,25 +22,39 @@
   <view class="section">
     <view class="section__head">
       <view class="section__head-main">
+        <text class="section__title">运营操作入口</text>
+        <text class="section__sub">审核绑定、配置修改、售后退款及对账周结均接入服务端审计。</text>
+      </view>
+    </view>
+    <view class="panel-grid">
+      <view
+        wx:for="{{panels}}"
+        wx:key="key"
+        class="panel-card"
+        data-url="{{item.url}}"
+        bindtap="onNavigate"
+      >
+        <text class="panel-card__title">{{item.title}}</text>
+        <text class="panel-card__desc">{{item.desc}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section__head">
+      <view class="section__head-main">
         <text class="section__title">运营概览</text>
-        <text class="section__sub">实值来自 GET /admin/orders 当前返回列表（非“今日”口径）；无数据源指标标为测试占位。</text>
+        <text class="section__sub">实值来自 /api/v1/admin/* 服务端接口。</text>
       </view>
       <text class="section__action" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新'}}</text>
     </view>
     <view class="metric-grid">
       <view class="metric-grid__item">
         <metric-card
-          label="今日订单"
-          placeholder="{{true}}"
-          hint="订单数据无 createdAt，无法可靠按今日筛选；待 A 组联调"
-        />
-      </view>
-      <view class="metric-grid__item">
-        <metric-card
           label="已支付订单"
           value="{{summary.paid}}"
           unit="单"
-          hint="paymentStatus = paid，当前返回列表口径"
+          hint="paymentStatus = paid"
           loading="{{loading}}"
         />
       </view>
@@ -58,29 +72,58 @@
           label="配送中订单"
           value="{{summary.delivering}}"
           unit="单"
-          hint="deliveryStatus ∈ assigned/picked_up/delivering 或 fulfillmentStatus = delivering"
+          hint="deliveryStatus ∈ assigned/picked_up/delivering"
           loading="{{loading}}"
         />
       </view>
       <view class="metric-grid__item">
         <metric-card
-          label="异常订单"
-          placeholder="{{true}}"
-          hint="当前 Mock 无异常单契约与字段，待 A 组联调"
+          label="待处理售后"
+          value="{{ops.openAfterSales}}"
+          unit="单"
+          placeholder="{{!ops.loaded}}"
+          hint="open / in_review 售后工单"
+          loading="{{loading}}"
         />
       </view>
       <view class="metric-grid__item">
         <metric-card
-          label="在线商家"
-          placeholder="{{true}}"
-          hint="当前 Mock 无在线商家来源，待 A 组联调"
+          label="待审核退款"
+          value="{{ops.pendingRefunds}}"
+          unit="笔"
+          placeholder="{{!ops.loaded}}"
+          hint="需人工审核的退款单"
+          loading="{{loading}}"
         />
       </view>
-      <view class="metric-grid__item metric-grid__item--full">
+      <view class="metric-grid__item">
         <metric-card
-          label="在线跑腿员"
-          placeholder="{{true}}"
-          hint="当前 Mock 无在线跑腿员来源，待 A 组联调"
+          label="待处理异常"
+          value="{{ops.openExceptions}}"
+          unit="单"
+          placeholder="{{!ops.loaded}}"
+          hint="admin_cases status = open"
+          loading="{{loading}}"
+        />
+      </view>
+      <view class="metric-grid__item">
+        <metric-card
+          label="营业中商家"
+          value="{{ops.activeMerchants}}"
+          unit="家"
+          placeholder="{{!ops.loaded}}"
+          hint="business_status = open"
+          loading="{{loading}}"
+        />
+      </view>
+      <view class="metric-grid__item">
+        <metric-card
+          label="启用跑腿员"
+          value="{{ops.activeRunners}}"
+          unit="人"
+          placeholder="{{!ops.loaded}}"
+          hint="runners status = active"
+          loading="{{loading}}"
         />
       </view>
     </view>
@@ -89,7 +132,6 @@
       <status-tag text="已关闭/取消 {{summary.closedOrCancelled}}" type="muted" outline="{{true}}" />
       <status-tag text="最近刷新：{{lastLoadedAt || '—'}}" type="muted" outline="{{true}}" />
     </view>
-    <text class="definition-item">“今日订单 / 异常订单 / 在线商家 / 在线跑腿员”在当前内存 Mock 中无确认的数据来源或统一定义，页面仅保留占位，不编造数值。</text>
   </view>
 
   <view class="section">
@@ -119,23 +161,14 @@
       <view wx:if="{{item.merchantOrders.length}}" class="admin-order__merchants">
         <view wx:for="{{item.merchantOrders}}" wx:for-item="mo" wx:key="key" class="merchant-row">
           <view class="merchant-row__main">
-            <text class="merchant-row__store mono">{{mo.merchantId}}</text>
-            <text class="merchant-row__sub">商家单 {{mo.merchantOrderId}} · 取餐码 {{mo.pickupCode}}</text>
+            <text class="merchant-row__store">{{mo.merchantId}}</text>
+            <text class="merchant-row__sub mono">{{mo.merchantOrderId}} · 取餐码 {{mo.pickupCode}}</text>
           </view>
-          <status-tag
-            text="{{mo.kitchenStatusLabel}}"
-            type="{{mo.kitchenStatusLabel === '待接单' ? 'warn' : (mo.kitchenStatusLabel === '已拒单' ? 'danger' : (mo.kitchenStatusLabel === '待取餐' ? 'success' : 'brand'))}}"
-            outline="{{true}}"
-          />
+          <status-tag text="{{mo.kitchenStatusLabel}}" type="neutral" />
         </view>
       </view>
       <view wx:else class="admin-order__empty">服务端未返回商家单明细</view>
-      <view wx:if="{{item.hasPendingKitchen}}" class="admin-order__flag">含待接单商家单，计入“待接单订单”指标</view>
+      <view wx:if="{{item.hasPendingKitchen}}" class="admin-order__flag">存在待接单商家单</view>
     </view>
-    <text class="definition-item">“配送中订单”口径整合了 deliveryStatus 与 fulfillmentStatus，具体统计口径待 A 组联调确认。</text>
-  </view>
-
-  <view class="definition-item foot-note">
-    管理员接口由服务端令牌与角色校验；本页前端守卫仅做体验层拦截，拦截后立即清空页面数据。跨角色访问由服务端返回 403，停用账号与会话过期细分契约待 A 组联调。
   </view>
 </view>

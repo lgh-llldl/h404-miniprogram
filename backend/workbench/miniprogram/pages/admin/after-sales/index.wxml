@@ -1,0 +1,48 @@
+<view class="page">
+  <brand-header title="售后与退款审核" subtitle="处理顾客少餐工单与待审退款单" roleText="管理员" />
+
+  <view wx:if="{{loadError}}" class="notice notice--error action-notice">{{loadError}}</view>
+  <view wx:if="{{actionError}}" class="notice notice--error action-notice">{{actionError}}</view>
+  <view wx:if="{{actionSuccess}}" class="notice notice--success action-notice">{{actionSuccess}}</view>
+
+  <view class="section">
+    <view class="form-field">
+      <text class="form-label">处理/审批说明（必填，写入服务端审计）</text>
+      <input class="form-input" value="{{reasonInput}}" placeholder="例如：核实少餐情况，已协商退款/补送" bindinput="onReasonInput" />
+    </view>
+    <view class="btn btn--secondary btn--small" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新列表'}}</view>
+  </view>
+
+  <view class="section">
+    <view class="section__head"><text class="section__title">顾客售后工单（{{tickets.length}}）</text></view>
+    <view wx:if="{{!tickets.length}}" class="empty">暂无售后工单</view>
+    <view wx:for="{{tickets}}" wx:key="ticketId" class="row-card">
+      <view class="row-card__head">
+        <text class="row-card__title">{{item.ticketNo}} · {{item.orderNo || item.orderId}}</text>
+        <status-tag text="{{item.status}}" type="{{item.canDecide ? 'warn' : 'success'}}" />
+      </view>
+      <text class="row-card__sub">金额：{{item.totalText}} · 说明：{{item.description}}</text>
+      <view wx:if="{{item.canDecide}}" class="row-card__actions">
+        <view class="btn btn--secondary btn--small" data-ticket-id="{{item.ticketId}}" data-status="in_review" bindtap="onDecideAfterSale">标记审核中</view>
+        <view class="btn btn--primary btn--small" data-ticket-id="{{item.ticketId}}" data-status="resolved" bindtap="onDecideAfterSale">已解决</view>
+        <view class="btn btn--secondary btn--small" data-ticket-id="{{item.ticketId}}" data-status="rejected" bindtap="onDecideAfterSale">驳回</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section__head"><text class="section__title">退款审核列表（{{refunds.length}}）</text></view>
+    <view wx:if="{{!refunds.length}}" class="empty">暂无退款记录</view>
+    <view wx:for="{{refunds}}" wx:key="id" class="row-card">
+      <view class="row-card__head">
+        <text class="row-card__title">{{item.id}} · {{item.amountText}}</text>
+        <status-tag text="{{item.status}}" type="{{item.canReview ? 'warn' : 'neutral'}}" />
+      </view>
+      <text class="row-card__sub">关联：{{item.order_id || item.membership_purchase_id}}</text>
+      <view wx:if="{{item.canReview}}" class="row-card__actions">
+        <view class="btn btn--primary btn--small" data-refund-id="{{item.id}}" bindtap="onApproveRefund">批准退款</view>
+        <view class="btn btn--secondary btn--small" data-refund-id="{{item.id}}" bindtap="onRejectRefund">驳回退款</view>
+      </view>
+    </view>
+  </view>
+</view>
