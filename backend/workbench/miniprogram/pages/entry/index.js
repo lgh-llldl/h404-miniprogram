@@ -87,6 +87,7 @@ Page({
   },
 
   onShow: function () {
+    if (this.data.passwordSubmitting || this.data.submitting) return;
     // 已有有效会话时不再重复展示登录页：先用本地保存的会话，再向服务端校验，
     // 校验通过（或服务端暂时不可达但本地会话未过期）即按服务端会话角色直接进入对应首页。
     const current = sessionStore.getSession();
@@ -130,7 +131,7 @@ Page({
       // 保持 restoring，登录表单不会在跳转前重新出现闪一下。
       self.enterRole(current);
     }).catch(function (error) {
-      if (self._unloaded || seq !== self._restoreSeq) return;
+      if (!stillCurrent()) return;
       const status = error && error.statusCode;
       const code = error && error.code;
       if (status === 401 || status === 403 || code === 'SESSION_EXPIRED' || code === 'FORBIDDEN' ||
@@ -177,7 +178,7 @@ Page({
   },
 
   onPasswordLogin: function () {
-    if (this.data.passwordSubmitting || this.data.submitting) return;
+    if (this.data.passwordSubmitting || this.data.submitting || this.data.restoring) return;
     const username = String(this.data.username || '').trim();
     const password = String(this.data.password || '');
     if (!username) {
@@ -217,7 +218,7 @@ Page({
         return;
       }
       // 登录成功：会话令牌、角色、actorId、显示名与有效期已持久化到本地存储，密码不保存。
-      self.setData({ passwordSubmitting: false, password: '' });
+      self.setData({ passwordSubmitting: false, passwordVisible: false, password: '' });
       const navigated = replacePage(target, {
         fail: function (error) {
           self.setData({
@@ -242,7 +243,7 @@ Page({
       } else {
         text = '登录失败：' + describeError(error);
       }
-      self.setData({ passwordSubmitting: false, password: '', noticeText: text, noticeType: 'error' });
+      self.setData({ passwordSubmitting: false, passwordVisible: false, password: '', noticeText: text, noticeType: 'error' });
     });
   },
 
@@ -288,7 +289,7 @@ Page({
   },
 
   submitIdentity: function (requestIdentity, activeIdentityId) {
-    if (!config.getConfig().allowMockIdentityPicker || this.data.submitting) return;
+    if (!config.getConfig().allowMockIdentityPicker || this.data.passwordSubmitting || this.data.submitting || this.data.restoring) return;
     const self = this;
     this.setData({
       submitting: true,

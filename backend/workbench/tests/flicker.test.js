@@ -261,3 +261,44 @@ test('merchant refresh keeps existing orders while loading', async t => {
   assert.equal(page.data.orders.length, 1);
   page.onUnload();
 });
+
+test('overview distinguishes unavailable metrics from zero, suppresses double taps and handles revocation', async t => {
+  let status = 503;
+  const { nav } = installWx('admin', 'adm_demo', ({ path }) =>
+    path.endsWith('/refunds') ? { status, body: { code: status === 403 ? 'FORBIDDEN' : 'UNAVAILABLE' } } : ok({ items: [] }));
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = loadPage('/pages/admin/overview/index');
+  page.onLoad();
+  await page.loadData(false);
+  assert.equal(page.data.ops.pendingRefunds, '—');
+  assert.equal(page.data.ops.openExceptions, 0);
+  assert.match(page.data.loadError, /未同步/);
+  const target = tap({ url: page.data.panels[0].url });
+  page.onNavigate(target);
+  page.onNavigate(target);
+  assert.equal(nav.length, 1);
+  status = 403;
+  await page.loadData(false);
+  assert.equal(page.data.ops.loaded, false);
+  assert.equal(sessionStore.getSession(), null);
+  assert.equal(nav.length, 2);
+});
+
+test('entry blocks parallel login while restoring or submitting a password', async t => {
+  const { gate } = installWx('runner', 'run_demo_001', () => ok({ role: 'runner' }));
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = loadPage('/pages/entry/index');
+  page.onLoad({});
+  gate.hold = true;
+  page.onShow();
+  page.setData({ username: 'test', password: 'dummy' });
+  page.onPasswordLogin();
+  page.submitIdentity({}, 'test');
+  assert.equal(page.data.passwordSubmitting, false);
+  assert.equal(page.data.submitting, false);
+  page.setData({ restoring: false, passwordSubmitting: true });
+  page.submitIdentity({}, 'test');
+  assert.equal(page.data.submitting, false);
+  page.onUnload();
+  gate.release();
+});

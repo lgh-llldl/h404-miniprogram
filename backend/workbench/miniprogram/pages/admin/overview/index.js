@@ -112,7 +112,8 @@ function optionalFetch(promise) {
     function (res) {
       return { ok: true, items: res && res.data && Array.isArray(res.data.items) ? res.data.items : [] };
     },
-    function () {
+    function (err) {
+      if (err.statusCode === 401 || err.statusCode === 403 || /^(SESSION_EXPIRED|ACCOUNT_DISABLED|USER_DISABLED|DISABLED|FORBIDDEN)$/.test(err.code)) throw err;
       return { ok: false, items: [] };
     }
   );
@@ -158,6 +159,7 @@ Page({
   },
 
   onShow: function () {
+    this._opening = null;
     this.loadData(false);
   },
 
@@ -177,11 +179,14 @@ Page({
     const url = event && event.currentTarget && event.currentTarget.dataset
       ? event.currentTarget.dataset.url
       : '';
-    if (!url || typeof wx === 'undefined') return;
+    if (!ADMIN_PANELS.some(panel => panel.url === url) || typeof wx === 'undefined' ||
+        this._opening === url || this._loggingOut || !guard.ensurePageAccess(ROLE).allowed) return;
+    this._opening = url;
     if (typeof wx.navigateTo === 'function') {
       wx.navigateTo({
         url: url,
-        fail: function () {
+        fail: () => {
+          this._opening = null;
           if (typeof wx.reLaunch === 'function') wx.reLaunch({ url: url });
         }
       });
@@ -226,6 +231,7 @@ Page({
     };
     if (changed) {
       patch.orders = [];
+      patch.ops = { loaded: false };
       patch.loadedOnce = false;
       patch.loadError = '';
       patch.summary = { total: 0, paid: 0, pending: 0, delivering: 0, closedOrCancelled: 0 };
@@ -249,7 +255,8 @@ Page({
     this._loadSeq = seq;
     this.setData({ loading: true, loadError: '' });
 
-    Promise.all([
+    const revision = manager.sessionRevision();
+    return Promise.all([
       adminApi.getOrders(),
       optionalFetch(adminApi.getAfterSales()),
       optionalFetch(adminApi.getRefunds()),
@@ -257,7 +264,7 @@ Page({
       optionalFetch(adminApi.getMerchants()),
       optionalFetch(adminApi.getRunners())
     ]).then(([ordersRes, afterSalesRes, refundsRes, exceptionsRes, merchantsRes, runnersRes]) => {
-      if (seq !== this._loadSeq) return;
+      if (seq !== this._loadSeq || revision !== manager.sessionRevision()) return;
       const rawOrders = ordersRes && ordersRes.data && Array.isArray(ordersRes.data.items)
         ? ordersRes.data.items
         : [];
@@ -281,7 +288,12 @@ Page({
           return r.status === 'active';
         }).length
       };
+      const sources = { openAfterSales: afterSalesRes, pendingRefunds: refundsRes,
+        openExceptions: exceptionsRes, activeMerchants: merchantsRes, activeRunners: runnersRes };
+      const missing = Object.keys(sources).filter(key => !sources[key].ok);
+      missing.forEach(key => { ops[key] = '—'; });
       this.setData({
+        loadError: missing.length ? '部分运营数据未同步，— 表示暂不可用' : '',
         loading: false,
         loadedOnce: true,
         orders: rawOrders.map(mapOrder),
@@ -290,10 +302,12 @@ Page({
         lastLoadedAt: format.formatDateTime(Date.now())
       });
     }).catch((error) => {
-      if (seq !== this._loadSeq) return;
+      if (seq !== this._loadSeq || revision !== manager.sessionRevision()) return;
       this.setData({ loading: false });
-      const handled = guard.handleAuthError(error, ROLE);
-      if (handled && handled.handled) return;
+      if (guard.handleAuthError(error, wx)) {
+        this.setData({ orders: [], ops: { loaded: false }, summary: dashboard.summarizeAdminOrders([]), loadedOnce: false });
+        return;
+      }
       this.setData({ loadError: describeError(error) });
     }).finally(() => {
       if (fromPullDown && typeof wx !== 'undefined' && typeof wx.stopPullDownRefresh === 'function') {
