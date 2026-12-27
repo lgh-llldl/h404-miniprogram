@@ -162,7 +162,7 @@
         <view wx:for="{{item.merchantOrders}}" wx:for-item="mo" wx:key="key" class="merchant-row">
           <view class="merchant-row__main">
             <text class="merchant-row__store">{{mo.merchantId}}</text>
-            <text class="merchant-row__sub mono">{{mo.merchantOrderId}} · 取餐码 {{mo.pickupCode}}</text>
+            <text class="merchant-row__sub mono">{{mo.merchantOrderId}}</text>
           </view>
           <status-tag text="{{mo.kitchenStatusLabel}}" type="neutral" />
         </view>

@@ -290,7 +290,7 @@ Page({
     this.setData({ busy: true, orderError: '' });
     wx.showModal({
       title: actions[action],
-      content: action === 'reject' ? '' : '取餐码 ' + order.pickupCode,
+      content: action === 'reject' ? '' : '订单号 ' + order.orderNo,
       editable: action === 'reject',
       placeholderText: '请输入拒单原因，勿填个人信息',
       fail: () => { if (current()) this.setData({ busy: false, orderError: '请重新操作' }); },
