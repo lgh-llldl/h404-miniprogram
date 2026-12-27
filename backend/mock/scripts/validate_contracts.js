@@ -28,6 +28,8 @@ function main() {
     "/api/v1/deliveries/{id}/claim",
     "/api/v1/admin/orders",
     "/api/v1/events/outbox",
+    "/api/v1/orders/{id}/after-sales",
+    "AFTER_SALES_EXISTS",
     "Idempotency-Key",
     "MIN_SUBTOTAL_NOT_MET",
     "DELIVERY_ALREADY_CLAIMED",

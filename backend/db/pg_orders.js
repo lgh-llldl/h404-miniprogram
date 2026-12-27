@@ -10,6 +10,7 @@ const { guard, serverAdapter } = require("./payment");
 const { paymentInput } = require("./payment/shared");
 const { lifecycle, record } = require("./payment/records");
 const { persistCallbackAudit } = require("./payment/callback_audit");
+const { createAfterSales } = require("./pg_after_sales");
 
 const authService = require("./pg_auth");
 const SESSION_MS = 5 * 60000;
@@ -199,6 +200,62 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
        WHERE actor_id = $1 AND idempotency_key = $2`,
       [actorId, key, status, body.code, body]
     );
+  }
+
+
+  const afterSales = createAfterSales({ db, beginIdempotency, finishIdempotency, envelope });
+
+  function customerItems(items) {
+    return items.map(row => ({
+      ...itemView(row),
+      remark: row.remark || null,
+      spec: row.spec_snapshot || ""
+    }));
+  }
+
+  function mapStudentStatus(order, deliveryStatus) {
+    const pay = order.payment_status;
+    const ful = order.fulfillment_status;
+    const del = deliveryStatus || null;
+    if (pay === "unpaid" || ful === "pending_payment") return { status: "unpaid", statusText: "待支付" };
+    if (ful === "cancelled" || pay === "closed") return { status: "cancelled", statusText: "已取消" };
+    if (ful === "delivered" || del === "delivered") return { status: "delivered", statusText: "已交到床位" };
+    if (del === "delivering") return { status: "building", statusText: "进楼了，准备当面交" };
+    if (del === "picked_up" || del === "assigned") return { status: "picked", statusText: "骑手已取，在路上" };
+    if (ful === "ready" || ful === "delivering") return { status: "picked", statusText: "骑手已取，在路上" };
+    if (ful === "preparing") return { status: "cooking", statusText: "正在做，还没出楼" };
+    if (pay === "refund_pending") return { status: "paid", statusText: "售后中" };
+    if (ful === "paid" || pay === "paid" || pay === "partially_refunded" || pay === "refunded") {
+      return { status: "paid", statusText: pay === "refunded" ? "已退款" : pay === "partially_refunded" ? "部分退款" : "已付款，等出餐" };
+    }
+    return { status: ful || "paid", statusText: "处理中" };
+  }
+
+  async function customerOrderListItem(record, auth) {
+    const tickets = await afterSales.listForOrder(record.order.id);
+    const base = publicOrder(record, auth);
+    const student = mapStudentStatus(record.order, record.order.delivery_status);
+    return {
+      ...base,
+      items: customerItems(record.items),
+      createdAt: iso(record.order.created_at),
+      updatedAt: iso(record.order.updated_at),
+      address: record.order.address_snapshot,
+      studentStatus: student.status,
+      studentStatusText: student.statusText,
+      afterSalesSummary: afterSales.summaryOf(tickets)
+    };
+  }
+
+  async function customerOrderDetail(record, auth) {
+    const tickets = await afterSales.listForOrder(record.order.id);
+    const history = await afterSales.statusHistory(record.order.id);
+    const base = await customerOrderListItem(record, auth);
+    return {
+      ...base,
+      afterSales: tickets,
+      statusHistory: history
+    };
   }
 
   async function reserveInventory(tx, orderId, orderItemId, skuId, quantity, unitPriceFen, expiresAt) {
@@ -1125,6 +1182,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
       return merchantOrderView(mine, items, record.order);
     }
     if (auth.role === "runner") return authService.delivery(db,auth,null,orderId);
+    if (auth.role === "customer") return customerOrderDetail(record, auth);
     return {...publicOrder(record, auth),address:record.order.address_snapshot};
   }
 
@@ -1136,7 +1194,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
     const items = [];
     for (const row of rows) {
       const record = await loadOrder(row.id);
-      if (record) items.push(publicOrder(record, auth));
+      if (record) items.push(await customerOrderListItem(record, auth));
     }
     return { items };
   }
@@ -1310,6 +1368,8 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
     getOrder,
     listOrdersForCustomer,
     listOrdersForAdmin,
+    createAfterSale: afterSales.createTicket,
+    listAfterSales: afterSales.listTickets,
     listMerchantOrders,
     listOutboxEvents,
     consumeOutbox: require("./pg_outbox")(db, outboxScope, eventEnvelope),

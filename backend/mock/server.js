@@ -1234,6 +1234,35 @@ async function persistenceRoute(req, res, requestId, url, body) {
       return true;
     }
 
+    const afterSalesMatch = path.match(/^\/api\/v1\/orders\/([^/]+)\/after-sales$/);
+    if (method === "GET" && afterSalesMatch) {
+      const auth = requireAuth(req, res, requestId, ["customer"]);
+      if (!auth) return true;
+      const data = await persistence.listAfterSales(afterSalesMatch[1], auth);
+      send(res, 200, envelope("OK", "成功", data, requestId));
+      return true;
+    }
+    if (method === "POST" && afterSalesMatch) {
+      const auth = requireAuth(req, res, requestId, ["customer"]);
+      if (!auth) return true;
+      const key = idempotencyKey();
+      if (!key) {
+        send(res, 400, envelope("VALIDATION_ERROR", "缺少 Idempotency-Key", null, requestId));
+        return true;
+      }
+      const result = await persistence.createAfterSale({
+        userId: auth.userId,
+        orderId: afterSalesMatch[1],
+        description: body.description || body.text,
+        kind: body.kind || "missing_item",
+        key,
+        hash: requestHash(),
+        requestId
+      });
+      send(res, result.status, result.body);
+      return true;
+    }
+
     if (method === "GET" && path === "/api/v1/orders") {
       const auth = requireAuth(req, res, requestId, ["customer"]);
       if (!auth) return true;

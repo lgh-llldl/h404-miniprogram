@@ -2,10 +2,12 @@ const { isStoreLine } = require("../../utils/cart");
 const { randomTip } = require("../../data/tips");
 const taste = require("../../utils/taste");
 const { fmtTime } = require("../../utils/format");
-const { statusPhrase, progressSteps, nextStatus, progressHint, missingOrderCopy, repeatTicket } = require("../../utils/orderStatus");
+const { statusPhrase, progressSteps, progressHint, missingOrderCopy } = require("../../utils/orderStatus");
 const { placeLine } = require("../../utils/place");
 const { startReorder } = require("../../utils/reorder");
 const { fitToast } = require("../../utils/toast");
+const orderApi = require("../../utils/orderApi");
+const vip = require("../../utils/vip");
 
 Page({
   data: {
@@ -13,11 +15,13 @@ Page({
     order: null,
     timeline: [],
     addressText: "",
-    canAdvance: false,
     packsText: "",
     timeText: "",
     issueText: "",
     hint: "",
+    afterSales: [],
+    submitting: false,
+    loadError: "",
     missingTitle: missingOrderCopy().title,
     missingSub: missingOrderCopy().sub
   },
@@ -25,66 +29,81 @@ Page({
     this.orderId = query.id;
   },
   onShow() { this.load(); },
-  load() {
-    const orders = wx.getStorageSync("h404_orders") || [];
-    const order = orders.find((o) => o.id === this.orderId);
-    if (!order) {
-      this._order = null;
+  async load() {
+    const seq = this._seq = (this._seq || 0) + 1;
+    if (!this.orderId) {
       const missing = missingOrderCopy();
-      this.setData({ order: null, missingTitle: missing.title, missingSub: missing.sub });
+      this._order = null;
+      this.setData({ order: null, missingTitle: missing.title, missingSub: missing.sub, loadError: "" });
       return;
     }
-    const timeline = progressSteps(order.status);
-    const items = (order.items || []).map((item, index) => Object.assign({}, item, {
-      storeSpec: isStoreLine(item) ? (item.packs || []).join(" · ") : "",
-      lineKey: (item.cartKey || item.id || "line") + "#" + index
-    }));
-    this._order = order;
-    this.setData({
-      order: Object.assign({}, order, { items: items }),
-      timeline,
-      addressText: placeLine(order.address),
-      canAdvance: !!nextStatus(order.status),
-      hint: progressHint(order.status),
-      packsText: (order.packs || []).join(" · "),
-      timeText: fmtTime(order.createdAt),
-      phrase: statusPhrase(order.status, order.statusText)
-    });
-  },
-  advance() {
-    const orders = wx.getStorageSync("h404_orders") || [];
-    const i = orders.findIndex((o) => o.id === this.orderId);
-    if (i < 0) return;
-    const next = nextStatus(orders[i].status);
-    if (!next) return;
-    orders[i].status = next;
-    orders[i].statusText = statusPhrase(next);
-    wx.setStorageSync("h404_orders", orders);
-    this.load();
+    try {
+      const order = await orderApi.fetchOrderDetail(this.orderId);
+      if (this._seq !== seq) return;
+      if (!order) {
+        this._order = null;
+        const missing = missingOrderCopy();
+        this.setData({ order: null, missingTitle: missing.title, missingSub: missing.sub, loadError: "" });
+        return;
+      }
+      const timeline = progressSteps(order.status);
+      const items = (order.items || []).map((item, index) => Object.assign({}, item, {
+        storeSpec: isStoreLine(item) ? (item.packs || []).join(" · ") : "",
+        lineKey: (item.cartKey || item.id || "line") + "#" + index
+      }));
+      this._order = order;
+      this.setData({
+        order: Object.assign({}, order, { items: items }),
+        timeline,
+        addressText: placeLine(order.address),
+        hint: progressHint(order.status),
+        packsText: (order.packs || []).join(" · "),
+        timeText: fmtTime(order.createdAt),
+        phrase: statusPhrase(order.status, order.statusText),
+        afterSales: order.afterSales || [],
+        loadError: ""
+      });
+    } catch (e) {
+      if (this._seq !== seq) return;
+      this._order = null;
+      const missing = missingOrderCopy();
+      this.setData({
+        order: null,
+        missingTitle: missing.title,
+        missingSub: missing.sub,
+        loadError: e.message || "加载失败"
+      });
+    }
   },
   onIssue(e) { this.setData({ issueText: e.detail.value }); },
-  reportMissing() {
+  async reportMissing() {
+    if (this._submitLock || this.data.submitting) return;
     const text = (this.data.issueText || "").trim();
     if (!text) {
       wx.showToast({ title: fitToast("先写少了什么", "none"), icon: "none" });
       return;
     }
-    const tickets = wx.getStorageSync("h404_tickets") || [];
-    const next = { orderId: this.orderId, text: text, createdAt: Date.now() };
-    if (repeatTicket(tickets[0], next, next.createdAt)) {
-      wx.showToast({ title: fitToast("刚刚记过了", "none"), icon: "none" });
-      return;
+    this._submitLock = true;
+    this.setData({ submitting: true });
+    if (!this._afterKey) this._afterKey = "as-" + this.orderId + "-" + Date.now();
+    try {
+      await orderApi.submitAfterSales(this.orderId, text, this._afterKey);
+      this._afterKey = null;
+      this.setData({ issueText: "" });
+      wx.showToast({ title: fitToast("已记下，班长会看", "none"), icon: "none" });
+      await this.load();
+    } catch (err) {
+      if (err.code === "AFTER_SALES_EXISTS") {
+        this._afterKey = null;
+        wx.showToast({ title: fitToast("该单已有售后", "none"), icon: "none" });
+        await this.load();
+      } else {
+        wx.showToast({ title: fitToast(err.message || "提交失败", "none"), icon: "none" });
+      }
+    } finally {
+      this._submitLock = false;
+      this.setData({ submitting: false });
     }
-    tickets.unshift({
-      id: "T" + next.createdAt,
-      orderId: next.orderId,
-      text: next.text,
-      createdAt: next.createdAt,
-      status: "open"
-    });
-    wx.setStorageSync("h404_tickets", tickets);
-    this.setData({ issueText: "" });
-    wx.showToast({ title: fitToast("已记下，班长会看", "none"), icon: "none" });
   },
   copyInvite() {
     wx.setClipboardData({

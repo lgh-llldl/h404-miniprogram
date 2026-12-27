@@ -274,16 +274,19 @@ test('C07 customer session expiry / offline: checkout shows recoverable error, n
   assert.match(customerLoginUi, /mock-customer-usr_customer_demo/, 'customer client has no login/refresh flow');
   assert.doesNotMatch(customerLoginUi, /401/);
 
-  // orders list and detail read local storage only; status is never refreshed from the server
+  // D01: orders list/detail and after-sales are backed by /api/v1 + PostgreSQL; demo advance removed
   const ordersSrc = fs.readFileSync(path.join(ROOT, 'pages/orders/orders.js'), 'utf8');
   const detailSrc = fs.readFileSync(path.join(ROOT, 'pages/order-detail/order-detail.js'), 'utf8');
-  assert.match(ordersSrc, /wx\.getStorageSync\("h404_orders"\)/);
-  assert.doesNotMatch(ordersSrc, /vip\.request\("\/orders/);
-  assert.doesNotMatch(detailSrc, /vip\.request|wx\.request/);
-  assert.match(detailSrc, /h404_tickets/);
+  const detailWxml = fs.readFileSync(path.join(ROOT, 'pages/order-detail/order-detail.wxml'), 'utf8');
+  assert.match(ordersSrc, /orderApi\.fetchMyOrders|\/orders/);
+  assert.doesNotMatch(ordersSrc, /wx\.getStorageSync\("h404_orders"\)/);
+  assert.match(detailSrc, /orderApi\.fetchOrderDetail|submitAfterSales/);
+  assert.doesNotMatch(detailSrc, /h404_tickets/);
+  assert.doesNotMatch(detailSrc, /\badvance\s*\(/);
+  assert.doesNotMatch(detailWxml, /看看下一步/);
   const feedbackRoutes = fs.readFileSync(path.join(ROOT, 'docs/contracts/openapi.yaml'), 'utf8');
-  assert.doesNotMatch(feedbackRoutes, /^  \/api\/v1\/.*(feedback|tickets|after-sales)/m);
-  console.log('C07 customer expiry', { expiredStatus, error: '凭证无效 (asserted before retry)', ordersSource: 'local storage', feedback: 'local storage only' });
+  assert.match(feedbackRoutes, /^  \/api\/v1\/orders\/\{id\}\/after-sales:/m);
+  console.log('C07 customer expiry', { expiredStatus, error: '凭证无效 (asserted before retry)', ordersSource: 'api/v1 + postgres', feedback: 'api/v1 after-sales' });
 });
 
 test('C07 customer membership pages: agreement unchecked by default, purchase retry after lost response activates once', async t => {

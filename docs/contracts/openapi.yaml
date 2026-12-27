@@ -465,6 +465,58 @@ paths:
                   value: { code: DELIVERY_CODE_LOCKED, message: 送达码尝试次数耗尽, data: null, requestId: req_demo }
                 state:
                   value: { code: ORDER_STATE_CONFLICT, message: 当前状态不可操作, data: null, requestId: req_demo }
+  /api/v1/orders/{id}/after-sales:
+    get:
+      tags: [Orders]
+      summary: 顾客查询本单售后/少餐反馈
+      operationId: listOrderAfterSales
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Orders]
+      summary: 顾客提交少餐/售后反馈（同单进行中售后不可重复）
+      operationId: createOrderAfterSales
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [description]
+              properties:
+                description: { type: string, minLength: 1, maxLength: 500, description: 少餐或问题说明 }
+                kind: { type: string, enum: [missing_item, other], default: missing_item }
+                text: { type: string, description: description 别名（兼容旧客户端） }
+            example: { description: 少了薯条一份, kind: missing_item }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: 同单已有进行中的售后，或幂等键冲突
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+              examples:
+                exists:
+                  value: { code: AFTER_SALES_EXISTS, message: 该订单已有进行中的售后, data: null, requestId: req_demo }
   /api/v1/merchant/orders:
     get:
       tags: [Merchant]
@@ -2326,6 +2378,7 @@ components:
             - NOT_FOUND
             - VALIDATION_ERROR
             - IDEMPOTENCY_CONFLICT
+            - AFTER_SALES_EXISTS
         message: { type: string }
         data: {}
         requestId: { type: string }

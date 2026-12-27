@@ -14,7 +14,7 @@ const baseline = path.join(__dirname, "../migrations/0001_init.sql");
 test("空库 status 无副作用，并发 migrate 只执行一次，重跑不改时间戳", async t => {
   const { db, pool, schema } = await isolated(t, { empty: true });
   const files = await status(pool);
-  assert.deepEqual(files.map(file => file.version), ["0001_init", "0002_combined_membership", "0003_persistence_guards", "0004_quote_snapshot", "0005_auth", "0006_ledger", "0007_finance_guards", "0008_finance_review", "0009_payable_identity", "0010_payable_review", "0011_reversal_review", "0012_paid_mock_review", "0013_posting_evidence", "0014_balance_plan", "0015_settlement_eligibility", "0016_admin", "0017_snapshot_grants", "0018_outbox", "0019_trip_events", "0020_delivery_transitions", "0021_delivery_resume", "0022_payment_callback_audit"]);
+  assert.deepEqual(files.map(file => file.version), ["0001_init", "0002_combined_membership", "0003_persistence_guards", "0004_quote_snapshot", "0005_auth", "0006_ledger", "0007_finance_guards", "0008_finance_review", "0009_payable_identity", "0010_payable_review", "0011_reversal_review", "0012_paid_mock_review", "0013_posting_evidence", "0014_balance_plan", "0015_settlement_eligibility", "0016_admin", "0017_snapshot_grants", "0018_outbox", "0019_trip_events", "0020_delivery_transitions", "0021_delivery_resume", "0022_payment_callback_audit", "0023_customer_after_sales"]);
   assert.ok(files.every(file => file.status === "pending"));
   assert.deepEqual(await db.many("SELECT * FROM pg_tables WHERE schemaname = current_schema()"), []);
   const runs = await Promise.all([runChild("migrate", schema), runChild("migrate", schema)]);
@@ -32,7 +32,7 @@ test("空库 status 无副作用，并发 migrate 只执行一次，重跑不改
   assert.deepEqual(await db.many(history), rows);
   const tables = await db.many("SELECT tablename FROM pg_tables WHERE schemaname = current_schema()");
   assert.ok(tables.length >= 46);
-  for (const name of ["orders", "outbox_events", "payments", "entitlement_ledger", "delivery_tasks", "payment_callback_audits"]) {
+  for (const name of ["orders", "outbox_events", "payments", "entitlement_ledger", "delivery_tasks", "payment_callback_audits", "after_sales_tickets"]) {
     assert.ok(tables.some(row => row.tablename === name), name);
   }
 });
