@@ -103,6 +103,7 @@ Page({
     wx.navigateTo({ url: "/pages/vip/vip?channel=" + this.data.plan.channel });
   },
   openAgreement() { vip.agreement(this.data.plan); },
+  openPrivacy() { wx.navigateTo({ url: "/pages/privacy/privacy" }); },
   consent() {
     if (!this._payLock && !this._attempt) this.setData({ agreed: !this.data.agreed });
   },

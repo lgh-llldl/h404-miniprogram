@@ -66,6 +66,9 @@ Page({
   },
   goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); },
   goHelp(){ wx.navigateTo({ url: "/pages/help/help" }); },
+  goPrivacy(){ wx.navigateTo({ url: "/pages/privacy/privacy" }); },
+  goVipAgreement(){ wx.navigateTo({ url: "/pages/vip-agreement/vip-agreement" }); },
+  goCompliance(){ wx.navigateTo({ url: "/pages/compliance/compliance" }); },
   goCaptain() { wx.navigateTo({ url: "/pages/captain/captain" }); },
   goTickets() {
     const tickets = wx.getStorageSync("h404_tickets") || [];

@@ -99,6 +99,7 @@
             <view class="pass-tick {{agreed ? 'checked' : ''}}"></view>我已阅读并同意
           </view>
           <text bindtap="openAgreement">《H404付费会员服务协议》</text>
+          <text bindtap="openPrivacy">《隐私政策》</text>
         </view>
       </block>
       <view wx:if="{{quote && quote.memberActive}}" class="row membership" bindtap="openVip">

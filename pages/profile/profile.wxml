@@ -48,4 +48,11 @@
       常见问题
     </view>
   </view>
+
+  <view class="section-title">协议与资质</view>
+  <view class="legal-links">
+    <view class="legal-link" bindtap="goPrivacy"><text>隐私政策</text><text class="legal-ar">›</text></view>
+    <view class="legal-link" bindtap="goVipAgreement"><text>会员服务协议与退款规则</text><text class="legal-ar">›</text></view>
+    <view class="legal-link" bindtap="goCompliance"><text>主体资质与投诉</text><text class="legal-ar">›</text></view>
+  </view>
 </view>

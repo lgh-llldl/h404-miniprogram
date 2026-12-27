@@ -108,16 +108,11 @@ function identity() {
   return { avatar: user.avatarUrl || "", nickname: nick };
 }
 
+// D05：会员协议改为打开完整协议页（pages/vip-agreement），不再弹出含占位文案的简版弹窗。
+// 打开协议页不会勾选任何协议或月卡选项。
 function agreement(plan) {
-  const free = plan.noodleFreeUsesPerPeriod;
-  wx.showModal({
-    title: "H404付费会员服务协议",
-    content: "模拟服务预览 · 不实际收费\n" + plan.name + " ¥" + plan.price + "，仅适用于" + plan.business +
-      "。付款确认起" + plan.days + "天内免起送门槛、免配送费。两卡独立，不自动续费，到期后可再购。" +
-      (free ? "\n每周期含" + free + "次冲泡服务，面品另计，超出后" + plan.noodleServiceFeeFen / 100 + "元/次，到期清零。" : "") +
-      "\n未使用权益可申请退款，已使用权益须人工审核。正式条款待确认。",
-    showCancel: false, confirmText: "知道了"
-  });
+  const channel = plan && plan.channel === "convenience" ? "convenience" : "hot_food";
+  wx.navigateTo({ url: "/pages/vip-agreement/vip-agreement?channel=" + channel });
 }
 
 function choose(items) {

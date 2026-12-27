@@ -17,7 +17,10 @@
     "pages/remark/remark",
     "pages/captain/captain",
     "pages/packaging/packaging",
-    "pages/forum/forum"
+    "pages/forum/forum",
+    "pages/privacy/privacy",
+    "pages/vip-agreement/vip-agreement",
+    "pages/compliance/compliance"
   ],
   "window": {
     "navigationBarTitleText": "H404",

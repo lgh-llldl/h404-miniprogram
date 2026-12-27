@@ -1,0 +1,35 @@
+<view class="page warm legal">
+  <view class="hero">
+    <view class="hero-kicker">H404 宿舍专送</view>
+    <view class="hero-title">主体资质与投诉</view>
+    <view class="hero-sub">运营主体信息、服务规则与投诉渠道</view>
+  </view>
+
+  <view class="card">
+    <view class="legal-heading">运营主体与资质</view>
+    <view wx:if="{{!configured}}" class="pending-banner">以下信息{{pendingLabel}}，正式提审前由负责人填入经核验的真实信息。</view>
+    <view class="slot" wx:for="{{slots}}" wx:key="key">
+      <view class="slot-label">{{item.label}}</view>
+      <view class="slot-value {{item.configured ? '' : 'pending'}}">{{item.value}}</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="legal-heading">服务规则</view>
+    <view class="legal-p" wx:for="{{serviceRules}}" wx:key="*this">{{item}}</view>
+  </view>
+
+  <view class="card">
+    <view class="legal-heading">投诉与售后指引</view>
+    <view class="legal-p" wx:for="{{complaintGuide}}" wx:key="*this">{{item}}</view>
+  </view>
+
+  <view class="card links">
+    <view class="link" bindtap="goOrders"><view class="link-ico">单</view><view class="link-t">订单售后：查看我的订单</view><view class="link-ar">›</view></view>
+    <view class="link" bindtap="goAgreement"><view class="link-ico">约</view><view class="link-t">会员服务协议与退款规则</view><view class="link-ar">›</view></view>
+    <view class="link" bindtap="goPrivacy"><view class="link-ico">隐</view><view class="link-t">隐私政策</view><view class="link-ar">›</view></view>
+    <view class="link" bindtap="goHelp"><view class="link-ico">问</view><view class="link-t">常见问题</view><view class="link-ar">›</view></view>
+  </view>
+
+  <view class="legal-note">{{filingNote}}</view>
+</view>
