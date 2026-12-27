@@ -74,26 +74,30 @@ test("跨两店 13 步：拆单、单任务竞争、逐店取齐、一次送达�
   };
   const taskView = await api(winner, "/orders/" + orderId);
   assert.equal(taskView.task.items.length, 2);
+  const orderNo = taskView.orderNo || (await api("customer", "/orders/" + orderId)).orderNo;
   for (const [n, sub] of [a, b].entries()) {
-    const { pickupCode } = taskView.merchantOrders.find(x => x.merchantOrderId === sub);
-    const pickup = await api(winner, "/deliveries/" + taskId + "/pickup", { merchantOrderId: sub, pickupCode });
+    const pickup = await api(winner, "/deliveries/" + taskId + "/pickup", { merchantOrderId: sub, orderNo });
     assert.equal(pickup.status, n ? "picked_up" : "assigned");
     await w.sync();
   }
-  const { deliveryCode } = await api("customer", "/orders/" + orderId);
-  assert.ok(deliveryCode);
   // A06-2 verifies once per customer order, including all its store items.
   const endpoint = item => "/deliveries/" + taskId + "/items/" + item.itemId + "/complete";
   const [first, second] = taskView.task.items;
-  assert.equal(await api(winner, endpoint(first), { deliveryCode: "invalid" }, 400), "DELIVERY_CODE_INVALID");
+  assert.equal(await api(winner, endpoint(first), {}, 400), "DELIVERY_PROOF_REQUIRED");
   assert.equal(filter(box("customer"), "delivered").length, 0);
+  const uploaded = await api(winner, "/uploads/delivery-proof", {
+    taskId,
+    contentType: "image/png",
+    dataBase64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+  });
+  const proofPhotoUrl = uploaded.proofPhotoUrl;
   for (let n = 0; n < 2; n++) {
-    const result = await api(winner, endpoint(first), { deliveryCode }, 200, "complete_once");
+    const result = await api(winner, endpoint(first), { proofPhotoUrl }, 200, "complete_once");
     assert.equal(result.status, "delivered");
     await w.sync();
     assert.equal(filter(box("customer"), "delivered").length, 1);
   }
-  assert.equal(await api(winner, endpoint(second), { deliveryCode }, 409), "ORDER_STATE_CONFLICT");
+  assert.equal(await api(winner, endpoint(second), { proofPhotoUrl }, 409), "ORDER_STATE_CONFLICT");
   await w.sync();
   assert.equal(filter(box("customer"), "delivered").length, 1);
   assert.equal((await api("customer", "/orders/" + orderId)).deliveryStatus, "delivered");
@@ -132,10 +136,15 @@ test("单店自动接单、领取前出餐和重连后补齐出餐提醒，未�
   assert.equal(filter(restart.inbox(h.r1), "ready").length, 1);
   assert.deepEqual(restart.available(h.r2), []);
   const { task, merchantOrders } = await api("r1", "/orders/" + orderId);
-  const { merchantOrderId, pickupCode } = merchantOrders[0];
-  await api("r1", "/deliveries/" + taskId + "/pickup", { merchantOrderId, pickupCode });
-  const { deliveryCode } = await api("customer", "/orders/" + orderId);
-  await api("r1", "/deliveries/" + taskId + "/items/" + task.items[0].itemId + "/complete", { deliveryCode });
+  const { merchantOrderId } = merchantOrders[0];
+  const { orderNo } = await api("customer", "/orders/" + orderId);
+  await api("r1", "/deliveries/" + taskId + "/pickup", { merchantOrderId, orderNo });
+  const uploaded = await api("r1", "/uploads/delivery-proof", {
+    taskId,
+    contentType: "image/png",
+    dataBase64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+  });
+  await api("r1", "/deliveries/" + taskId + "/items/" + task.items[0].itemId + "/complete", { proofPhotoUrl: uploaded.proofPhotoUrl });
   await restart.sync();
   assert.ok(restart.inbox(h.customer).every(x => x.channel === "mock_page"));
   assert.match(restart.inbox(h.customer).at(-1).summary, /订单已送达/);

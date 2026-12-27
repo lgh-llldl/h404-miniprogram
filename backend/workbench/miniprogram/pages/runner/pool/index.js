@@ -9,17 +9,72 @@ const labels = {
   open: '可追加', locked: '已锁价', exception: '异常审核中', assigned: '待取齐',
   picked_up: '已取齐', delivering: '配送中', delivered: '已送达', cancelled: '已取消'
 };
-const titles = { pickup: '输入门店取餐码', complete: '输入顾客四位送达码',
+const titles = { pickup: '确认按订单号取餐', complete: '拍照上传送达凭证',
   depart: '确认出发配送', exception: '上报异常原因' };
 const errors = {
   DELIVERY_ALREADY_CLAIMED: '任务已被领取，请重新选择',
   DELIVERY_CAPACITY_EXCEEDED: '已达服务端限制，请减少单数',
   DELIVERY_CHANNEL_MISMATCH: '热食和小卖部请分趟领取',
-  DELIVERY_CODE_INVALID: '送达码错误，请与顾客核对',
-  DELIVERY_CODE_LOCKED: '送达码已锁定，请上报异常',
+  DELIVERY_PROOF_REQUIRED: '请拍摄食物+寝室门牌号作为送达凭证',
   ORDER_STATE_CONFLICT: '状态已变化，请核对最新进度',
-  VALIDATION_ERROR: '请核对输入内容后重试'
+  VALIDATION_ERROR: '请核对订单号或输入内容后重试'
 };
+
+function guessMimeType(filePath) {
+  const lower = String(filePath || '').toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  return 'image/jpeg';
+}
+
+function chooseProofPhoto() {
+  return new Promise((resolve, reject) => {
+    if (typeof wx.chooseMedia === 'function') {
+      wx.chooseMedia({
+        count: 1,
+        mediaType: ['image'],
+        sourceType: ['camera', 'album'],
+        sizeType: ['compressed'],
+        success: res => {
+          const file = res && res.tempFiles && res.tempFiles[0];
+          if (!file || !file.tempFilePath) return reject(new Error('NO_PHOTO_SELECTED'));
+          resolve(file.tempFilePath);
+        },
+        fail: reject
+      });
+      return;
+    }
+    if (typeof wx.chooseImage === 'function') {
+      wx.chooseImage({
+        count: 1,
+        sourceType: ['camera', 'album'],
+        sizeType: ['compressed'],
+        success: res => {
+          const filePath = res && res.tempFilePaths && res.tempFilePaths[0];
+          if (!filePath) return reject(new Error('NO_PHOTO_SELECTED'));
+          resolve(filePath);
+        },
+        fail: reject
+      });
+      return;
+    }
+    reject(new Error('PHOTO_API_UNAVAILABLE'));
+  });
+}
+
+function readPhotoBase64(filePath) {
+  return new Promise((resolve, reject) => {
+    if (typeof wx.getFileSystemManager !== 'function') {
+      return reject(new Error('FS_API_UNAVAILABLE'));
+    }
+    wx.getFileSystemManager().readFile({
+      filePath,
+      encoding: 'base64',
+      success: res => resolve(res.data),
+      fail: reject
+    });
+  });
+}
 
 function store(row) {
   return { itemId: row.itemId, merchantOrderId: row.merchantOrderId,
@@ -33,7 +88,7 @@ function mapTrip(row) {
     status: row.status, statusLabel: labels[row.status] || '待核实',
     count: row.orderCount, reward: format.formatCurrencyFen(row.rewardFen),
     tasks: row.tasks.map(t => ({
-      taskId: t.taskId, orderId: t.orderId, tripId: row.tripId,
+      taskId: t.taskId, orderId: t.orderId, orderNo: t.orderNo || '', tripId: row.tripId,
       status: t.status, label: labels[t.status] || '待核实',
       active: ['assigned', 'picked_up', 'delivering'].includes(t.status),
       pickedStores: t.pickedStores.map(store), pendingStores: t.pendingStores.map(store)
@@ -50,6 +105,7 @@ function detailFor(task, data) {
   const a = data.address || {};
   return {
     taskId: task.taskId,
+    orderNo: data.orderNo || row.orderNo || task.orderNo || '',
     destination: [a.buildingHint || a.buildingName, a.roomNo, a.bedLabel].filter(Boolean).join(' · '),
     pending: task.pendingStores.map(s => ({ ...s, ready: ready.includes(s.merchantOrderId) })),
     canComplete: ['picked_up', 'delivering'].includes(task.status) &&
@@ -179,7 +235,57 @@ Page({
     const allowed = { pickup: task.status === 'assigned' && !!shop, complete: d.canComplete,
       depart: d.pgActions && task.status === 'picked_up', exception: d.pgActions };
     if (allowed[action] !== true) return;
+    if (action === 'complete') {
+      return this.completeWithPhoto(task);
+    }
+    if (action === 'pickup') {
+      const ono = d.orderNo || task.orderNo || '';
+      if (ono) {
+        return this.confirm('确认按订单号取餐：' + ono, false, () => api.act(task, 'pickup', ono, shop), 'pickup');
+      }
+    }
     this.confirm(titles[action], action !== 'depart', value => api.act(task, action, value, shop), action);
+  },
+  completeWithPhoto(task) {
+    const seq = this.seq;
+    this.setData({ busy: true, error: '', notice: '' });
+    wx.showModal({
+      title: '拍摄送达凭证',
+      content: '请拍摄食物+寝室门牌号作为送达凭证，上传后将自动通知顾客并完成商家订单',
+      confirmText: '去拍照',
+      fail: () => { if (this.current(seq)) this.setData({ busy: false, error: '请重新操作' }); },
+      success: async result => {
+        if (!this.current(seq)) return;
+        if (!result.confirm) return this.setData({ busy: false });
+        if (!guard.ensurePageAccess('runner', wx).allowed) return this.clear();
+        try {
+          const filePath = await chooseProofPhoto();
+          if (!this.current(seq)) return;
+          const dataBase64 = await readPhotoBase64(filePath);
+          if (!this.current(seq)) return;
+          const uploaded = await api.uploadDeliveryProof(task.taskId, {
+            contentType: guessMimeType(filePath),
+            dataBase64
+          });
+          if (!this.current(seq)) return;
+          const proofUrl = uploaded && uploaded.data && uploaded.data.proofPhotoUrl;
+          if (!proofUrl) throw new Error('UPLOAD_FAILED');
+          const response = await api.act(task, 'complete', proofUrl);
+          if (!this.current(seq)) return;
+          this.setData({ busy: false });
+          const delivered = response.data.status === 'delivered' &&
+            response.data.taskId === this.data.detail.taskId;
+          await this.refresh(delivered ? '已上传送达凭证，订单送达并已通知顾客' : '');
+        } catch (err) {
+          if (this.current(seq)) {
+            if (err && err.errMsg && /cancel/i.test(err.errMsg)) {
+              return this.setData({ busy: false });
+            }
+            await this.recover(err, '送达凭证上传失败，请重新拍照重试');
+          }
+        }
+      }
+    });
   },
   confirm(title, editable, submit, action) {
     const seq = this.seq;
@@ -192,7 +298,7 @@ Page({
         if (!this.current(seq)) return;
         if (!result.confirm) return this.setData({ busy: false });
         const value = (result.content || '').trim();
-        if ((editable && !value) || (action === 'complete' && !/^\d{4}$/.test(value)) ||
+        if ((editable && !value) ||
             (action === 'exception' && value.length > 300)) {
           return this.setData({ busy: false, error: '输入不符合要求，请重新填写' });
         }

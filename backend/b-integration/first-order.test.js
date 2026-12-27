@@ -63,7 +63,7 @@ test('PG hot: two shops, one payment, one trip, one payable', async t => {
   assert.equal(tickets.length, 1);
   assert.match(tickets[0], /少辣/);
   assert.match(tickets[0], /跨店测试 A/);
-  assert.doesNotMatch(tickets[0], /跨店测试 B|312|寝室/);
+  assert.doesNotMatch(tickets[0], /跨店测试 B/); assert.match(tickets[0], /订单号  /);
   const mine = async token => (await api(token, '/merchant/orders')).items;
   const [first] = await mine(a), [second] = await mine(b);
   assert.deepEqual([first.kitchenStatus, second.kitchenStatus], ['accepted', 'pending']);
@@ -77,7 +77,7 @@ test('PG hot: two shops, one payment, one trip, one payable', async t => {
   await sync();
   assert.equal(tickets.length, 2);
   assert.match(tickets[1], /跨店测试 B/);
-  assert.doesNotMatch(tickets[1], /跨店测试 A|312|寝室/);
+  assert.doesNotMatch(tickets[1], /跨店测试 A/); assert.match(tickets[1], /订单号  /);
   assert.equal(box('a').filter(m => m.purpose === 'new_order').length, 1);
   const pool = (await api(runner, '/deliveries/available')).items;
   assert.equal(pool.length, 1);
@@ -95,7 +95,7 @@ test('PG hot: two shops, one payment, one trip, one payable', async t => {
     await sync();
     const detail = await api(token, '/orders/' + orderId);
     assert.ok(detail.address && detail.readyMerchantOrderIds.includes(row.merchantOrderId));
-    await api(token, path + '/pickup', { merchantOrderId: row.merchantOrderId, pickupCode: row.pickupCode });
+    await api(token, path + '/pickup', { merchantOrderId: row.merchantOrderId, orderNo: row.orderNo });
     if (merchant === a) {
       await api(token, '/auth/logout', {});
       await api(token, '/deliveries/trips', null, 401);
@@ -110,9 +110,10 @@ test('PG hot: two shops, one payment, one trip, one payable', async t => {
   assert.equal(task.status, 'picked_up');
   await api(token, path + '/depart', {});
   const finish = path + '/items/' + task.items[0].itemId + '/complete';
-  await api(token, finish, { deliveryCode: '0000' }, 400);
-  for (let i = 0; i < 2; i++) await api(token, finish, { deliveryCode }, 200, 'POST', 'finish_one');
-  await api(token, finish, { deliveryCode }, 409);
+  await api(token, finish, {}, 400);
+  const up1 = await api(token, '/uploads/delivery-proof', { taskId: task.taskId, contentType: 'image/png', dataBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' });
+  for (let i = 0; i < 2; i++) await api(token, finish, { proofPhotoUrl: up1.proofPhotoUrl }, 200, 'POST', 'finish_one');
+  await api(token, finish, { proofPhotoUrl: up1.proofPhotoUrl }, 409);
   await sync();
   assert.equal((await api(buyer, '/orders/' + orderId)).deliveryStatus, 'delivered');
   assert.equal(box('customer').filter(m => m.purpose === 'delivered').length, 1);
@@ -149,6 +150,8 @@ function pages(t, url) {
     getStorageInfoSync: () => ({ keys: [...storage.keys()] }),
     reLaunch: e => { route = e.url; },
     showModal: m => { modal = m; },
+    chooseMedia: opts => opts.success({ tempFiles: [{ tempFilePath: '/tmp/fo_proof.png' }] }),
+    getFileSystemManager: () => ({ readFile: ({ success }) => success({ data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' }) }),
     request: async ({ url, method, header, data, success, fail }) => {
       pending++;
       try {
@@ -209,7 +212,7 @@ test('PG shop: independent pass, noodle benefits, native Page handlers, exceptio
   await sync();
   assert.equal(tickets.length, 1);
   assert.match(tickets[0], /冲泡 5 份/);
-  assert.doesNotMatch(tickets[0], /会员|免费|312|寝室/);
+  assert.doesNotMatch(tickets[0], /会员|免费/); assert.match(tickets[0], /订单号  /);
   const merchant = await enter('mer_conv', 'merchant/home');
   const [row] = merchant.data.orders;
   assert.equal(row.items[0].noodles, 5);
@@ -231,7 +234,7 @@ test('PG shop: independent pass, noodle benefits, native Page handlers, exceptio
   assert.equal(p.data.trips[0].reward, '¥1.20');
   await p.onDetail(tap({ id }));
   assert.ok(p.data.detail.pending[0].ready);
-  await confirm('onAction', { action: 'pickup', sub: row.merchantOrderId }, row.pickupCode);
+  await confirm('onAction', { action: 'pickup', sub: row.merchantOrderId });
   assert.equal(p.data.trips[0].tasks[0].status, 'picked_up');
   p = await enter('run_demo_001', 'runner/pool');
   assert.equal(p.data.trips[0].tasks[0].pickedStores.length, 1);
@@ -245,7 +248,7 @@ test('PG shop: independent pass, noodle benefits, native Page handlers, exceptio
   await confirm('onAction', { action: 'depart' });
   assert.equal(p.data.trips[0].tasks[0].status, 'delivering');
   await p.onDetail(tap({ id }));
-  await confirm('onAction', { action: 'complete' }, deliveryCode);
+  await confirm('onAction', { action: 'complete' });
   assert.equal(p.data.trips.length, 0);
   await sync();
   assert.equal((await api(buyer, '/orders/' + orderId)).deliveryStatus, 'delivered');

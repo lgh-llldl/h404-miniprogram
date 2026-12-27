@@ -108,8 +108,20 @@ test("C04 e2e (Mock event flow): routed messages reach WeCom/subscription adapte
   const traceWithoutRandomIds = traceJson
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<uuid>")
     .replace(/\b(?:evt|ord|mo|job)_[0-9a-f-]{8,}\b/gi, "<id>");
-  assert.doesNotMatch(traceWithoutRandomIds, /roomNo|bedLabel|contactPhone|deliveryCode|pickupCode|寝室|312/);
-  assert.doesNotMatch(traceJson, /roomNo|bedLabel|contactPhone|deliveryCode|pickupCode|寝室/i);
+  const merchantJobs = external.filter(j => j.adapter === "wecom" && j.recipientRef.startsWith("merchant:"));
+  assert.ok(merchantJobs.length > 0);
+  for (const mj of merchantJobs) {
+    assert.match(mj.summary, /订单号/);
+    assert.doesNotMatch(mj.summary, /roomNo|bedLabel|contactPhone|deliveryCode|pickupCode|寝室|312|号楼|号寝|号床|上铺/i);
+  }
+  const runnerJobs = external.filter(j => j.adapter === "wecom" && j.recipientRef.startsWith("runner:"));
+  assert.ok(runnerJobs.length > 0);
+  for (const rj of runnerJobs) {
+    assert.match(rj.summary, /订单号/);
+    assert.match(rj.summary, /312/);
+    assert.doesNotMatch(rj.summary, /contactPhone|138|deliveryCode|pickupCode/i);
+  }
+  assert.doesNotMatch(traceWithoutRandomIds, /roomNo|bedLabel|contactPhone|deliveryCode|pickupCode|138\d{8}/);
   assert.throws(() => d.trace(s.handles.a, o.orderId), /FORBIDDEN/);
   assert.throws(() => d.trace(s.handles.customer, o.orderId), /FORBIDDEN/);
 });

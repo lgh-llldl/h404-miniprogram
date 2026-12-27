@@ -35,6 +35,10 @@
       <image class="shortcut-icon" src="/assets/profile/orders.png" mode="aspectFit" />
       我的订单
     </view>
+    <view class="shortcut" bindtap="goMessages">
+      <image class="shortcut-icon" src="/assets/profile/support.png" mode="aspectFit" />
+      消息<text wx:if="{{unreadMessages}}" style="color:#e10613;font-weight:700;">({{unreadMessages}})</text>
+    </view>
     <view class="shortcut" bindtap="goCoupons">
       <image class="shortcut-icon" src="/assets/profile/wallet.png" mode="aspectFit" />
       卡包

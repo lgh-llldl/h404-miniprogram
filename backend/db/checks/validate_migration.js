@@ -90,6 +90,11 @@ async function main() {
     if (!sqlNoComments.includes(snippet)) fail("missing D01 after-sales DDL: " + snippet);
   }
 
+  // 0025 delivery photo proof & customer messages additive migration
+  for (const snippet of ["CREATE TABLE delivery_proofs", "CREATE TABLE customer_messages", "delivery_proof_url"]) {
+    if (!sqlNoComments.includes(snippet)) fail("missing 0025 photo/messages DDL: " + snippet);
+  }
+
   const fenColumns = sql.match(/\b\w+_fen\b/g) || [];
   if (fenColumns.length < 20) fail("too few *_fen columns");
 

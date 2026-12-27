@@ -30,6 +30,7 @@ function syncAppGlobalData(session) {
       const guard = require('./guard');
       guard.redirectToEntry('expired');
     }, Math.min(sessionStore.remainingMs(session), 2147483647));
+    if (expiryTimer && typeof expiryTimer.unref === 'function') expiryTimer.unref();
   }
   if (typeof getApp !== 'function') return;
   try {

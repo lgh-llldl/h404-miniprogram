@@ -35,7 +35,9 @@ test("T35 mixed acceptance, shop separation, explicit authorized copies, replay 
   assert.equal(w.printStatus(h.a)[1].operator, "staff_a");
   assert.equal(w.printStatus(h.a)[1].reason, "卡纸");
   const state = JSON.parse(fs.readFileSync(file));
-  assert.ok(!JSON.stringify(state).includes(ticket.match(/取餐码  (P\d+)/)[1]));
+  assert.match(ticket, /订单号  /);
+  assert.match(ticket, /送达    /);
+  assert.doesNotMatch(ticket, /取餐码/);
   state.cursor = null; // replay entire isolated outbox after process restart
   fs.writeFileSync(file, JSON.stringify(state));
   const fresh = worker();
@@ -52,9 +54,9 @@ test("convenience quantities and specs, no membership disclosure", async t => {
   const text = await w.preview(h.store, job.jobId);
   assert.match(text, /普通桶 ×3/);
   assert.match(text, /冲泡 2 份/);
-  assert.doesNotMatch(text, /会员|免费|床|宿舍/);
-  // Strip random generated IDs/pickup codes so a UUID containing "312" does not false-fail the room-number redaction check.
-  assert.doesNotMatch(text.replace(/^(?:取餐码|子单|批次) .*$/gm, ""), /312/);
+  assert.match(text, /订单号  /);
+  assert.match(text, /送达    .*312寝/);
+  assert.doesNotMatch(text, /会员|免费|取餐码/);
 });
 
 for (const outcomes of [["not_printed", "printed"], ["timeout", "printed"],
@@ -87,13 +89,15 @@ test("manual rejection never produces a ticket", async t => {
 
 test("template filters free text and rejects mismatched SKUs", () => {
   const job = { merchantId: "mer_hot_a", merchantOrderId: "mo_a", orderId: "ord" };
-  const view = { orderId: "ord", address: { roomNo: "312", contactName: "张三" },
-    merchantOrders: [{ ...job, pickupCode: "P1234" }],
+  const view = { orderId: "ord", orderNo: "ORD202612270001", address: { buildingHint: "1号楼", roomNo: "312", bedLabel: "2号床", contactName: "张三", contactPhone: "13800000000" },
+    merchantOrders: [{ ...job }],
     items: [{ merchantId: "mer_hot_a", quantity: 1, name: "跨店测试 A 8.00", skuId: "sku_hot_a_800",
       remark: "少辣，张三，寝室312，13800000000，床位上铺，会员，<script>，其他店商品" }] };
   const text = render(job, view);
+  assert.match(text, /订单号  ORD202612270001/);
+  assert.match(text, /送达    1号楼 312寝 2号床/);
   assert.match(text, /少辣/);
-  assert.doesNotMatch(text, /张三|312|床|138|会员|script|其他店/);
+  assert.doesNotMatch(text, /张三|138|会员|script|其他店|上铺/);
   view.items[0].skuId = "sku_hot_b_800";
   assert.throws(() => render(job, view), /BAD_STORE_LINE/);
 });

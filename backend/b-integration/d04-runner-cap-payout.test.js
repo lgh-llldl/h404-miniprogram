@@ -80,7 +80,8 @@ async function fixture(t) {
       }
     }
     const task = await db.one('SELECT id, channel FROM delivery_tasks WHERE order_id=$1', [orderId]);
-    return { taskId: task.id, channel: task.channel, stores: rows };
+    const { order_no: orderNo } = await db.one('SELECT order_no FROM orders WHERE id=$1', [orderId]);
+    return { taskId: task.id, orderNo, channel: task.channel, stores: rows };
   }
 
   async function placeReady(items, channel = 'hot_food') {
@@ -155,17 +156,21 @@ async function completeTripOrder(f, runnerToken, order) {
   for (const store of stores) {
     await f.api(runnerToken, '/deliveries/' + order.taskId + '/pickup', {
       merchantOrderId: store.id,
-      pickupCode: store.pickup_code,
+      orderNo: order.orderNo,
     });
   }
   await f.api(runnerToken, '/deliveries/' + order.taskId + '/depart', {});
   const task = await f.api(runnerToken, '/deliveries/' + order.taskId);
   assert.ok(task.items && task.items.length, 'delivery task items required');
-  // Completing the first item with the customer delivery code finishes the parent order.
+  const up = await f.api(runnerToken, '/uploads/delivery-proof', {
+    taskId: order.taskId,
+    contentType: 'image/png',
+    dataBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  });
   await f.api(
     runnerToken,
     '/deliveries/' + order.taskId + '/items/' + task.items[0].itemId + '/complete',
-    { deliveryCode: order.deliveryCode },
+    { proofPhotoUrl: up.proofPhotoUrl },
   );
 }
 
@@ -431,6 +436,10 @@ test('D04-7: workbench rules page loads/saves multi-trip mode with mandatory rea
     campusId: 'campus_demo',
   });
   const page = openWbPage('pages/admin/rules/index.js');
+  t.after(() => {
+    if (typeof page.onHide === 'function') page.onHide();
+    if (typeof page.onUnload === 'function') page.onUnload();
+  });
   await settle(() => page.data.multiTripMode === 'single_active_trip' && page.data.loading === false);
   assert.equal(page.data.multiTripMode, 'single_active_trip');
   assert.ok(page.data.multiTripRevision >= 1);
@@ -497,7 +506,7 @@ test('D04-9: locked unfinished trip (< 5 orders) blocks appending and opening ne
   // First pickup locks the trip at 2 orders / 260 fen
   await f.api(runner, '/deliveries/' + h1.taskId + '/pickup', {
     merchantOrderId: h1.stores[0].id,
-    pickupCode: h1.stores[0].pickup_code,
+    orderNo: h1.orderNo,
   });
   const lockedTrip = await f.db.one('SELECT status, order_count, reward_fen::int AS reward_fen FROM runner_trips WHERE id=$1', [first.tripId]);
   assert.equal(lockedTrip.status, 'locked');
@@ -548,7 +557,7 @@ test('D04-10: concurrent claim vs first-pickup lock race serializes cleanly with
     const [pickupRes, ...claimResults] = await Promise.all([
       f.raw(runner, '/deliveries/' + seed.taskId + '/pickup', {
         merchantOrderId: seed.stores[0].id,
-        pickupCode: seed.stores[0].pickup_code,
+        orderNo: seed.orderNo,
       }),
       f.raw(runner, '/deliveries/' + raceOrders[0].taskId + '/claim', {}),
       f.raw(runner, '/deliveries/' + raceOrders[1].taskId + '/claim', { tripId: claim0.tripId }),

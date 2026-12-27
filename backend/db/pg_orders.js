@@ -11,6 +11,7 @@ const { paymentInput } = require("./payment/shared");
 const { lifecycle, record } = require("./payment/records");
 const { persistCallbackAudit } = require("./payment/callback_audit");
 const { createAfterSales } = require("./pg_after_sales");
+const { createMessagesService } = require("./pg_messages");
 
 const authService = require("./pg_auth");
 const SESSION_MS = 5 * 60000;
@@ -203,6 +204,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
   }
 
 
+  const messages = createMessagesService(db);
   const afterSales = createAfterSales({ db, beginIdempotency, finishIdempotency, envelope });
 
   function customerItems(items) {
@@ -1145,7 +1147,9 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
         pickupCode: canSeePickup ? row.pickup_code : undefined
       })),
       deliveryTaskId: order.delivery_task_id,
-      deliveryStatus: order.delivery_status
+      deliveryStatus: order.delivery_status,
+      deliveryProofUrl: order.delivery_proof_url || null,
+      deliveryProofUploadedAt: iso(order.delivery_proof_uploaded_at)
     };
   }
 
@@ -1157,6 +1161,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
     return {
       merchantOrderId: row.id,
       orderId: row.order_id,
+      orderNo: order.order_no,
       merchantId: row.merchant_id,
       channel: row.channel,
       pickupCode: row.pickup_code,
@@ -1211,7 +1216,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
 
   async function listMerchantOrders(merchantId) {
     const rows = await db.many(
-      `SELECT m.*, o.address_snapshot, b.name building_name FROM merchant_orders m
+      `SELECT m.*, o.order_no, o.address_snapshot, b.name building_name FROM merchant_orders m
        JOIN orders o ON o.id=m.order_id LEFT JOIN buildings b ON b.id=o.address_snapshot->>'buildingId'
        WHERE m.merchant_id = $1 ORDER BY m.created_at DESC, m.id DESC`,
       [merchantId]
@@ -1225,6 +1230,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
       items.push({
         merchantOrderId: row.id,
         orderId: row.order_id,
+        orderNo: row.order_no,
         kitchenStatus: row.kitchen_status,
         pickupCode: row.pickup_code,
         acceptMode: row.accept_mode_snapshot,
@@ -1342,7 +1348,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
           return replay.body.data;
         }
         const data = await write(tx);
-        if (path.startsWith("/deliveries/") && data?.error) {
+        if ((path.startsWith("/deliveries/") || path.startsWith("/delivery-tasks/")) && data?.error) {
           const {code, message, status} = data.error;
           await finishIdempotency(tx,a.userId,key,status,envelope(code,message,null,requestId));
           return data;
@@ -1373,6 +1379,10 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
     listAdminAfterSales: afterSales.listAllTickets,
     decideAfterSale: afterSales.decideTicket,
     listMerchantOrders,
+    uploadDeliveryProof: messages.uploadDeliveryProof,
+    getDeliveryProof: messages.getDeliveryProof,
+    listMessages: messages.listMessages,
+    markMessageRead: messages.markMessageRead,
     listOutboxEvents,
     consumeOutbox: require("./pg_outbox")(db, outboxScope, eventEnvelope),
     loadOrder

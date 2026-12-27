@@ -1,6 +1,6 @@
 "use strict";
 
-const { check, id, labels, storeSummary } = require("./facts");
+const { check, id, labels, storeSummary, orderNoOf, dormSummary } = require("./facts");
 
 const alerts = new Set([
   "payment.exception", "refund.exception", "merchant.rejected", "merchant.timeout",
@@ -124,7 +124,10 @@ function routes(event, order, view, directory) {
     order.offered = valid && !order.cancelled && order.paymentStatus === "paid" && order.delivery === "unassigned";
     if (!valid && !terminal) staff("取餐点与门店子单不一致，暂停展示并核对", "incomplete_task", true);
     if (order.offered) {
-      for (const p of people) if (eligible(p, order, true)) emit(p, "mock_runner", "available", message);
+      const ono = orderNoOf(view);
+      const dorm = dormSummary(view);
+      const runnerText = [ono ? "订单号 " + ono : "", dorm, message].filter(Boolean).join(" · ");
+      for (const p of people) if (eligible(p, order, true)) emit(p, "mock_runner", "available", runnerText);
     }
   }
 
@@ -141,7 +144,9 @@ function routes(event, order, view, directory) {
     }
   } else if (type === "merchant.order_created" && order.paymentStatus === "paid" && !terminal &&
       !["rejected", "cancelled"].includes(sub.status)) {
-    merchants([sub], "new_order", "本店订单 · " + storeSummary(view, sub));
+    const ono = orderNoOf(view);
+    const merchantText = (ono ? "订单号 " + ono + " · " : "") + "本店订单 · " + storeSummary(view, sub);
+    merchants([sub], "new_order", merchantText);
   } else if (type === "merchant.accepted" && !terminal) {
     progress("门店已接单");
   } else if (type === "merchant.ready" && !terminal && sub.status === "ready") {

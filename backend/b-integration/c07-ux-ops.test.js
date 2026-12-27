@@ -418,7 +418,7 @@ test('C07 session expiry & revocation: expired/revoked/logged-out tokens get 401
   await f.api(f.runner, tp + '/claim', {});
   const detail = await f.api(f.runner, tp);
   const firstStore = (await rows(f.a))[0];
-  await f.api(f.runner, tp + '/pickup', { merchantOrderId: firstStore.merchantOrderId, pickupCode: firstStore.pickupCode });
+  await f.api(f.runner, tp + '/pickup', { merchantOrderId: firstStore.merchantOrderId, orderNo: firstStore.orderNo });
 
   // runner logs out mid-trip
   await f.api(f.runner, '/auth/logout', {});
@@ -513,7 +513,7 @@ test('C07 message & outbox recovery: provider outage dead-letters once, admin re
   assert.equal((await f.api(buyer, '/orders/' + orderId)).paymentStatus, 'paid');
   const traceText = JSON.stringify(d.trace(f.ctx.handles.admin));
   assert.doesNotMatch(traceText, /roomNo|bedLabel|contactName|contactPhone|deliveryCode|pickupCode/i);
-  assert.doesNotMatch(traceText, /寝室(?!\*\*\*)|(?<![0-9a-f])312(?![0-9a-f])/i);
+  assert.doesNotMatch(traceText, /contactPhone|138\d{8}|deliveryCode|pickupCode/i);
   console.log('C07 outbox recovery', { deadThenRedriven: true, sendsForTarget: sentForTarget.length, sendsAfter, sendsBeforeRestart: before, sendsAfterRestart: after });
 });
 
@@ -551,7 +551,7 @@ test('C07 multi-store isolation & privacy RBAC across merchant, runner, customer
   const tp = '/deliveries/' + pool[0].taskId;
   const preClaimDetail = await f.raw(f.other, '/orders/' + orderId);
   assert.equal(preClaimDetail.status, 200);
-  assert.deepEqual(Object.keys(preClaimDetail.json.data).sort(), ['campusId', 'channel', 'merchantCount', 'orderId', 'quotedRewardFen', 'status', 'taskId'], 'pre-claim runner view is public summary only');
+  assert.deepEqual(Object.keys(preClaimDetail.json.data).sort(), ['campusId', 'channel', 'merchantCount', 'orderId', 'orderNo', 'quotedRewardFen', 'status', 'taskId'], 'pre-claim runner view is public summary only');
   await f.api(f.runner, tp + '/claim', {});
   const otherView = await f.raw(f.other, tp);
   assert.ok([403, 404].includes(otherView.status), JSON.stringify(otherView.json));
@@ -675,13 +675,14 @@ test('C07 refunds, settlement ledger and admin configuration with audit trail', 
   const [task] = (await f.api(f.runner, '/deliveries/available')).items;
   const tp = '/deliveries/' + task.taskId;
   await f.api(f.runner, tp + '/claim', {});
-  await f.api(f.runner, tp + '/pickup', { merchantOrderId: srow.merchantOrderId, pickupCode: srow.pickupCode });
+  await f.api(f.runner, tp + '/pickup', { merchantOrderId: srow.merchantOrderId, orderNo: srow.orderNo });
   await f.api(f.runner, tp + '/depart', {});
   const dt = await f.api(f.runner, tp);
   const finish = tp + '/items/' + dt.items[0].itemId + '/complete';
+  const up = await f.api(f.runner, '/uploads/delivery-proof', { taskId: dt.taskId, contentType: 'image/png', dataBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' });
   const fk = randomUUID();
-  const d1 = await f.raw(f.runner, finish, { deliveryCode: conv.deliveryCode }, { key: fk });
-  const d2 = await f.raw(f.runner, finish, { deliveryCode: conv.deliveryCode }, { key: fk });
+  const d1 = await f.raw(f.runner, finish, { proofPhotoUrl: up.proofPhotoUrl }, { key: fk });
+  const d2 = await f.raw(f.runner, finish, { proofPhotoUrl: up.proofPhotoUrl }, { key: fk });
   assert.equal(d1.status, 200, JSON.stringify(d1.json));
   assert.equal(d2.status, 200);
   assert.equal((await f.api(buyer, '/orders/' + conv.orderId)).deliveryStatus, 'delivered');

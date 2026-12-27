@@ -13,6 +13,7 @@ const STATUS_TYPES = {
   accepted: 'brand',
   preparing: 'brand',
   ready: 'success',
+  completed: 'success',
   rejected: 'danger'
 };
 
@@ -54,9 +55,9 @@ function mapOrder(order) {
   const kitchenStatus = raw.kitchenStatus || '';
   return {
     merchantOrderId: displayValue(raw.merchantOrderId),
+    orderNo: displayValue(raw.orderNo || raw.orderId),
     canAccept: kitchenStatus === 'pending',
     canReady: kitchenStatus === 'accepted' || kitchenStatus === 'preparing',
-    pickupCode: displayValue(raw.pickupCode),
     kitchenStatus: kitchenStatus,
     kitchenStatusLabel: kitchenStatus === 'accepted' ? '已接单 · 制作中' :
       kitchenStatus === 'cancelled' ? '已取消 · 停做' : format.kitchenStatusLabel(kitchenStatus),

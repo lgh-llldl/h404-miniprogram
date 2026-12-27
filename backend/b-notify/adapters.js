@@ -17,7 +17,8 @@ const CHANNEL_ADAPTER = Object.freeze({
 const SEND_RESULTS = new Set(["accepted", "failed_retryable", "failed_permanent", "unknown"]);
 const QUERY_RESULTS = new Set(["delivered", "not_delivered", "unknown"]);
 const PHONE_SCRIPT = "您好，您有待处理的 H404 订单，请打开工作台确认。";
-const SENSITIVE = /roomNo|bedLabel|contactName|contactPhone|address|deliveryCode|pickupCode|寝室|床位|phone|mobile|openid|secret|token|1\d{10}/i;
+const SENSITIVE_ALWAYS = /contactName|contactPhone|deliveryCode|pickupCode|phone|mobile|openid|secret|token|1\d{10}/i;
+const SENSITIVE_DORM = /roomNo|bedLabel|address|寝室|床位|号楼|号寝|号床/i;
 
 function simulationGate(env = process.env) {
   localOnly(env); // throws PROD_LOCKED for prod/production
@@ -30,9 +31,12 @@ function adapterFor(channel) {
   return CHANNEL_ADAPTER[channel] ?? null;
 }
 
-function safeText(value) {
+function safeText(value, recipientRef = "") {
   check(typeof value === "string" && value.length > 0 && value.length <= 200, "BAD_CONTENT");
-  check(!SENSITIVE.test(value), "SENSITIVE_CONTENT");
+  check(!SENSITIVE_ALWAYS.test(value), "SENSITIVE_CONTENT");
+  if (!String(recipientRef).startsWith("runner:")) {
+    check(!SENSITIVE_DORM.test(value), "SENSITIVE_CONTENT");
+  }
   return value;
 }
 
@@ -47,7 +51,7 @@ function buildPayload(job) {
     orderRef: job.orderId ?? null, purpose: id(job.purpose) };
   if (job.adapter === "wecom") {
     return { ...base, msgtype: "textcard", toUser: recipientRef, toParty: null, toTag: null,
-      title: "H404 工作台提醒", description: safeText(job.summary),
+      title: "H404 工作台提醒", description: safeText(job.summary, recipientRef),
       workbenchPath: "/pages/orders/detail?ref=" + encodeURIComponent(job.orderId ?? ""), reauthRequired: true };
   }
   if (job.adapter === "subscription") {

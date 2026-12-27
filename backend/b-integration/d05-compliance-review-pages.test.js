@@ -233,12 +233,14 @@ test('D05-6: vip, vip-confirm and checkout open full agreement/privacy pages; ch
 
 test('D05-7: integrity — migrations 0001-0024, menu.js and standards unchanged; PROD_LOCKED active', () => {
   const migs = fs.readdirSync(path.join(ROOT, 'backend/db/migrations')).filter(n => n.endsWith('.sql')).sort();
-  assert.equal(migs.length, 24);
+  assert.equal(migs.length, 25);
   assert.equal(migs[0], '0001_init.sql');
-  assert.equal(migs[migs.length - 1], '0024_runner_multi_trip_policy.sql');
-  assert.equal(gitDiffNames(['backend/db/migrations', 'data/menu.js', 'data/vip-config.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md']), '');
-  const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', 'backend/db/migrations'], { cwd: ROOT }).toString().trim();
-  assert.equal(untracked, '');
+  assert.equal(migs[migs.length - 1], '0025_delivery_photo_and_messages.sql');
+  const baselineMigs = migs.filter(n => n < '0025_').map(n => 'backend/db/migrations/' + n);
+  assert.equal(baselineMigs.length, 24);
+  assert.equal(gitDiffNames([...baselineMigs, 'data/menu.js', 'data/vip-config.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md']), '');
+  const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', 'backend/db/migrations'], { cwd: ROOT }).toString().trim().split('\n').filter(Boolean);
+  assert.ok(untracked.every(f => f === 'backend/db/migrations/0025_delivery_photo_and_messages.sql'), 'unexpected untracked migration: ' + untracked.join(','));
 
   const { checkWechatLoginProfile } = require(path.join(ROOT, 'backend/deploy/config.js'));
   assert.throws(() => checkWechatLoginProfile({

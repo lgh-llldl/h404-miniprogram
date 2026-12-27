@@ -336,7 +336,7 @@ async function addresses(tx, user, match, method, b) {
 
 async function delivery(db, a, taskId, orderId, channel) {
   const rows = await db.many(
-    `SELECT t.id "taskId",t.order_id "orderId",t.status,t.channel,t.campus_id "campusId",
+    `SELECT t.id "taskId",t.order_id "orderId",o.order_no "orderNo",t.status,t.channel,t.campus_id "campusId",
     (SELECT count(*)::int FROM delivery_items WHERE task_id=t.id) "merchantCount",
     t.quoted_reward_fen "quotedRewardFen",
     CASE WHEN t.runner_id=$1 THEN t.trip_id END "tripId",
@@ -375,7 +375,7 @@ async function route(db, method, path, b, a, token, requestId, authorizedWrite, 
     if (a.role !== "runner") denied();
     return listTrips(db, a);
   }
-  if (post && (path.startsWith("/deliveries/") ||
+  if (post && (path.startsWith("/deliveries/") || path.startsWith("/delivery-tasks/") ||
       /^\/(orders\/[^/]+\/delivery-code\/rotate|admin\/deliveries\/[^/]+\/resume)$/.test(path)))
     return deliveryRequest(path, b, a, requestId, authorizedWrite);
   const config = path.match(/^\/admin\/config\/([^/]+)$/);

@@ -489,6 +489,62 @@ paths:
                   value: { code: DELIVERY_CODE_LOCKED, message: 送达码尝试次数耗尽, data: null, requestId: req_demo }
                 state:
                   value: { code: ORDER_STATE_CONFLICT, message: 当前状态不可操作, data: null, requestId: req_demo }
+  /api/v1/uploads/delivery-proof:
+    post:
+      tags: [Deliveries]
+      operationId: uploadDeliveryProof
+      summary: 跑腿员上传送达凭证照片（食物+寝室门牌号）
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taskId, contentType, dataBase64]
+              properties:
+                taskId: { type: string }
+                contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+                dataBase64: { type: string }
+      responses:
+        "200":
+          description: 上传成功，返回可展示的送达凭证照片路径
+  /api/v1/delivery-proofs/{photoId}:
+    get:
+      tags: [Deliveries]
+      operationId: getDeliveryProof
+      summary: 读取已上传的送达凭证照片
+      parameters:
+        - name: photoId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: 图片二进制流
+  /api/v1/messages:
+    get:
+      tags: [Orders]
+      operationId: listCustomerMessages
+      summary: 顾客查看配送消息列表（含“订单已送达”通知与送达凭证照片）
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 消息列表与未读数
+  /api/v1/messages/{messageId}/read:
+    post:
+      tags: [Orders]
+      operationId: markCustomerMessageRead
+      summary: 顾客标记配送消息已读（幂等）
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: 已读时间与最新未读数
   /api/v1/orders/{id}/after-sales:
     get:
       tags: [Orders]
@@ -835,10 +891,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [merchantOrderId, pickupCode]
+              required: [merchantOrderId, orderNo]
               properties:
                 merchantOrderId: { type: string }
-                pickupCode: { type: string }
+                orderNo: { type: string }
       responses:
         "200":
           $ref: "#/components/responses/Ok"
@@ -910,9 +966,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [deliveryCode]
+              required: [proofPhotoUrl]
               properties:
-                deliveryCode: { type: string, pattern: '^[0-9]{4}$' }
+                proofPhotoUrl: { type: string, description: "通过 /api/v1/uploads/delivery-proof 上传得到的送达凭证照片地址（食物+寝室门牌号）" }
       responses:
         "200":
           description: 一次正确送达码完成同一主订单全部明细；跨店只做一次顾客交付
@@ -2481,6 +2537,7 @@ components:
             - DELIVERY_CHANNEL_MISMATCH
             - DELIVERY_CODE_INVALID
             - DELIVERY_CODE_LOCKED
+            - DELIVERY_PROOF_REQUIRED
             - FORBIDDEN
             - RATE_LIMITED
             - UNAUTHORIZED

@@ -57,7 +57,7 @@
       <view class="order-card__head">
         <view class="order-card__ids">
           <text class="order-card__id mono">子单 {{item.merchantOrderId}}</text>
-          <text class="order-card__pickup">取餐码 {{item.pickupCode}}</text>
+          <text class="order-card__pickup">订单号 {{item.orderNo}}</text>
         </view>
         <status-tag text="{{item.kitchenStatusLabel}}" type="{{item.kitchenStatusType}}" />
       </view>

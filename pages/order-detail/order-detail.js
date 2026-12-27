@@ -7,6 +7,7 @@ const { placeLine } = require("../../utils/place");
 const { startReorder } = require("../../utils/reorder");
 const { fitToast } = require("../../utils/toast");
 const orderApi = require("../../utils/orderApi");
+const messageApi = require("../../utils/messageApi");
 const vip = require("../../utils/vip");
 
 Page({
@@ -20,6 +21,7 @@ Page({
     issueText: "",
     hint: "",
     afterSales: [],
+    unreadMessages: 0,
     submitting: false,
     loadError: "",
     missingTitle: missingOrderCopy().title,
@@ -28,7 +30,21 @@ Page({
   onLoad(query) {
     this.orderId = query.id;
   },
-  onShow() { this.load(); },
+  onShow() { this.load(); this.loadUnreadMessages(); },
+  async loadUnreadMessages() {
+    try {
+      const res = await messageApi.fetchMessages();
+      this.setData({ unreadMessages: res.unreadCount || 0 });
+    } catch (e) {}
+  },
+  goMessages() {
+    wx.navigateTo({ url: "/pages/messages/messages" });
+  },
+  previewProof() {
+    const url = this.data.order && this.data.order.resolvedProofUrl;
+    if (!url) return;
+    wx.previewImage({ current: url, urls: [url] });
+  },
   async load() {
     const seq = this._seq = (this._seq || 0) + 1;
     if (!this.orderId) {

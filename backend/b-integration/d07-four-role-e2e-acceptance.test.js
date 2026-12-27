@@ -107,7 +107,8 @@ async function fixture(t) {
       payChannel: 'wechat_mock',
     });
     await api(buyer, '/mock/payments/' + paymentId + '/succeed', {});
-    return { ...created, quote, paymentId };
+    const { order_no: orderNo } = await db.one('SELECT order_no FROM orders WHERE id=$1', [created.orderId]);
+    return { ...created, orderNo, quote, paymentId };
   }
 
   async function readyOrder(orderId) {
@@ -137,15 +138,20 @@ async function fixture(t) {
     for (const st of stores) {
       await api(runnerToken, '/deliveries/' + taskId + '/pickup', {
         merchantOrderId: st.id,
-        pickupCode: st.pickup_code,
+        orderNo: order.orderNo,
       });
     }
     await api(runnerToken, '/deliveries/' + taskId + '/depart', {});
     const task = await api(runnerToken, '/deliveries/' + taskId);
+    const up = await api(runnerToken, '/uploads/delivery-proof', {
+      taskId,
+      contentType: 'image/png',
+      dataBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    });
     await api(
       runnerToken,
       '/deliveries/' + taskId + '/items/' + task.items[0].itemId + '/complete',
-      { deliveryCode: order.deliveryCode },
+      { proofPhotoUrl: up.proofPhotoUrl },
     );
   }
 
@@ -179,7 +185,7 @@ test('D07-1: Hot Food 4-role full lifecycle (opt-in pass, cross-store, auto/manu
   await f.sync();
   assert.equal(f.tickets.length, 1);
   assert.match(f.tickets[0], /跨店测试 A/);
-  assert.doesNotMatch(stripIds(f.tickets[0]), /跨店测试 B|312|寝室|roomNo|contactPhone/i);
+  assert.doesNotMatch(stripIds(f.tickets[0]), /跨店测试 B|roomNo|contactPhone/i); assert.match(f.tickets[0], /订单号  /);
   const adminMsgs = f.box('admin');
   assert.ok(adminMsgs.length >= 1, 'admin must receive immediate payment/membership notification');
 
@@ -194,7 +200,7 @@ test('D07-1: Hot Food 4-role full lifecycle (opt-in pass, cross-store, auto/manu
   await f.sync();
   assert.equal(f.tickets.length, 2);
   assert.match(f.tickets[1], /跨店测试 B/);
-  assert.doesNotMatch(stripIds(f.tickets[1]), /跨店测试 A|312|寝室|roomNo|contactPhone/i);
+  assert.doesNotMatch(stripIds(f.tickets[1]), /跨店测试 A|roomNo|contactPhone/i); assert.match(f.tickets[1], /订单号  /);
 
   await f.api(f.merA, '/merchant/orders/' + mA.merchantOrderId + '/ready', {});
   await f.api(f.merB, '/merchant/orders/' + mB.merchantOrderId + '/ready', {});
@@ -216,7 +222,7 @@ test('D07-1: Hot Food 4-role full lifecycle (opt-in pass, cross-store, auto/manu
   for (const st of stores) {
     await f.api(f.runner, '/deliveries/' + taskId + '/pickup', {
       merchantOrderId: st.id,
-      pickupCode: st.pickup_code,
+      orderNo: order.orderNo,
     });
   }
   const tripAfterPickup = await f.db.one('SELECT status, reward_fen FROM runner_trips WHERE id=$1', [claimed.tripId]);
@@ -226,19 +232,24 @@ test('D07-1: Hot Food 4-role full lifecycle (opt-in pass, cross-store, auto/manu
   await f.api(f.runner, '/deliveries/' + taskId + '/depart', {});
   const taskDetail = await f.api(f.runner, '/deliveries/' + taskId);
 
-  // Wrong delivery code rejected
+  // Missing proof photo rejected
   const badCode = await f.raw(
     f.runner,
     '/deliveries/' + taskId + '/items/' + taskDetail.items[0].itemId + '/complete',
-    { deliveryCode: '0000' },
+    {},
   );
   assert.equal(badCode.status, 400);
 
-  // Correct 4-digit delivery code succeeds
+  // Valid proof photo succeeds
+  const upHot = await f.api(f.runner, '/uploads/delivery-proof', {
+    taskId,
+    contentType: 'image/png',
+    dataBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  });
   await f.api(
     f.runner,
     '/deliveries/' + taskId + '/items/' + taskDetail.items[0].itemId + '/complete',
-    { deliveryCode: order.deliveryCode },
+    { proofPhotoUrl: upHot.proofPhotoUrl },
   );
 
   // 6. Verify settlement ledger, daily stats, weekly sheets, and admin audit
@@ -300,7 +311,7 @@ test('D07-2: Convenience 4-role full lifecycle (750 minimum, pass + 5 free + 6th
 
   await f.sync();
   assert.ok(f.tickets.length >= 1, 'convenience auto-accept must emit simulated kitchen ticket');
-  assert.doesNotMatch(stripIds(f.tickets[0]), /roomNo|bedLabel|contactPhone|312/i);
+  assert.doesNotMatch(stripIds(f.tickets[0]), /roomNo|bedLabel|contactPhone/i); assert.match(f.tickets[0], /订单号  /);
 
   // 3. Create 5 more convenience orders (total 6) + 1 hot_food order to verify separate ledgers & 5-order cap
   const convOrders = [o1];
@@ -331,7 +342,7 @@ test('D07-2: Convenience 4-role full lifecycle (750 minimum, pass + 5 free + 6th
   // 5. Pickup first order -> trip locks at 350 fen; cross-channel & forceNewTrip claims blocked (409)
   await f.api(f.runner, '/deliveries/' + readyConv[0].taskId + '/pickup', {
     merchantOrderId: readyConv[0].stores[0].id,
-    pickupCode: readyConv[0].stores[0].pickup_code,
+    orderNo: readyConv[0].orderNo,
   });
   const lockedTrip = await f.db.one('SELECT status, reward_fen FROM runner_trips WHERE id=$1', [tripId]);
   assert.equal(lockedTrip.status, 'locked');
@@ -347,15 +358,20 @@ test('D07-2: Convenience 4-role full lifecycle (750 minimum, pass + 5 free + 6th
     if (i > 0) {
       await f.api(f.runner, '/deliveries/' + readyConv[i].taskId + '/pickup', {
         merchantOrderId: readyConv[i].stores[0].id,
-        pickupCode: readyConv[i].stores[0].pickup_code,
+        orderNo: readyConv[i].orderNo,
       });
     }
     await f.api(f.runner, '/deliveries/' + readyConv[i].taskId + '/depart', {});
     const detail = await f.api(f.runner, '/deliveries/' + readyConv[i].taskId);
+    const upC = await f.api(f.runner, '/uploads/delivery-proof', {
+      taskId: readyConv[i].taskId,
+      contentType: 'image/png',
+      dataBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    });
     await f.api(
       f.runner,
       '/deliveries/' + readyConv[i].taskId + '/items/' + detail.items[0].itemId + '/complete',
-      { deliveryCode: readyConv[i].deliveryCode },
+      { proofPhotoUrl: upC.proofPhotoUrl },
     );
   }
 
@@ -429,8 +445,8 @@ test('D07-3: pre-accept auto-refund and post-accept manual review with reverse l
 test('D07-4: migrations 0001-0024 and protected files untouched, PROD_LOCKED active', () => {
   const mig = assertMigrationIntegrity({ root: ROOT, baselineRef: 'feat/d06-cloud-tls-backup-rbac' });
   assert.equal(mig.baselineCount, 24);
-  assert.equal(mig.currentCount, 24);
-  assert.deepEqual(mig.addedFiles, []);
+  assert.equal(mig.currentCount, 25);
+  assert.deepEqual(mig.addedFiles, ['0025_delivery_photo_and_messages.sql']);
 
   for (const rel of ['data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md']) {
     const diff = execFileSync('git', ['diff', 'main', '--', rel], { cwd: ROOT }).toString('utf8');

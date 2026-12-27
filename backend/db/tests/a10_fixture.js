@@ -8,6 +8,7 @@ const buyer = "mock-customer-usr_customer_demo",
 const hot = "hot_food",
   shop = "convenience";
 const reason = "A10 isolated fixture";
+const TINY_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 function basket(channel = hot, cross = false) {
   return {
     channel,
@@ -92,10 +93,11 @@ async function fixture(t, context) {
     const detail = await api(runner, path);
     assert.ok(detail.address);
     assert.equal(detail.items.length, stores.length);
+    const { order_no: orderNo } = await db.one("SELECT order_no FROM orders WHERE id=$1", [id]);
     for (const [i, m] of stores.entries()) {
       const pickup = await api(runner, path + "/pickup", {
         merchantOrderId: m.id,
-        pickupCode: m.pickup_code,
+        orderNo,
       });
       assert.equal(
         pickup.status,
@@ -103,8 +105,13 @@ async function fixture(t, context) {
       );
     }
     await api(runner, path + "/depart", {});
+    const uploaded = await api(runner, "/uploads/delivery-proof", {
+      taskId: task.id,
+      contentType: "image/png",
+      dataBase64: TINY_PNG_B64,
+    });
     const finish = path + "/items/" + detail.items[0].itemId + "/complete";
-    const body = { deliveryCode: codes.get(id) };
+    const body = { proofPhotoUrl: uploaded.proofPhotoUrl };
     assert.equal((await api(runner, finish, body)).status, "delivered");
     await api(runner, finish, body, 409);
     assert.equal(
@@ -146,6 +153,7 @@ async function fixture(t, context) {
   return { ...ctx, codes, pay, complete, settle };
 }
 module.exports = {
+  TINY_PNG_B64,
   fixture,
   basket,
   buyer,

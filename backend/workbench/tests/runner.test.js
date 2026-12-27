@@ -17,6 +17,13 @@ async function fixture(t) {
     getStorageInfoSync: () => ({ keys: [...storage.keys()] }),
     reLaunch: e => { route = e.url; },
     showModal: m => { assert.ok(!modal); modal = m; },
+    chooseMedia: opts => {
+      if (ctx.cancelPhoto) return opts.fail && opts.fail({ errMsg: 'chooseMedia:fail cancel' });
+      opts.success({ tempFiles: [{ tempFilePath: '/tmp/proof_test.png' }] });
+    },
+    getFileSystemManager: () => ({
+      readFile: ({ success }) => success({ data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' })
+    }),
     request: async ({ url, method, header, data, success, fail }) => {
       const target = new URL(url);
       const path = target.pathname.replace('/api/v1', '');
@@ -98,15 +105,14 @@ test('entry → cross-store pickup → clear storage and re-login → one handof
   await p.onShow();
   for (const [role, sub] of [['a', shops.mer_hot_a], ['b', shops.mer_hot_b]]) {
     await f.api(role, '/merchant/orders/' + sub + '/ready', {});
-    const pickupCode = (await f.api(role, '/merchant/orders')).items[0].pickupCode;
+    const orderNo = (await f.api(role, '/merchant/orders')).items[0].orderNo;
     await p.onDetail(tap({ id }));
-    assert.ok(!JSON.stringify(p.data).includes(pickupCode));
+    assert.equal(p.data.detail.orderNo, orderNo);
     if (role === 'a') {
-      await f.submit({ action: 'pickup', sub }, 'WRONG');
+      assert.equal(await f.api('r1', '/deliveries/' + id + '/pickup', { merchantOrderId: sub, orderNo: 'WRONG' }, 400), 'VALIDATION_ERROR');
       assert.equal(task().pickedStores.length, 0);
-      await p.onDetail(tap({ id }));
     }
-    await f.submit({ action: 'pickup', sub }, pickupCode);
+    await f.submit({ action: 'pickup', sub });
     if (role === 'a') {
       p = await f.login();
       assert.equal(task().status, 'assigned');
@@ -117,16 +123,22 @@ test('entry → cross-store pickup → clear storage and re-login → one handof
   }
   assert.equal(task().status, 'picked_up');
   await p.onDetail(tap({ id }));
-  await f.submit({ action: 'complete' }, '0000');
-  assert.match(p.data.notice, /送达码错误/);
-  const { deliveryCode } = await f.api('customer', '/orders/' + orderId);
-  await p.onDetail(tap({ id }));
-  await f.submit({ action: 'complete' }, deliveryCode);
-  assert.match(p.data.notice, /确认该主单送达/);
+  const itemId = task().pickedStores[0].itemId;
+  assert.equal(await f.api('r1', '/deliveries/' + id + '/items/' + itemId + '/complete', {}, 400), 'DELIVERY_PROOF_REQUIRED');
+  await f.submit({ action: 'complete' });
+  assert.match(p.data.notice, /送达凭证/);
   assert.deepEqual(p.data.trips, []);
   assert.doesNotMatch(JSON.stringify([...f.storage]), /312号|上铺|roomNo|deliveryCode|pickupCode/);
   const { path, key } = f.writes.at(-1);
-  assert.equal((await f.api('r1', path, { deliveryCode }, 200, key)).status, 'delivered');
+  const { deliveryProofUrl } = await f.api('customer', '/orders/' + orderId);
+  assert.ok(deliveryProofUrl);
+  assert.equal((await f.api('r1', path, { proofPhotoUrl: deliveryProofUrl }, 200, key)).status, 'delivered');
+  assert.equal((await f.api('a', '/merchant/orders')).items[0].kitchenStatus, 'completed');
+  assert.equal((await f.api('b', '/merchant/orders')).items[0].kitchenStatus, 'completed');
+  const msgs = await f.api('customer', '/messages');
+  assert.equal(msgs.unreadCount, 1);
+  assert.match(msgs.items[0].content, /订单已送达/);
+  assert.equal(msgs.items[0].photoUrl, deliveryProofUrl);
   assert.equal((await f.events('admin')).filter(e => e.eventType === 'delivery.completed').length, 1);
 });
 
@@ -183,7 +195,7 @@ test('two runners compete, locked cancellation is recovered as exception', async
   const sub = order.shops.mer_hot_a;
   await f.api('a', '/merchant/orders/' + sub + '/ready', {});
   await page.onDetail(tap({ id }));
-  await f.submit({ action: 'pickup', sub }, (await f.api('a', '/merchant/orders')).items[0].pickupCode);
+  await f.submit({ action: 'pickup', sub });
   await f.refund(order);
   assert.equal(page.data.trips[0].status, 'exception');
   assert.deepEqual(page.data.trips[0].tasks, []);

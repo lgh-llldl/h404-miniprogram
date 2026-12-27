@@ -20,6 +20,18 @@ function post(path, data) {
     headers: { 'Idempotency-Key': createIdempotencyKey() } });
 }
 
+function uploadDeliveryProof(taskId, payload) {
+  return request({
+    method: 'POST',
+    url: '/uploads/delivery-proof',
+    data: {
+      taskId,
+      contentType: payload.contentType || 'image/jpeg',
+      dataBase64: payload.dataBase64
+    }
+  });
+}
+
 function claim(taskIds, tripId) {
   const data = tripId ? { tripId } : {};
   if (taskIds.length === 1) return post(encodeURIComponent(taskIds[0]) + '/claim', data);
@@ -29,13 +41,13 @@ function claim(taskIds, tripId) {
 function act(task, action, value, store) {
   const path = encodeURIComponent(task.taskId) + '/';
   switch (action) {
-    case 'pickup': return post(path + 'pickup', { merchantOrderId: store.merchantOrderId, pickupCode: value });
+    case 'pickup': return post(path + 'pickup', { merchantOrderId: store.merchantOrderId, orderNo: value });
     case 'complete': return post(path + 'items/' + encodeURIComponent(task.pickedStores[0].itemId) +
-      '/complete', { deliveryCode: value });
+      '/complete', { proofPhotoUrl: value });
     case 'depart': return post(path + 'depart', {});
     case 'exception': return post(path + 'exception', { reason: value });
     default: throw new Error('INVALID_ACTION');
   }
 }
 
-module.exports = { getAvailableTasks, getTrips, getDetail, claim, act };
+module.exports = { getAvailableTasks, getTrips, getDetail, uploadDeliveryProof, claim, act };

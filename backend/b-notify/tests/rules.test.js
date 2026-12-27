@@ -53,8 +53,8 @@ test("B 组虚构炸鸡和披萨商品，隔店分发且不信任事件中的额
     recipientRef: "merchant:staff_b", phone: "PRIVATE" });
   await emit(a);
   await emit(store(1, "order_created", 1));
-  assert.deepEqual(box("a").map(m => m.summary), ["本店订单 · 炸鸡 ×1"]);
-  assert.deepEqual(box("b").map(m => m.summary), ["本店订单 · 披萨 ×1"]);
+  assert.deepEqual(box("a").map(m => m.summary), ["订单号 ord_demo_001 · 本店订单 · 炸鸡 ×1"]);
+  assert.deepEqual(box("b").map(m => m.summary), ["订单号 ord_demo_001 · 本店订单 · 披萨 ×1"]);
   assert.deepEqual(box("store"), []);
   assert.doesNotMatch(fs.readFileSync(file, "utf8"), /PRIVATE/);
   evidence("shop-fixture", trace().messages);

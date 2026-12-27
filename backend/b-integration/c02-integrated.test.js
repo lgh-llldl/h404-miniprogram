@@ -130,7 +130,7 @@ test('C02 buyPass cross-store hot food: combined pay, two tickets, envelope, pri
   await sync();
   assert.equal(tickets.length, 1);
   assert.match(tickets[0], /跨店测试 A/);
-  assert.doesNotMatch(tickets[0], /跨店测试 B|312|寝室|会员/);
+  assert.doesNotMatch(tickets[0], /跨店测试 B|会员/); assert.match(tickets[0], /订单号  /); assert.match(tickets[0], /送达    .*312/);
 
   const mine = async token => (await api(token, '/merchant/orders')).items;
   const [first] = await mine(a);
@@ -144,7 +144,7 @@ test('C02 buyPass cross-store hot food: combined pay, two tickets, envelope, pri
   await sync();
   assert.equal(tickets.length, 2);
   assert.match(tickets[1], /跨店测试 B/);
-  assert.doesNotMatch(tickets[1], /跨店测试 A|312|寝室/);
+  assert.doesNotMatch(tickets[1], /跨店测试 A/); assert.match(tickets[1], /订单号  /);
 
   const okEnv = await raw(admin, '/admin/orders');
   assert.equal(okEnv.status, 200);
@@ -188,7 +188,7 @@ test('C02 buyPass cross-store hot food: combined pay, two tickets, envelope, pri
     const detail = await api(token, '/orders/' + orderId);
     assert.ok(detail.address);
     await api(token, path + '/pickup', {
-      merchantOrderId: row.merchantOrderId, pickupCode: row.pickupCode
+      merchantOrderId: row.merchantOrderId, orderNo: row.orderNo
     });
     if (row === first) {
       await api(token, '/auth/logout', {});
@@ -205,9 +205,10 @@ test('C02 buyPass cross-store hot food: combined pay, two tickets, envelope, pri
   assert.equal(task.status, 'picked_up');
   await api(token, path + '/depart', {});
   const finish = path + '/items/' + task.items[0].itemId + '/complete';
-  await api(token, finish, { deliveryCode: '0000' }, 400);
-  for (let i = 0; i < 2; i++) await api(token, finish, { deliveryCode }, 200, 'POST', 'c02_finish');
-  await api(token, finish, { deliveryCode }, 409);
+  await api(token, finish, {}, 400);
+  const up1 = await api(token, '/uploads/delivery-proof', { taskId: task.taskId, contentType: 'image/png', dataBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' });
+  for (let i = 0; i < 2; i++) await api(token, finish, { proofPhotoUrl: up1.proofPhotoUrl }, 200, 'POST', 'c02_finish');
+  await api(token, finish, { proofPhotoUrl: up1.proofPhotoUrl }, 409);
   await sync();
 
   assert.equal((await api(buyer, '/orders/' + orderId)).deliveryStatus, 'delivered');
@@ -248,7 +249,7 @@ test('C02 convenience separated from hot: pass, noodles, channel isolation, 120 
   await sync();
   assert.equal(tickets.length, 1);
   assert.match(tickets[0], /冲泡 5 份/);
-  assert.doesNotMatch(tickets[0], /会员|免费|312|寝室/);
+  assert.doesNotMatch(tickets[0], /会员|免费/); assert.match(tickets[0], /订单号  /);
 
   const [row] = (await api(store, '/merchant/orders')).items;
   assert.equal(row.items[0].noodleServiceQty, 5);
@@ -264,13 +265,14 @@ test('C02 convenience separated from hot: pass, noodles, channel isolation, 120 
   const path = '/deliveries/' + allPool[0].taskId;
   await api(runner, path + '/claim', {});
   await api(runner, path + '/pickup', {
-    merchantOrderId: row.merchantOrderId, pickupCode: row.pickupCode
+    merchantOrderId: row.merchantOrderId, orderNo: row.orderNo
   });
   await api(runner, path + '/depart', {});
   const task = await api(runner, path);
   const finish = path + '/items/' + task.items[0].itemId + '/complete';
-  await api(runner, finish, { deliveryCode });
-  await api(runner, finish, { deliveryCode }, 409);
+  const up2 = await api(runner, '/uploads/delivery-proof', { taskId: task.taskId, contentType: 'image/png', dataBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' });
+  await api(runner, finish, { proofPhotoUrl: up2.proofPhotoUrl });
+  await api(runner, finish, { proofPhotoUrl: up2.proofPhotoUrl }, 409);
   await sync();
 
   assert.equal((await api(buyer, '/orders/' + orderId)).deliveryStatus, 'delivered');

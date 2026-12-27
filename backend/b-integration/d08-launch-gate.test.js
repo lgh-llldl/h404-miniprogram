@@ -22,8 +22,8 @@ test('D08-1: migration integrity vs feat/d01-customer-orders-aftersales (0001-00
     baselineRef: 'feat/d01-customer-orders-aftersales',
   });
   assert.equal(mig.baselineCount, 23, 'D01 baseline must have 23 migrations (0001-0023)');
-  assert.equal(mig.currentCount, 24, 'current repo must have 24 migrations (0001-0024)');
-  assert.deepEqual(mig.addedFiles, ['0024_runner_multi_trip_policy.sql']);
+  assert.equal(mig.currentCount, 25, 'current repo must have 25 migrations (0001-0025)');
+  assert.deepEqual(mig.addedFiles, ['0024_runner_multi_trip_policy.sql', '0025_delivery_photo_and_messages.sql']);
 
   for (const rel of ['data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md']) {
     const diff = execFileSync('git', ['diff', 'main', '--', rel], { cwd: ROOT }).toString('utf8');

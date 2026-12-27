@@ -299,69 +299,21 @@ test('D01 migration 0023 applied; after_sales_tickets exists with active unique 
   assert.equal(mig.n, 1);
 });
 
-test('LOP-16 customer delivery code: toPageOrder maps 4-digit deliveryCode to cred and keeps cached cred when API omits it', async t => {
-  const f = await fixture(t);
-  const loadOrderApi = () => {
-    for (const key of Object.keys(require.cache)) {
-      if (key.includes('/utils/orderApi.js')) delete require.cache[key];
-    }
-    return require(path.join(ROOT, 'utils/orderApi'));
-  };
+test('Customer order display uses orderNo & deliveryProofUrl without deliveryCode/cred', async t => {
+  const { api, buyer, place } = await fixture(t);
+  const created = await place([{ skuId: 'sku_hot_a_800', quantity: 2 }]);
+  const detail = await api(buyer, '/orders/' + created.orderId);
+  assert.ok(detail.orderNo, 'PostgreSQL detail exposes orderNo');
+  assert.equal(detail.deliveryCode, undefined, 'PostgreSQL detail never exposes deliveryCode');
 
-  // Real PostgreSQL: the 4-digit code is returned once at order creation; GET detail never echoes it.
-  const quote = await f.api(buyer, '/checkout/quote', { channel: 'hot_food', addressId: 'addr_demo_001', items: [{ skuId: 'sku_hot_a_800', quantity: 2 }] });
-  const created = await f.api(buyer, '/orders', { quoteId: quote.quoteId, remark: '', agreed: true });
-  assert.match(created.deliveryCode, /^\d{4}$/, 'PostgreSQL deliveryCode is 4 digits');
-  await f.pay('/orders/' + created.orderId);
-  const detail = await f.api(buyer, '/orders/' + created.orderId);
-  assert.equal(detail.deliveryCode, undefined, 'PostgreSQL detail stores only the hash');
+  const mapped = require('../../utils/orderApi').toPageOrder(detail);
+  assert.equal(mapped.orderNo, detail.orderNo);
+  assert.equal(mapped.cred, undefined);
+  assert.equal(mapped.deliveryCode, undefined);
 
-  // Node.js test environment without wx must not throw.
-  const savedWx = global.wx;
-  delete global.wx;
-  try {
-    const api = loadOrderApi();
-    const mapped = api.toPageOrder({ orderId: 'ord_mock_1', deliveryCode: '4321', paymentStatus: 'paid', fulfillmentStatus: 'paid' });
-    assert.equal(mapped.cred, '4321');
-    assert.equal(mapped.deliveryCode, '4321');
-    const absent = api.toPageOrder({ orderId: 'ord_mock_2', paymentStatus: 'paid', fulfillmentStatus: 'paid' });
-    assert.equal(absent.cred, '');
-    assert.notEqual(absent.cred, absent.id);
-  } finally {
-    if (savedWx !== undefined) global.wx = savedWx;
-  }
-
-  // Simulated miniprogram: cached cred from checkout (h404_orders) is used when the API omits deliveryCode.
-  const env = installWx(f.url(), { storage: {
-    h404_mock_base_url: f.url(),
-    h404_orders: [{ id: created.orderId, cred: created.deliveryCode }],
-  } });
-  customerApp();
-  const api = loadOrderApi();
-  const fromApi = api.toPageOrder({ orderId: 'ord_mock_3', deliveryCode: '1234' });
-  assert.equal(fromApi.cred, '1234');
-  assert.equal(fromApi.deliveryCode, '1234');
-  const fromCache = api.toPageOrder(detail);
-  assert.equal(fromCache.cred, created.deliveryCode, 'cached 4-digit cred preserved');
-  assert.equal(fromCache.deliveryCode, created.deliveryCode);
-  const fetched = await api.fetchOrderDetail(created.orderId);
-  assert.equal(fetched.cred, created.deliveryCode);
-  const listed = (await api.fetchMyOrders()).find(o => o.id === created.orderId);
-  assert.equal(listed.cred, created.deliveryCode);
-
-  const detailPage = loadPage('pages/order-detail/order-detail.js', { id: created.orderId });
-  await detailPage.load();
-  await settle(() => detailPage.data.order && detailPage.data.order.id === created.orderId, 'detail cred');
-  assert.equal(detailPage.data.order.cred, created.deliveryCode);
-  const ordersPage = loadPage('pages/orders/orders.js');
-  await ordersPage.onShow();
-  await settle(() => (ordersPage.data.orders || []).some(o => o.id === created.orderId), 'orders cred');
-  assert.equal(ordersPage.data.orders.find(o => o.id === created.orderId).cred, created.deliveryCode);
-
-  // No cache and no API code: cred stays empty (page shows '----', never the 16+ char order id).
-  env.wx.removeStorageSync('h404_orders');
-  assert.equal((await loadOrderApi().fetchOrderDetail(created.orderId)).cred, '');
   for (const file of ['pages/order-detail/order-detail.wxml', 'pages/orders/order-card.wxml']) {
-    assert.doesNotMatch(fs.readFileSync(path.join(ROOT, file), 'utf8'), /order\.cred \|\| order\.id/);
+    const content = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    assert.doesNotMatch(content, /order\.cred/);
+    assert.match(content, /order\.orderNo/);
   }
 });

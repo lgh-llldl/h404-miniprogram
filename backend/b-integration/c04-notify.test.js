@@ -17,7 +17,7 @@ const adapters = require('../b-notify/adapters');
 
 const buyer = tokens.customer;
 const POLICY = { maxAttempts: 3, baseDelayMs: 5000, factor: 3, maxDelayMs: 60000 };
-const leak = /roomNo|bedLabel|contactName|contactPhone|address|deliveryCode|pickupCode|寝室|312/i;
+const leak = /roomNo|bedLabel|contactName|contactPhone|address|deliveryCode|pickupCode|138\d{8}/i;
 
 async function fixture(t) {
   assert.match(process.env.H404_PG_TEST_DATABASE_URL || '', /@127\.0\.0\.1:\d+\/h404_pgtest_c04$/);
@@ -102,7 +102,7 @@ test('C04 PG: cross-store hot food events and tickets flow to simulated WeCom/pr
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<uuid>')
     .replace(/\b(?:evt|ord|mo|job)_[0-9a-f-]{8,}\b/gi, '<id>');
   assert.doesNotMatch(traceWithoutRandomIds, leak);
-  assert.doesNotMatch(traceJson, /roomNo|bedLabel|contactName|contactPhone|address|deliveryCode|pickupCode|寝室/i);
+  assert.doesNotMatch(traceJson, /roomNo|bedLabel|contactName|contactPhone|address|deliveryCode|pickupCode|138\d{8}/i);
   assert.ok(trace.audit.length > 0);
   // restart: reopening the queue file keeps sent jobs sent
   const d2 = f.open();

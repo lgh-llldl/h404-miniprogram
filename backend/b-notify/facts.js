@@ -141,4 +141,24 @@ function storeSummary(view, store) {
   }).join("、");
 }
 
-module.exports = { normalize, snapshot, storeSummary, labels, check, id };
+function orderNoOf(view) {
+  if (typeof view?.orderNo === "string" && view.orderNo.trim()) {
+    return view.orderNo.trim().replace(/[\r\n\t]/g, " ").slice(0, 64);
+  }
+  return typeof view?.orderId === "string" ? view.orderId : "";
+}
+
+function dormSummary(view) {
+  const addr = view?.address;
+  if (!addr || typeof addr !== "object") return "";
+  const rawBuilding = String(addr.buildingName || addr.buildingHint || addr.dorm || addr.buildingId || "").trim();
+  const rawRoom = String(addr.roomNo || addr.room || "").trim();
+  const rawBed = String(addr.bedLabel || addr.bed || "").trim();
+  const parts = [];
+  if (rawBuilding) parts.push(rawBuilding);
+  if (rawRoom) parts.push(/寝|室/.test(rawRoom) ? rawRoom : rawRoom + "寝");
+  if (rawBed) parts.push(/床/.test(rawBed) ? rawBed : rawBed + "床");
+  return parts.join(" ").replace(/[\r\n\t]/g, " ").slice(0, 80);
+}
+
+module.exports = { normalize, snapshot, storeSummary, orderNoOf, dormSummary, labels, check, id };

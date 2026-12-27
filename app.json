@@ -12,6 +12,7 @@
     "pages/address/address",
     "pages/checkout/checkout",
     "pages/order-detail/order-detail",
+    "pages/messages/messages",
     "pages/coupons/coupons",
     "pages/error404/error404",
     "pages/remark/remark",

@@ -3,6 +3,7 @@ const { plans, yuan } = require("../../data/vip-config");
 const { isStoreLine } = require("../../utils/cart");
 const { findFood, foodImage } = require("../../data/menu");
 const orderApi = require("../../utils/orderApi");
+const messageApi = require("../../utils/messageApi");
 
 function orderArt({ id }) {
   if (id === "confess") return "/pages/orders/envelope-love.png";
@@ -23,6 +24,7 @@ Page({
     orders: [],
     list: [],
     filter: "all",
+    unreadMessages: 0,
     tasteLine: taste.line,
     hoursText: statusText(),
     emptyTitle: "还没有订单",
@@ -39,6 +41,7 @@ Page({
       this.getTabBar().setData({ selected: 3 });
     }
     const seq = this._seq = (this._seq || 0) + 1;
+    this.loadUnreadMessages();
     let goods = [];
     let loadError = "";
     try {
@@ -120,6 +123,15 @@ Page({
     if (f === "done") list = orders.filter((o) => o.status === "delivered");
     const empty = emptyListCopy(f, orders.length);
     this.setData({ list, emptyTitle: empty.title, emptySub: empty.sub });
+  },
+  goMessages() {
+    wx.navigateTo({ url: "/pages/messages/messages" });
+  },
+  async loadUnreadMessages() {
+    try {
+      const res = await messageApi.fetchMessages();
+      this.setData({ unreadMessages: res.unreadCount || 0 });
+    } catch (e) {}
   },
   open(e) {
     wx.navigateTo({ url: "/pages/order-detail/order-detail?id=" + e.currentTarget.dataset.id });

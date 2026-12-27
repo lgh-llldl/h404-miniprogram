@@ -2,10 +2,12 @@ const { claimedCount } = require("../../data/coupons");
 const taste = require("../../utils/taste");
 const { profileCopy } = require("../../utils/profile");
 const { seedDemoAddressIfEmpty, seedDemoCoupon } = require("../../utils/demo");
+const messageApi = require("../../utils/messageApi");
 
 Page({
   data: {
     orderCount: 0,
+    unreadMessages: 0,
     couponCount: 0,
     taskCount: 0,
     emptyShow: true,
@@ -47,6 +49,7 @@ Page({
       emptyTitle: copy.empty.title,
       emptySub: copy.empty.sub
     });
+    this.loadUnreadMessages();
   },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
   goVip() { wx.navigateTo({ url: "/pages/vip/vip" }); },
@@ -54,6 +57,13 @@ Page({
   goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
   goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
+  goMessages() { wx.navigateTo({ url: "/pages/messages/messages" }); },
+  async loadUnreadMessages() {
+    try {
+      const res = await messageApi.fetchMessages();
+      this.setData({ unreadMessages: res.unreadCount || 0 });
+    } catch (e) {}
+  },
   clearRecent() {
     try { wx.removeStorageSync("h404_recent_foods"); } catch (e) {}
     wx.showToast({ title: "已清除最近加购", icon: "none" });

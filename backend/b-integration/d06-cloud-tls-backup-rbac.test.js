@@ -128,7 +128,8 @@ async function fixture(t) {
       }
     }
     const task = await db.one('SELECT id, channel FROM delivery_tasks WHERE order_id=$1', [orderId]);
-    return { taskId: task.id, channel: task.channel, stores };
+    const { order_no: orderNo } = await db.one('SELECT order_no FROM orders WHERE id=$1', [orderId]);
+    return { taskId: task.id, orderNo, channel: task.channel, stores };
   }
 
   return { ...s, api, db, raw, login, createPaidOrder, readyOrder };
@@ -163,15 +164,20 @@ test('D06-1: real local PG 17.12 pg_dump / pg_restore drill verifies 100% row co
   for (const st of hotReady.stores) {
     await f.api(runnerToken, '/deliveries/' + hotReady.taskId + '/pickup', {
       merchantOrderId: st.id,
-      pickupCode: st.pickup_code,
+      orderNo: hotReady.orderNo,
     });
   }
   await f.api(runnerToken, '/deliveries/' + hotReady.taskId + '/depart', {});
   const taskDetail = await f.api(runnerToken, '/deliveries/' + hotReady.taskId);
+  const uploadedProof = await f.api(runnerToken, '/uploads/delivery-proof', {
+    taskId: hotReady.taskId,
+    contentType: 'image/png',
+    dataBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  });
   await f.api(
     runnerToken,
     '/deliveries/' + hotReady.taskId + '/items/' + taskDetail.items[0].itemId + '/complete',
-    { deliveryCode: hotOrder.deliveryCode },
+    { proofPhotoUrl: uploadedProof.proofPhotoUrl },
   );
 
   // Trigger an explicit after-sales ticket + admin decision audit log entry
@@ -506,8 +512,8 @@ test('D06-3: PostgreSQL least-privilege app role and 4-role API RBAC isolation',
 test('D06-4: migration integrity against feat/d05-closeout, protected files untouched, PROD_LOCKED active', () => {
   const mig = assertMigrationIntegrity({ root: ROOT, baselineRef: 'feat/d05-closeout' });
   assert.equal(mig.baselineCount, 24);
-  assert.equal(mig.currentCount, 24);
-  assert.deepEqual(mig.addedFiles, []);
+  assert.equal(mig.currentCount, 25);
+  assert.deepEqual(mig.addedFiles, ['0025_delivery_photo_and_messages.sql']);
 
   for (const rel of ['data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md']) {
     const diff = execFileSync('git', ['diff', 'main', '--', rel], { cwd: ROOT }).toString('utf8');

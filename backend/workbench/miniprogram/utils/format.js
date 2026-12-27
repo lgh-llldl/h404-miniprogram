@@ -35,6 +35,7 @@ function kitchenStatusLabel(status) {
     accepted: '已接单',
     preparing: '制作中',
     ready: '待取餐',
+    completed: '已完成',
     rejected: '已拒单'
   };
   return map[status] || status || '未知状态';

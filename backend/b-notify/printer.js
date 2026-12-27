@@ -2,7 +2,7 @@
 
 const { randomUUID } = require("node:crypto");
 const { actor } = require("./routing");
-const { check, id } = require("./facts");
+const { check, id, orderNoOf, dormSummary } = require("./facts");
 const { loadCatalog } = require("../mock/lib/catalog");
 const { merchantRemark } = require("../mock/lib/remarks");
 const catalog = loadCatalog();
@@ -28,12 +28,14 @@ function render(job, view) {
   const { merchantId, merchantOrderId, copy } = job;
   const shop = catalog.merchants[merchantId];
   const rows = view.merchantOrders.filter(x => x.merchantOrderId === merchantOrderId);
+  const ono = orderNoOf(view);
   check(shop && view.orderId === job.orderId && rows.length === 1 &&
-    rows[0].merchantId === merchantId && /^[A-Z]\d{3,8}$/.test(rows[0].pickupCode), "STORE_MISMATCH");
+    rows[0].merchantId === merchantId && ono.length > 0, "STORE_MISMATCH");
   const lines = view.items.filter(x => x.merchantId === merchantId);
   check(lines.length, "MISSING_STORE_ITEMS");
+  const dorm = dormSummary(view);
   const text = ["H404 小程序订单 · 模拟", copy ? "【补打，非新增订单】" : "【厨房原单】",
-    shop.name, "取餐码  " + rows[0].pickupCode, "子单 " + id(merchantOrderId), "────────────────"];
+    shop.name, "订单号  " + ono, ...(dorm ? ["送达    " + dorm] : []), "子单 " + id(merchantOrderId), "────────────────"];
   for (const line of lines) {
     const sku = catalog.byId.get(line.skuId);
     const cups = line.noodleServiceQty ?? 0;
@@ -44,7 +46,7 @@ function render(job, view) {
     if (cups) text.push("  冲泡 " + cups + " 份");
     text.push("  备注 " + note(line.remark, view.address));
   }
-  return text.concat(["────────────────", "核对本店商品与取餐码", "北京时间",
+  return text.concat(["────────────────", "核对本店商品与订单号", "北京时间",
     "下单 " + time(view.createdAt), "接单 " + time(job.acceptedAt), "打印 " + time(job.printedAt),
     "批次 " + job.jobId]).join("\n");
 }

@@ -87,7 +87,7 @@ test('entry → merchant A/B and convenience via loopback Mock', async t => {
   const first = () => page.data.orders[0];
   assert.deepEqual(page.data.orders.map(o => o.merchantOrderId), [shops.mer_hot_a]);
   assert.equal(first().items.length, 1);
-  assert.ok(first().pickupCode);
+  assert.ok(first().orderNo);
   assert.equal(await api('a', '/merchant/orders/' + shops.mer_hot_b + '/accept', {}, 403), 'FORBIDDEN');
   for (pause of ['capacity', 'closed', 'sold_out']) {
     await page.loadData();
