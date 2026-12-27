@@ -8,13 +8,16 @@
   </view>
   <view class="search-row">
     <view class="heading">外卖</view>
-    <view class="search-box"><view class="glass"></view><input value="{{query}}" bindinput="search" placeholder="搜餐品，如火鸡面 / 猪脚饭" confirm-type="search"/></view>
+    <view class="search-box"><view class="glass"></view><input value="{{query}}" aria-label="搜索商品" bindinput="search" placeholder="搜餐品，如火鸡面 / 猪脚饭" confirm-type="search"/></view>
   </view>
   <view class="columns">
     <scroll-view scroll-y class="sidebar">
-      <view wx:for="{{tabs}}" wx:key="id" class="category {{active === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="tapTab">{{item.name}}</view>
+      <view wx:for="{{tabs}}" wx:key="id" class="category {{active === item.id ? 'selected' : ''}}" data-id="{{item.id}}" aria-role="button" aria-pressed="{{active === item.id}}" bindtap="tapTab">{{item.name}}</view>
     </scroll-view>
     <scroll-view scroll-y class="products" bindscroll="scroll" scroll-into-view="{{anchor}}">
+      <view wx:if="{{query && !sections[0].foods.length}}" class="search-empty">没有找到相关餐品
+        <view aria-role="button" bindtap="clearSearch">清空搜索，查看全部</view>
+      </view>
       <view wx:for="{{sections}}" wx:for-item="section" wx:key="id" class="section" id="sec-{{section.id}}" style="{{section.id === 'iced' ? lastHeight : ''}}">
       <view wx:if="{{section.id === 'hot'}}" class="promo" bindtap="promote">
         <view>
@@ -32,11 +35,11 @@
           <view class="label">{{item.tag}}</view>
           <view class="purchase">
             <view class="amount"><text class="unit">¥</text>{{item.price}}<text class="unit" wx:if="{{item.suffix}}">{{item.suffix}}</text><text class="original" wx:if="{{item.originalPrice}}">¥{{item.originalPrice}}</text></view>
-            <view wx:if="{{!counts[item.id]}}" class="add" data-id="{{item.id}}" data-delta="1" catchtap="adjust">＋ 加购</view>
+            <view wx:if="{{!counts[item.id]}}" class="add" aria-role="button" aria-label="{{item.group ? '选择规格' : '加购'}}{{item.name}}" data-id="{{item.id}}" data-delta="1" catchtap="adjust">＋ 加购</view>
             <view wx:else class="stepper">
-              <view class="step minus" data-id="{{item.id}}" data-delta="-1" catchtap="adjust">−</view>
+              <view class="step minus" aria-role="button" aria-label="减少{{item.name}}，当前{{counts[item.id]}}份" data-id="{{item.id}}" data-delta="-1" catchtap="adjust">−</view>
               <text>{{counts[item.id]}}</text>
-              <view class="step" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+</view>
+              <view class="step" aria-role="button" aria-label="增加{{item.name}}，当前{{counts[item.id]}}份" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+</view>
             </view>
           </view>
         </view>
@@ -53,7 +56,7 @@
       <view class="total" wx:if="{{count}}">¥{{total}}</view>
       <view class="{{count ? 'small' : ''}}">宿舍专送 ｜ 当面交，不进柜</view>
     </view>
-    <view class="pay" bindtap="checkout">去结算</view>
+    <view class="pay" aria-role="button" bindtap="checkout">去结算</view>
   </view>
 </view>
 <cart-drawer id="review" open="{{drawer}}" cartlines="{{cart}}" count="{{count}}" plan="{{plan}}"

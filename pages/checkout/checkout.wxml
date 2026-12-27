@@ -56,7 +56,7 @@
         </view>
         <view wx:if="{{packExpanded}}" class="packs">
           <pack-bar title="分装选项" options="{{packOpts}}" bind:toggle="onPackToggle"/>
-          <view class="more" bindtap="goPackaging">查看分装说明<view class="arrow"></view></view>
+          <view class="more" catchtap="goPackaging">查看分装说明<view class="arrow"></view></view>
         </view>
       </block>
       <view wx:if="{{cups}}" class="row option noodles">
@@ -73,7 +73,7 @@
       </view>
     </view>
 
-    <view wx:if="{{error}}" class="panel retry" bindtap="refreshQuote">{{error}} · 点击重试</view>
+    <view wx:if="{{error}}" class="panel retry" aria-role="button" bindtap="retryQuote">{{error}} · 点击重试</view>
     <view class="panel bill" wx:else>
       <view class="heading title">价格明细</view>
       <view wx:if="{{loading}}" class="row secondary">正在核算费用…</view>
@@ -109,12 +109,13 @@
         <view class="more">权益详情<view class="arrow"></view></view>
       </view>
     </view>
+    <view wx:if="{{pending && !paying}}" class="panel retry">付款结果待确认，请点击下方查询，勿重复下单。</view>
     <view class="dock">
       <view class="pay-sum">
         <view wx:if="{{quote.shortfallFen && !loading}}" class="short">还差 ¥{{bill.shortfall}} 起送</view>
         合计<text class="total">{{payTotal ? '¥' + payTotal : '—'}}</text>
       </view>
-      <view class="pay-go {{paying || loading || (!error && !pending && (!shopOpen || !quote.eligible)) ? 'off' : ''}}" bindtap="pay">
+      <view class="pay-go {{paying || loading || (!error && !pending && (!shopOpen || !quote.eligible)) ? 'off' : ''}}" aria-role="button" aria-disabled="{{paying || loading}}" bindtap="pay">
         {{paying ? '提交中…' : pending ? '查询付款结果' : error ? '重新报价' : loading ? '核价中…' : !shopOpen ? '厨房打烊' : !quote.eligible ? '未达起送金额' : '提交订单'}}
         <view class="simulation">模拟支付</view>
       </view>
