@@ -172,6 +172,14 @@ async function runFulfillmentFlow(t, mode) {
     assert.equal((await batch(opts)).queued.messages.created,0);
     fs.writeFileSync(opts.file+".lock","",{flag:"wx"});
     await assert.rejects(batch(opts),{code:"EEXIST"});
+    // Only our own test marker, created after both batches completed.
+    // Production operators must independently confirm no writer is alive.
+    fs.unlinkSync(opts.file+".lock");
+    const resumed=await batch(opts);
+    assert.equal(resumed.leased.acked,0);
+    assert.equal(resumed.queued.messages.created,0);
+    assert.equal(fs.existsSync(opts.file+".lock"),false);
+    console.log("E05 stale marker refused; verified idle test marker removed; no replay");
   }
   const consumer = createConsumer({
     file: path.join(dir, "journal.json"),

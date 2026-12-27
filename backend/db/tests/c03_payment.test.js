@@ -336,3 +336,25 @@ test("C03 对账 runner 能检出订单已付但缺成功支付的漂移", async
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((f) => f.code === "PAID_ORDER_WITHOUT_PAYMENT" && f.order_id === unpaid.orderId));
 });
+
+test("E09 PG cumulative refund projection: exact, one fen excess, repeated partial", async t => {
+  const ctx = await setup(t);
+  const order = await ctx.order(await ctx.quote());
+  const pay = await ctx.prepare("/orders/"+order.orderId);
+  await ctx.callback(pay);
+  const {amount_fen:total}=await ctx.db.one("SELECT amount_fen FROM payments WHERE id=$1",[pay.paymentId]);
+  assert.ok(total>2);
+  // Read-only synthetic rows, using the actual settled payment as the comparator.
+  for (const [parts,excess] of [[[2,total-2],0],[[2,total-1],1],[[2,total-2,2],2]]) {
+    const projection={many(sql,params) {
+      return ctx.db.many(`WITH refunds AS (
+        SELECT i::text id,$2::text payment_id,n amount_fen,'succeeded'::text status
+        FROM unnest($3::int[]) WITH ORDINALITY AS u(n,i)
+      ) `+sql,[...params,pay.paymentId,parts]);
+    }};
+    const findings=(await runReconciliation(projection)).findings.filter(f=>f.code==="REFUND_EXCEEDS_PAYMENT");
+    assert.equal(findings.length,excess?1:0);
+    if (excess) assert.equal(Number(findings[0].refunded_fen),total+excess);
+  }
+  assert.equal((await runReconciliation(ctx.db)).ok,true);
+});

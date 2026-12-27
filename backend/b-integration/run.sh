@@ -44,7 +44,9 @@ if [[ ${E10_DRILL:-0} == 1 ]]; then
   pg_restore -e -d h404_restore "$D/test.dump"
   for db in h404_pgtest_c05 h404_restore; do
     for table in orders order_items payments refunds settlement_entries delivery_tasks delivery_proofs customer_messages; do
-      psql -XAt -v ON_ERROR_STOP=1 -d "$db" -c "SELECT to_jsonb(t) FROM $table t ORDER BY id" | sha256sum | cut -d' ' -f1 >> "$D/$db.digest"
+      digest=$(psql -XAt -v ON_ERROR_STOP=1 -d "$db" -c "SELECT to_jsonb(t) FROM $table t ORDER BY id" | sha256sum | cut -d' ' -f1)
+      printf 'TABLE_SHA256 %s %s %s\n' "$db" "$table" "$digest"
+      printf '%s\n' "$digest" >> "$D/$db.digest"
     done
   done
   cmp "$D/h404_pgtest_c05.digest" "$D/h404_restore.digest"
