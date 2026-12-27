@@ -15,113 +15,49 @@
     actionText="退出登录"
     bind:action="onLogout"
   />
-
-  <view wx:if="{{loadError}}" class="notice notice--error">{{loadError}}</view>
-  <view wx:if="{{loadError}}" class="btn btn--secondary btn--small retry-btn" bindtap="onRefresh">重新加载</view>
-
   <view class="section">
     <view class="section__head">
-      <view class="section__head-main">
-        <text class="section__title">工作概览</text>
-        <text class="section__sub">可领取任务来自 GET /deliveries/available；其余指标当前无对应读接口，明确标为测试占位。</text>
-      </view>
-      <text class="section__action" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新'}}</text>
+      <text class="section__title">我的行程 · {{trips.length}}</text>
+      <text class="section__action" bindtap="onRefresh">{{loading ? '同步中…' : '刷新'}}</text>
     </view>
-    <view class="metric-grid">
-      <view class="metric-grid__item">
-        <metric-card
-          label="可领取任务"
-          value="{{availableCount}}"
-          unit="单"
-          hint="服务端 status = unassigned 的任务数"
-          loading="{{loading}}"
-        />
-      </view>
-      <view class="metric-grid__item">
-        <metric-card
-          label="工作状态"
-          placeholder="{{true}}"
-          hint="当前无工作状态查询接口，待 A 组联调"
-        />
-      </view>
-      <view class="metric-grid__item">
-        <metric-card
-          label="配送中订单"
-          placeholder="{{true}}"
-          hint="当前无跑腿员配送中列表接口，待 A 组联调"
-        />
-      </view>
-      <view class="metric-grid__item">
-        <metric-card
-          label="今日已完成"
-          placeholder="{{true}}"
-          hint="当前无完成任务统计接口，待 A 组联调"
-        />
-      </view>
-      <view class="metric-grid__item metric-grid__item--full">
-        <metric-card
-          label="今日预计收入"
-          placeholder="{{true}}"
-          hint="当前无收入/结算查询接口，不伪造金额；待 A 组联调"
-        />
-      </view>
-    </view>
-    <view class="tag-row task-meta">
-      <status-tag text="可领取任务报价合计 {{quotedRewardTotalText}}" type="brand" />
-      <status-tag text="最近刷新：{{lastLoadedAt || '—'}}" type="muted" outline="{{true}}" />
-    </view>
-    <text class="definition-item">报价合计仅汇总服务端返回的 quotedRewardFen，属于计价行程费示例口径，不代表实际收入。</text>
-  </view>
-
-  <view class="section">
-    <view class="section__head">
-      <view class="section__head-main">
-        <text class="section__title">可领取任务</text>
-        <text class="section__sub">仅展示服务端返回且状态为 unassigned 的任务；本页不提供抢单/取餐/送达操作。</text>
-      </view>
-    </view>
-
-    <view class="segmented">
-      <view
-        wx:for="{{channels}}"
-        wx:key="value"
-        class="segmented__item {{activeChannel === item.value ? 'segmented__item--active' : ''}} {{loading ? 'segmented__item--disabled' : ''}}"
-        bindtap="onSelectChannel"
-        data-channel="{{item.value}}"
-      >{{item.label}}</view>
-    </view>
-
-    <view wx:if="{{loading && !tasks.length}}" class="empty">正在加载可领取任务…</view>
-    <view wx:elif="{{!tasks.length}}" class="empty">当前筛选条件下暂无可领取任务</view>
-    <view wx:for="{{tasks}}" wx:key="taskId" class="task-card">
-      <view class="task-card__head">
-        <view class="task-card__ids">
-          <text class="task-card__order mono">订单 {{item.orderId}}</text>
-          <text class="task-card__task mono">任务 {{item.taskId}}</text>
+    <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+    <view wx:if="{{error}}" class="notice notice--error">{{error}}</view>
+    <view wx:if="{{!loading && !error && !trips.length}}" class="empty">暂无未完成行程</view>
+    <view wx:for="{{trips}}" wx:key="tripId" wx:for-item="trip" class="trip">
+      <view class="heading">{{trip.label}} · {{trip.count}} 单 · {{trip.statusLabel}}</view>
+      <view class="meta">{{trip.tripId}} · 整趟报价 {{trip.reward}}</view>
+      <view wx:if="{{trip.status === 'exception'}}" class="notice notice--error">本趟有异常，请联系管理员核实</view>
+      <view wx:for="{{trip.tasks}}" wx:key="taskId" wx:for-item="task" class="task">
+        <view>{{task.taskId}} · {{task.label}}</view>
+        <view wx:for="{{task.pickedStores}}" wx:key="itemId" class="done">已取 · {{item.name}}</view>
+        <view wx:for="{{task.pendingStores}}" wx:key="itemId">待取 · {{item.name}}</view>
+        <button wx:if="{{task.active}}" size="mini" disabled="{{busy}}" data-id="{{task.taskId}}" bindtap="onDetail">{{detail && detail.taskId === task.taskId ? '收起详情' : '查看取送详情'}}</button>
+        <view wx:if="{{detail && detail.taskId === task.taskId}}" class="detail">
+          <view>送至 {{detail.destination || '服务端未提供，请核实'}}</view>
+          <view wx:for="{{detail.pending}}" wx:key="itemId">
+            {{item.name}} · {{item.ready ? '已出餐' : '待出餐'}}
+            <button wx:if="{{item.ready && task.status === 'assigned'}}" size="mini" class="primary" disabled="{{busy}}" data-action="pickup" data-sub="{{item.merchantOrderId}}" bindtap="onAction">核验取餐码</button>
+          </view>
+          <button wx:if="{{detail.pgActions && task.status === 'picked_up'}}" size="mini" disabled="{{busy}}" data-action="depart" bindtap="onAction">出发配送</button>
+          <button wx:if="{{detail.canComplete}}" size="mini" class="primary" disabled="{{busy}}" data-action="complete" bindtap="onAction">核验送达码</button>
+          <button wx:if="{{detail.pgActions}}" size="mini" disabled="{{busy}}" data-action="exception" bindtap="onAction">上报异常</button>
+          <view wx:else class="meta">内存模拟暂不支持出发与异常上报，异常请联系管理员。</view>
         </view>
-        <status-tag text="待领取" type="warn" />
       </view>
-      <view class="task-card__row">
-        <text class="task-card__label">渠道</text>
-        <text class="task-card__value">{{item.channelLabel}}</text>
-      </view>
-      <view class="task-card__row">
-        <text class="task-card__label">校区</text>
-        <text class="task-card__value">{{item.campusId}}</text>
-      </view>
-      <view class="task-card__row">
-        <text class="task-card__label">商家数</text>
-        <text class="task-card__value">{{item.merchantCount}}</text>
-      </view>
-      <view class="task-card__reward">
-        <text class="task-card__reward-label">报价参考</text>
-        <text class="task-card__reward-value">{{item.quotedRewardText}}</text>
-      </view>
-      <text class="task-card__note">{{item.quotedRewardNote}}</text>
+      <button wx:if="{{trip.status === 'open' && trip.channel === channel && trip.count < 5 && selected.length}}" disabled="{{busy}}" data-trip="{{trip.tripId}}" bindtap="onClaim">将所选 {{selected.length}} 单追加至本趟</button>
     </view>
   </view>
-
-  <view class="definition-item foot-note">
-    权限由服务端令牌与角色校验；本页前端守卫仅做体验层拦截，拦截后立即清空页面数据。抢单、配送、收入与工作状态接口及会话过期细分契约待 A 组联调。
+  <view class="section">
+    <view class="section__title">待领取 · {{tasks.length}}</view>
+    <view class="tabs">
+      <button class="{{channel === 'hot_food' ? 'primary' : ''}}" data-channel="hot_food" bindtap="onChannel">热食</button>
+      <button class="{{channel === 'convenience' ? 'primary' : ''}}" data-channel="convenience" bindtap="onChannel">小卖部</button>
+    </view>
+    <view class="meta">同类每趟最多 5 单。跨店按一个顾客主单计，整趟报价以领取后服务端返回为准。</view>
+    <view wx:for="{{tasks}}" wx:key="taskId" class="task {{item.selected ? 'selected' : ''}}" data-id="{{item.taskId}}" bindtap="onToggle">
+      <view>{{item.selected ? '✓ 已选' : '○ 选择'}} · {{item.count}} 家门店 · 单单报价 {{item.quote}}</view>
+      <view class="meta">{{item.campus}} · {{item.taskId}}</view>
+    </view>
+    <button class="primary" disabled="{{busy || loading || !selected.length}}" bindtap="onClaim">新建行程 · 领取 {{selected.length}} 单</button>
   </view>
 </view>

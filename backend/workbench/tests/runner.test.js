@@ -1,0 +1,244 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { setup, single } = require('../../b-notify/tests/helpers');
+const { openPage, until } = require('./page');
+const tap = dataset => ({ currentTarget: { dataset } });
+
+async function fixture(t) {
+  const ctx = await setup(t);
+  const storage = new Map();
+  const writes = [];
+  let route, modal, pending = 0, page;
+  global.wx = {
+    getAccountInfoSync: () => ({ miniProgram: { envVersion: 'develop' } }),
+    getStorageSync: key => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+    removeStorageSync: key => storage.delete(key),
+    getStorageInfoSync: () => ({ keys: [...storage.keys()] }),
+    reLaunch: e => { route = e.url; },
+    showModal: m => { assert.ok(!modal); modal = m; },
+    request: async ({ url, method, header, data, success, fail }) => {
+      const target = new URL(url);
+      const path = target.pathname.replace('/api/v1', '');
+      pending++;
+      try {
+        if (method === 'POST' && path.startsWith('/deliveries/')) {
+          writes.push({ path, key: header['Idempotency-Key'] });
+          if (ctx.offline) return fail({});
+        }
+        const injected = ctx.inject && ctx.inject(path, data);
+        if (injected) return success({ statusCode: 200, data: { code: 'OK', data: injected } });
+        const res = await fetch(ctx.origin + target.pathname + target.search,
+          { method, headers: header, body: JSON.stringify(data), redirect: 'error' });
+        const body = await res.json();
+        if (ctx.dropClaim && path.endsWith("/claim")) return fail({});
+        success({ statusCode: res.status, data: body });
+      } finally { pending--; }
+    }
+  };
+  t.after(() => { require('../miniprogram/session/manager').clearLocalSession(); delete global.wx; });
+  async function login(id = 'run_demo_001') {
+    if (page) {
+      page.onLogout();
+      page.onUnload();
+      await until(() => !pending);
+      storage.clear();
+    }
+    const entry = openPage('/pages/entry/index');
+    entry.onIdentityLogin(tap({ id }));
+    await until(() => !entry.data.submitting);
+    assert.equal(route, '/pages/runner/pool/index');
+    page = openPage(route);
+    await until(() => !page.data.loading);
+    assert.equal(page.data.actorId, id);
+    assert.equal(page.data.error, '');
+    return page;
+  }
+  async function submit(dataset, content) {
+    const fn = dataset.action ? 'onAction' : 'onClaim';
+    page[fn](tap(dataset));
+    page[fn](tap(dataset));
+    assert.ok(modal, JSON.stringify(dataset));
+    const m = modal;
+    modal = null;
+    const before = writes.length;
+    await m.success({ confirm: true, content });
+    assert.equal(writes.length, before + 1);
+    assert.ok(writes.at(-1).key);
+  }
+  async function refund(order) {
+    const body = { reason: '测试' };
+    const { refundId } = await ctx.api('customer', '/orders/' + order.orderId + '/cancel', body);
+    await ctx.api('admin', '/admin/refunds/' + refundId + '/approve', body);
+    await page.onRefresh();
+  }
+  return Object.assign(ctx, { storage, writes, login, submit, refund });
+}
+
+test('entry → cross-store pickup → clear storage and re-login → one handoff', async t => {
+  const f = await fixture(t);
+  const { orderId, shops } = await f.paid();
+  let p = await f.login();
+  assert.equal(p.data.tasks.length, 1);
+  const [{ taskId: id, count, quote }] = p.data.tasks;
+  assert.equal(count, 2);
+  assert.equal(quote, '¥1.50');
+  assert.doesNotMatch(JSON.stringify(p.data), /312|上铺|pickupCode|deliveryCode|address|contact|楼/);
+  p.onToggle(tap({ id }));
+  await f.submit({});
+  const task = () => p.data.trips[0].tasks[0];
+  assert.equal(p.data.trips[0].reward, '¥1.50');
+  assert.equal(task().pendingStores.length, 2);
+  assert.equal(await f.api('r2', '/orders/' + orderId, null, 403), 'FORBIDDEN');
+  await p.onDetail(tap({ id }));
+  assert.match(p.data.detail.destination, /312/);
+  assert.ok(p.data.detail.pending.every(s => !s.ready));
+  p.onHide();
+  assert.equal(p.data.detail, null);
+  await p.onShow();
+  for (const [role, sub] of [['a', shops.mer_hot_a], ['b', shops.mer_hot_b]]) {
+    await f.api(role, '/merchant/orders/' + sub + '/ready', {});
+    const pickupCode = (await f.api(role, '/merchant/orders')).items[0].pickupCode;
+    await p.onDetail(tap({ id }));
+    assert.ok(!JSON.stringify(p.data).includes(pickupCode));
+    if (role === 'a') {
+      await f.submit({ action: 'pickup', sub }, 'WRONG');
+      assert.equal(task().pickedStores.length, 0);
+      await p.onDetail(tap({ id }));
+    }
+    await f.submit({ action: 'pickup', sub }, pickupCode);
+    if (role === 'a') {
+      p = await f.login();
+      assert.equal(task().status, 'assigned');
+      assert.equal(task().pendingStores.length, 1);
+      assert.equal(task().pickedStores.length, 1);
+      assert.equal(p.data.trips[0].status, 'locked');
+    }
+  }
+  assert.equal(task().status, 'picked_up');
+  await p.onDetail(tap({ id }));
+  await f.submit({ action: 'complete' }, '000000');
+  assert.match(p.data.notice, /送达码错误/);
+  const { deliveryCode } = await f.api('customer', '/orders/' + orderId);
+  await p.onDetail(tap({ id }));
+  await f.submit({ action: 'complete' }, deliveryCode);
+  assert.match(p.data.notice, /确认该主单送达/);
+  assert.deepEqual(p.data.trips, []);
+  assert.doesNotMatch(JSON.stringify([...f.storage]), /312号|上铺|roomNo|deliveryCode|pickupCode/);
+  const { path, key } = f.writes.at(-1);
+  assert.equal((await f.api('r1', path, { deliveryCode }, 200, key)).status, 'delivered');
+  assert.equal((await f.events('admin')).filter(e => e.eventType === 'delivery.completed').length, 1);
+});
+
+test('batch, append, retry, five-order cap, channel separation, cancellation repricing', async t => {
+  const f = await fixture(t);
+  const orders = [];
+  for (let i = 0; i < 6; i++) orders.push(await f.paid(single));
+  await f.paid(['sku_conv_test_750'], { channel: 'convenience' });
+  const p = await f.login();
+  assert.equal(p.data.tasks.length, 6);
+  const select = n => p.data.tasks.slice(0, n).forEach(row => p.onToggle(tap({ id: row.taskId })));
+  select(6);
+  assert.equal(p.data.selected.length, 5);
+  assert.match(p.data.error, /5/);
+  assert.equal(await f.api('r1', '/deliveries/trips', { taskIds: p.data.tasks.map(x => x.taskId) }, 409),
+    'DELIVERY_CAPACITY_EXCEEDED');
+  await p.onRefresh();
+  f.offline = true;
+  select(2);
+  await f.submit({});
+  assert.match(p.data.notice, /未确认/);
+  f.offline = false;
+  select(2);
+  await f.submit({});
+  const trip = () => p.data.trips[0];
+  assert.equal(trip().reward, '¥2.60');
+  await f.refund(orders[0]);
+  assert.equal(trip().reward, '¥1.50');
+  select(4);
+  await f.submit({ trip: trip().tripId });
+  assert.equal(trip().count, 5);
+  assert.equal(trip().reward, '¥4.50');
+  await p.onChannel(tap({ channel: 'convenience' }));
+  assert.equal(p.data.tasks.length, 1);
+  assert.equal(p.data.tasks[0].quote, '¥1.20');
+  assert.equal(await f.api('r1', '/deliveries/trips',
+    { taskIds: [p.data.tasks[0].taskId], tripId: trip().tripId }, 409), 'DELIVERY_CHANNEL_MISMATCH');
+  select(1);
+  await f.submit({});
+  assert.equal(p.data.trips.find(x => x.channel === 'convenience').reward, '¥1.20');
+});
+
+test('two runners compete, locked cancellation is recovered as exception', async t => {
+  const f = await fixture(t);
+  const order = await f.paid(single);
+  const p = await f.login();
+  const id = p.data.tasks[0].taskId;
+  const path = '/deliveries/' + id;
+  p.onToggle(tap({ id }));
+  await Promise.all([f.submit({}), f.api('r2', path + '/claim', {}).catch(e => assert.match(e.message, /DELIVERY_ALREADY_CLAIMED/))]);
+  const other = (await f.api('r2', '/deliveries/trips')).items;
+  assert.equal(p.data.trips.length + other.length, 1);
+  const page = other.length ? await f.login('run_demo_002') : p;
+  const sub = order.shops.mer_hot_a;
+  await f.api('a', '/merchant/orders/' + sub + '/ready', {});
+  await page.onDetail(tap({ id }));
+  await f.submit({ action: 'pickup', sub }, (await f.api('a', '/merchant/orders')).items[0].pickupCode);
+  await f.refund(order);
+  assert.equal(page.data.trips[0].status, 'exception');
+  assert.deepEqual(page.data.trips[0].tasks, []);
+  assert.equal(page.data.trips[0].reward, '¥1.50');
+});
+
+test('PG response fixtures only: protected detail, depart and exception payloads', async t => {
+  const f = await fixture(t);
+  const task = { taskId: 'tsk_pg', tripId: 'trp_pg', orderId: 'ord_pg', status: 'picked_up',
+    pendingStores: [], pickedStores: [{ merchantName: '店 A', merchantOrderId: 'mo_pg', itemId: 'i_pg' }] };
+  const trip = { status: 'locked', tripId: task.tripId, channel: 'hot_food', rewardFen: 173, orderCount: 1, tasks: [task] };
+  const calls = [];
+  f.inject = (path, body) => {
+    if (path === '/deliveries/trips') return { items: [trip] };
+    if (path === '/orders/ord_pg') return { ...task, readyMerchantOrderIds: ['mo_pg'],
+      address: { buildingName: '模拟楼', roomNo: '101', bedLabel: '下铺', contactName: 'SECRET', contactPhone: 'SECRET' } };
+    if (path === '/deliveries/tsk_pg/depart' || path === '/deliveries/tsk_pg/exception') {
+      calls.push({ path, body });
+      task.status = path.endsWith('/depart') ? 'delivering' : 'exception';
+      if (task.status === 'exception') trip.status = 'exception';
+      return { taskId: task.taskId, status: task.status };
+    }
+  };
+  const p = await f.login();
+  assert.equal(p.data.trips[0].reward, '¥1.73');
+  await p.onDetail(tap({ id: task.taskId }));
+  assert.equal(p.data.detail.destination, '模拟楼 · 101 · 下铺');
+  assert.ok(!JSON.stringify(p.data).includes('SECRET'));
+  await f.submit({ action: 'depart' });
+  assert.equal(p.data.trips[0].tasks[0].status, 'delivering');
+  await p.onDetail(tap({ id: task.taskId }));
+  await f.submit({ action: 'exception' }, '  缺餐  ');
+  assert.deepEqual(calls, [
+    { path: '/deliveries/tsk_pg/depart', body: {} },
+    { path: '/deliveries/tsk_pg/exception', body: { reason: '缺餐' } }
+  ]);
+  assert.equal(p.data.trips[0].tasks[0].active, false);
+  assert.equal(p.data.detail, null);
+});
+
+test('claim response lost: refresh restores one task, no automatic repeat or address disclosure', async t => {
+  const f = await fixture(t);
+  await f.paid(single);
+  const p = await f.login();
+  const id = p.data.tasks[0].taskId;
+  f.dropClaim = true;
+  p.onToggle(tap({ id }));
+  await f.submit({});
+  assert.equal(f.writes.length, 1);
+  assert.equal(p.data.trips[0].tasks[0].taskId, id);
+  assert.equal(p.data.tasks.length, 0);
+  assert.equal(p.data.detail, null);
+  const pending = p.onDetail(tap({ id }));
+  p.onHide();
+  await pending;
+  assert.equal(p.data.detail, null);
+  assert.deepEqual(p.data.trips, []);
+});

@@ -2,27 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { setup } = require('../../b-notify/tests/helpers');
 
-function openPage(route) {
-  let page;
-  global.Page = definition => { page = definition; };
-  const file = require.resolve('../miniprogram' + route);
-  delete require.cache[file];
-  require(file);
-  delete global.Page;
-  page.setData = update => Object.assign(page.data, update);
-  page.onLoad();
-  page.onShow();
-  return page;
-}
-
-async function until(done) {
-  for (let i = 0; i < 400; i++) {
-    if (done()) return;
-    await new Promise(resolve => setTimeout(resolve, 5));
-  }
-  assert.fail('Page did not settle');
-}
-
+const { openPage, until } = require('./page');
 test('entry → merchant A/B and convenience via loopback Mock', async t => {
   const { origin, api, paid, manual, w, box } = await setup(t);
   const storage = new Map();

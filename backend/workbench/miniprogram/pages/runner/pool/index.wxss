@@ -1,93 +1,16 @@
-.retry-btn {
-  margin-bottom: 20rpx;
+.trip, .task {
+  padding: 24rpx 12rpx;
+  border-top: 2rpx solid #eee6e3;
+  font-size: 27rpx;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
 }
-
-.task-meta {
-  margin-top: 20rpx;
-}
-
-.task-card {
-  border: 2rpx solid #f0e4e4;
-  border-radius: 16rpx;
-  padding: 22rpx;
-  margin-top: 18rpx;
-  background-color: #fffafa;
-}
-
-.task-card__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 12rpx;
-}
-
-.task-card__ids {
-  flex: 1;
-  min-width: 0;
-  margin-right: 16rpx;
-}
-
-.task-card__order {
-  display: block;
-  font-size: 28rpx;
-  font-weight: 700;
-  color: #211c1c;
-}
-
-.task-card__task {
-  display: block;
-  margin-top: 6rpx;
-  font-size: 22rpx;
-  color: #8f8383;
-}
-
-.task-card__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8rpx 0;
-  border-top: 2rpx solid #f5eded;
-  font-size: 25rpx;
-}
-
-.task-card__label {
-  color: #7a6f6f;
-}
-
-.task-card__value {
-  font-weight: 600;
-  color: #211c1c;
-}
-
-.task-card__reward {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-top: 12rpx;
-  padding-top: 12rpx;
-  border-top: 2rpx solid #f5eded;
-}
-
-.task-card__reward-label {
-  font-size: 25rpx;
-  color: #7a6f6f;
-}
-
-.task-card__reward-value {
-  font-size: 36rpx;
-  font-weight: 700;
-  color: #e10613;
-}
-
-.task-card__note {
-  display: block;
-  margin-top: 8rpx;
-  font-size: 21rpx;
-  line-height: 1.5;
-  color: #9a8f8f;
-}
-
-.foot-note {
-  margin-top: 10rpx;
-  padding: 0 8rpx;
-}
+.heading { font-size: 30rpx; font-weight: bold; }
+.meta { font-size: 24rpx; color: #71625f; margin: 10rpx 0; }
+.tabs { display: flex; gap: 16rpx; }
+.tabs button { flex: 1; }
+button { margin: 16rpx 10rpx 0 0; font-size: 27rpx; }
+.primary { background: #b71824; color: white; }
+button[disabled] { opacity: .55; }
+.selected, .detail { background: #fff3ed; padding: 20rpx; border-radius: 16rpx; }
+.done { color: #176d50; }

@@ -82,16 +82,23 @@ test("跨两店 13 步：拆单、单任务竞争、逐店取齐、一次送达�
   }
   const { deliveryCode } = await api("customer", "/orders/" + orderId);
   assert.ok(deliveryCode);
-  for (const [n, item] of taskView.task.items.entries()) {
-    const endpoint = "/deliveries/" + taskId + "/items/" + item.itemId + "/complete";
-    if (!n) assert.equal(await api(winner, endpoint, { deliveryCode: "invalid" }, 400), "DELIVERY_CODE_INVALID");
-    await api(winner, endpoint, { deliveryCode }, 200, "complete_" + n);
-    await api(winner, endpoint, { deliveryCode }, 200, "complete_" + n);
+  // A06-2 verifies once per customer order, including all its store items.
+  const endpoint = item => "/deliveries/" + taskId + "/items/" + item.itemId + "/complete";
+  const [first, second] = taskView.task.items;
+  assert.equal(await api(winner, endpoint(first), { deliveryCode: "invalid" }, 400), "DELIVERY_CODE_INVALID");
+  assert.equal(filter(box("customer"), "delivered").length, 0);
+  for (let n = 0; n < 2; n++) {
+    const result = await api(winner, endpoint(first), { deliveryCode }, 200, "complete_once");
+    assert.equal(result.status, "delivered");
     await w.sync();
-    assert.equal(filter(box("customer"), "delivered").length, n);
+    assert.equal(filter(box("customer"), "delivered").length, 1);
   }
+  assert.equal(await api(winner, endpoint(second), { deliveryCode }, 409), "ORDER_STATE_CONFLICT");
+  await w.sync();
+  assert.equal(filter(box("customer"), "delivered").length, 1);
   assert.equal((await api("customer", "/orders/" + orderId)).deliveryStatus, "delivered");
   const audit = trace(orderId);
+  assert.equal(audit.events.filter(e => e.eventType === "delivery.item_delivered").length, 2);
   const source = await events("admin");
   assert.deepEqual(audit.events.map(x => x.eventId), source.map(x => x.eventId));
   assert.equal(audit.events.filter(e => e.eventType === "delivery.task_opened").length, 1);

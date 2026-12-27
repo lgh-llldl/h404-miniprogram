@@ -1,20 +1,41 @@
 const { request } = require('./request');
+const { createIdempotencyKey } = require('../utils/id');
 
-/**
- * 可领取任务列表：GET /api/v1/deliveries/available
- * 当前 B01-3 只读取列表，不提前实现抢单/取餐/送达完整流程。
- */
-function getAvailableTasks(options) {
-  const opts = options || {};
-  const query = {};
-  if (opts.channel) query.channel = opts.channel;
-  return request({
-    method: 'GET',
-    url: '/deliveries/available',
-    query: query
-  });
+function getAvailableTasks(options = {}) {
+  return request({ method: 'GET', url: '/deliveries/available',
+    query: options.channel ? { channel: options.channel } : {} });
 }
 
-module.exports = {
-  getAvailableTasks: getAvailableTasks
-};
+function getTrips() {
+  return request({ method: 'GET', url: '/deliveries/trips' });
+}
+
+// Both backends authorize this route for the assigned runner. Mock nests task.
+function getDetail(orderId) {
+  return request({ method: 'GET', url: '/orders/' + encodeURIComponent(orderId) });
+}
+
+function post(path, data) {
+  return request({ method: 'POST', url: '/deliveries/' + path, data,
+    headers: { 'Idempotency-Key': createIdempotencyKey() } });
+}
+
+function claim(taskIds, tripId) {
+  const data = tripId ? { tripId } : {};
+  if (taskIds.length === 1) return post(encodeURIComponent(taskIds[0]) + '/claim', data);
+  return post('trips', { ...data, taskIds });
+}
+
+function act(task, action, value, store) {
+  const path = encodeURIComponent(task.taskId) + '/';
+  switch (action) {
+    case 'pickup': return post(path + 'pickup', { merchantOrderId: store.merchantOrderId, pickupCode: value });
+    case 'complete': return post(path + 'items/' + encodeURIComponent(task.pickedStores[0].itemId) +
+      '/complete', { deliveryCode: value });
+    case 'depart': return post(path + 'depart', {});
+    case 'exception': return post(path + 'exception', { reason: value });
+    default: throw new Error('INVALID_ACTION');
+  }
+}
+
+module.exports = { getAvailableTasks, getTrips, getDetail, claim, act };
