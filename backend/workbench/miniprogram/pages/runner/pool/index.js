@@ -114,7 +114,7 @@ function detailFor(task, data) {
 }
 
 const cleared = () => ({ tasks: [], trips: [], selected: [], detail: null, busy: false,
-  loading: false, error: '', notice: '', actorId: '', expiryText: '', mock: false });
+  stale: false, loading: false, error: '', notice: '', actorId: '', expiryText: '', mock: false });
 // slideReset is intentionally kept out of cleared(): bumping it tells every
 // <slide-confirm> on the page to spring back to the left.
 
@@ -155,14 +155,14 @@ Page({
   },
   snapshotView() {
     const revision = manager.sessionRevision();
-    if (!this.revision || this.revision !== revision) return null;
+    if (this.revision == null || this.revision !== revision) return null;
     const d = this.data;
     if (!d.trips.length && !d.tasks.length) return null;
     return {
       revision,
       channel: d.channel,
       view: {
-        tasks: d.tasks, trips: d.trips, selected: d.selected, detail: d.detail,
+        tasks: d.tasks, trips: d.trips, selected: d.selected, detail: null, stale: d.stale,
         notice: d.notice, error: d.error, actorId: d.actorId, mock: d.mock,
         expiryText: d.expiryText, expiryNote: d.expiryNote, envLabel: d.envLabel || ''
       }
@@ -205,7 +205,7 @@ Page({
     return !this.unloaded && revision === manager.sessionRevision();
   },
   available() {
-    if (!this.visible || this.data.busy || this.data.loading) return false;
+    if (!this.visible || this.data.stale || this.data.busy || this.data.loading) return false;
     if (!this.current(this.seq) || !guard.ensurePageAccess('runner', wx).allowed) {
       this.clear();
       return false;
@@ -213,7 +213,7 @@ Page({
     return true;
   },
   onRefresh() { return this.refresh(''); },
-  async refresh(notice) {
+  async refresh(notice, requestedChannel) {
     if (!this.visible || this.data.busy) return;
     const access = guard.ensurePageAccess('runner', wx);
     if (!access.allowed) return this.clear();
@@ -221,7 +221,7 @@ Page({
     this.revision = manager.sessionRevision();
     const seq = ++this.seq;
     const session = access.session;
-    const channel = this.data.channel;
+    const channel = requestedChannel || this.data.channel;
     // 刷新、切换热食/小卖部、操作后同步时保留当前列表，等新数据到达后整体替换，避免列表先清空闪一下。
     this.setData({ loading: true, busy: false, error: '', notice, actorId: session.actorId, mock: !!session.mock,
       envLabel: config.getConfig(undefined, wx).envLabel || '',
@@ -234,18 +234,20 @@ Page({
         .map(t => ({ taskId: t.taskId, campus: t.campusId, count: t.merchantCount,
           quote: format.formatCurrencyFen(t.quotedRewardFen), selected: false }));
       const trips = mine.data.items.map(mapTrip);
-      this.setData({ tasks, trips, selected: [], detail: null, loading: false });
+      this.setData({ channel, stale: false, tasks, trips, selected: [], detail: null, loading: false });
     } catch (e) {
       if (!this.current(seq)) return;
       if (guard.handleAuthError(e, wx)) return this.clear();
-      this.setData({ loading: false, error: '同步失败，请刷新后再操作' });
+      this.setData({ loading: false, stale: true, selected: [], detail: null,
+        tasks: this.data.tasks.map(t => ({ ...t, selected: false })),
+        error: '同步失败，当前列表仅供参考。请刷新后再操作' });
     }
   },
   onChannel(e) {
     const { channel } = e.currentTarget.dataset;
     if (!channels.includes(channel) || !this.available()) return;
-    this.setData({ channel });
-    return this.onRefresh();
+    if (channel === this.data.channel) return;
+    return this.refresh('', channel);
   },
   onToggle(e) {
     if (!this.available()) return;
@@ -366,9 +368,11 @@ Page({
       await this.waitUntilVisible();
       return this.sameSession(revision) && !!guard.ensurePageAccess('runner', wx).allowed;
     };
+    let confirming = false;
     try {
       const filePath = await chooseProofPhoto();
       if (!(await alive())) return;
+      this.setData({ notice: '正在上传送达照片…' });
       const dataBase64 = await readPhotoBase64(filePath);
       if (!(await alive())) return;
       const uploaded = await api.uploadDeliveryProof(task.taskId, {
@@ -378,21 +382,23 @@ Page({
       if (!(await alive())) return;
       const proofUrl = uploaded && uploaded.data && uploaded.data.proofPhotoUrl;
       if (!proofUrl) throw new Error('UPLOAD_FAILED');
+      confirming = true;
+      this.setData({ notice: '照片已上传，正在确认送达…' });
       const response = await api.act(task, 'complete', proofUrl);
       if (!(await alive())) return;
       this.proofFlow = false;
       this.setData({ busy: false });
       this.resetSlides();
       const delivered = response.data.status === 'delivered' &&
-        !!this.data.detail && response.data.taskId === this.data.detail.taskId;
-      await this.refresh(delivered ? '已上传送达凭证，订单送达并已通知顾客' : '');
+        response.data.taskId === task.taskId;
+      await this.refresh(delivered ? '送达凭证已上传，订单已送达' : '送达结果未确认，请核对最新行程');
     } catch (err) {
       if (!(await alive())) return;
       this.proofFlow = false;
       this.resetSlides();
       const cancelled = err && ((err.errMsg && /cancel/i.test(err.errMsg)) || err.message === 'NO_PHOTO_SELECTED');
-      if (cancelled) return this.setData({ busy: false, notice: '已取消拍照，未确认送达' });
-      await this.recover(err, '送达凭证上传失败，请重新拍照重试');
+      if (!confirming && cancelled) return this.setData({ busy: false, notice: '已取消拍照，未确认送达' });
+      await this.recover(err, confirming ? '送达结果未确认，请核对最新行程' : '送达凭证上传失败，请重新拍照重试');
     } finally {
       this.proofFlow = false;
     }

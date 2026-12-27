@@ -261,3 +261,156 @@ test('merchant refresh keeps existing orders while loading', async t => {
   assert.equal(page.data.orders.length, 1);
   page.onUnload();
 });
+
+test('overview distinguishes unavailable metrics from zero, suppresses double taps and handles revocation', async t => {
+  let status = 503;
+  const { nav } = installWx('admin', 'adm_demo', ({ path }) =>
+    path.endsWith('/refunds') ? { status, body: { code: status === 403 ? 'FORBIDDEN' : 'UNAVAILABLE' } } : ok({ items: [] }));
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = loadPage('/pages/admin/overview/index');
+  page.onLoad();
+  await page.loadData(false);
+  assert.equal(page.data.ops.pendingRefunds, '—');
+  assert.equal(page.data.ops.openExceptions, 0);
+  assert.match(page.data.loadError, /未同步/);
+  const target = tap({ url: page.data.panels[0].url });
+  page.onNavigate(target);
+  page.onNavigate(target);
+  assert.equal(nav.length, 1);
+  status = 403;
+  await page.loadData(false);
+  assert.equal(page.data.ops.loaded, false);
+  assert.equal(sessionStore.getSession(), null);
+  assert.equal(nav.length, 2);
+});
+
+test('entry blocks parallel login while restoring or submitting a password', async t => {
+  const { gate } = installWx('runner', 'run_demo_001', () => ok({ role: 'runner' }));
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = loadPage('/pages/entry/index');
+  page.onLoad({});
+  gate.hold = true;
+  page.onShow();
+  page.setData({ username: 'test', password: 'dummy' });
+  page.onPasswordLogin();
+  page.submitIdentity({}, 'test');
+  assert.equal(page.data.passwordSubmitting, false);
+  assert.equal(page.data.submitting, false);
+  page.setData({ restoring: false, passwordSubmitting: true });
+  page.submitIdentity({}, 'test');
+  assert.equal(page.data.submitting, false);
+  page.onUnload();
+  gate.release();
+});
+
+test('failed channel change keeps the original label, drops selection and locks stale tasks until retry', async t => {
+  let offline = false;
+  installWx('runner', 'run_demo_001', ({ path }) => {
+    if (offline) throw Error('offline');
+    return ok({ items: path.endsWith('/available') ? [poolRow] : [tripRow()] });
+  });
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = loadPage('/pages/runner/pool/index');
+  page.onLoad();
+  await page.onShow();
+  const task = tap({ id: poolRow.taskId });
+  page.onToggle(task);
+  assert.equal(page.data.selected.length, 1);
+  page.data.detail = { destination: 'private-room' };
+  page.onHide();
+  assert.doesNotMatch(JSON.stringify(page.hiddenView), /private-room/);
+  await page.onShow();
+  page.onToggle(task);
+  offline = true;
+  const change = tap({ channel: 'convenience' });
+  await page.onChannel(change);
+  assert.equal(page.data.channel, 'hot_food');
+  assert.equal(page.data.stale, true);
+  page.onToggle(task);
+  assert.deepEqual(page.data.selected, []);
+  assert.equal(page.data.tasks[0].selected, false);
+  offline = false;
+  await page.onRefresh();
+  await page.onChannel(change);
+  assert.equal(page.data.channel, 'convenience');
+  assert.deepEqual(page.data.tasks, []);
+  page.onUnload();
+});
+
+test('merchant offline snapshot is read-only and is cleared on identity mismatch', async t => {
+  let state = 'online';
+  installWx('merchant', 'mer_hot_a', ({ path }) => {
+    if (state === 'offline') throw Error('timeout');
+    if (path.endsWith('/settings')) return ok({ merchantId: state === 'online' ? 'mer_hot_a' : 'mer_hot_b', acceptMode: 'manual', businessStatus: 'open' });
+    return ok({ items: [{ merchantOrderId: 'mo_1', merchantId: 'mer_hot_a', orderNo: 'NO1', kitchenStatus: 'pending', items: [] }] });
+  });
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = loadPage('/pages/merchant/home/index');
+  page.onLoad();
+  await page.loadData();
+  assert.equal(page.data.orders.length, 1);
+  state = 'offline';
+  await page.loadData();
+  assert.match(page.data.loadError, /暂不可操作/);
+  assert.equal(page.data.orders.length, 1);
+  page.onOrderAction(tap({ id: 'mo_1', action: 'accept' }));
+  assert.equal(page.data.busy, false);
+  state = 'changed';
+  await page.loadData();
+  assert.deepEqual(page.data.orders, []);
+  page.onUnload();
+});
+
+test('lost completion response after upload refreshes once without claiming success or resending', async t => {
+  const writes = [];
+  installWx('runner', 'run_demo_001', ({ path, method }) => {
+    if (method === 'POST') {
+      writes.push(path);
+      if (path.endsWith('/delivery-proof')) return ok({ proofPhotoUrl: 'proof://x' });
+      throw Error('timeout');
+    }
+    const trip = tripRow('picked_up');
+    trip.tasks[0].pickedStores = trip.tasks[0].pendingStores;
+    trip.tasks[0].pendingStores = [];
+    return ok({ items: path.endsWith('/available') ? [] : [trip] });
+  });
+  wx.chooseMedia = opts => opts.success({ tempFiles: [{ tempFilePath: '/tmp/proof.png' }] });
+  wx.getFileSystemManager = () => ({ readFile: opts => opts.success({ data: 'iVBORw0KGgo=' }) });
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = loadPage('/pages/runner/pool/index');
+  page.onLoad();
+  await page.onShow();
+  page.data.detail = { taskId: 'task_1', pending: [], canComplete: true };
+  const event = tap({ action: 'complete' });
+  await Promise.all([page.onSlideConfirm(event), page.onSlideConfirm(event)]);
+  assert.equal(writes.length, 2);
+  assert.match(writes[1], /complete/);
+  assert.match(page.data.notice, /送达结果未确认/);
+  assert.equal(page.data.busy, false);
+  page.onUnload();
+});
+
+test('merchant keeps actionable orders first without changing relative order or dropping history', async t => {
+  const statuses = ['ready', 'accepted', 'completed', 'pending', 'preparing'];
+  installWx('merchant', 'mer_hot_a', ({ path }) => path.endsWith('/settings') ?
+    ok({ merchantId: 'mer_hot_a', acceptMode: 'manual', businessStatus: 'open' }) :
+    ok({ items: statuses.map((kitchenStatus, i) => ({
+      merchantId: 'mer_hot_a', merchantOrderId: 'mo_' + i, kitchenStatus, items: []
+    })) }));
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = loadPage('/pages/merchant/home/index');
+  page.onLoad();
+  await page.loadData();
+  assert.deepEqual(page.data.orders.map(o => o.merchantOrderId), ['mo_1', 'mo_3', 'mo_4', 'mo_0', 'mo_2']);
+  assert.equal(page.data.summary.total, 5);
+  page.onUnload();
+});
+
+test('role home templates retain one session action inside the shared header', () => {
+  assert.match(read('components/brand-header/index.wxml'), /<slot\s*\/>/);
+  for (const role of ['merchant/home', 'admin/overview', 'runner/pool']) {
+    const view = read('pages/' + role + '/index.wxml');
+    assert.match(view, /<brand-header[^>]+>\s*<session-bar[^>]+bind:action="onLogout"\s*\/>\s*<\/brand-header>/);
+    assert.equal((view.match(/<session-bar/g) || []).length, 1);
+  }
+});

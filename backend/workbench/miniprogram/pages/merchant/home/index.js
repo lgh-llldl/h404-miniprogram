@@ -235,7 +235,10 @@ Page({
         !Array.isArray(row.items) || (!row.merchantId && !row.items.length) ||
         row.items.some(line => (line.merchantId || row.merchantId) !== serverMerchantId)
       )) throw new Error('Invalid store response');
-      const orders = rawList.map(mapOrder);
+      // Keep server order within each group. Actionable cards come before history.
+      const mapped = rawList.map(mapOrder);
+      const actionable = row => row.canAccept || row.canReady;
+      const orders = mapped.filter(actionable).concat(mapped.filter(row => !actionable(row)));
       const summary = dashboard.summarizeMerchantOrders(rawList);
       const acceptMode = settings.acceptMode || '';
       self.setData({
@@ -266,6 +269,10 @@ Page({
       if (seq !== self._loadSeq || revision !== manager.sessionRevision()) return;
       if (guard.handleAuthError(error, wx)) {
         self.resetAccountData();
+        return;
+      }
+      if (error.code === 'NETWORK_ERROR' && self.data.orders.length) {
+        self.setData({ loading: false, loadError: '连接中断，以下为上次同步的订单，暂不可操作' });
         return;
       }
       self.setData({

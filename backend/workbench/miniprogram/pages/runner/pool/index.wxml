@@ -1,18 +1,7 @@
 <view class="page">
-  <brand-header
-    title="跑腿工作台"
-    subtitle="可领取任务与配送概览"
-  />
-
-  <session-bar
-    roleLabel="{{roleLabel}}"
-    actorId="{{actorId}}"
-    expiryText="{{expiryText}}"
-    expiryNote="{{expiryNote}}"
-    mock="{{mock}}"
-    actionText="退出登录 / 切换账号"
-    bind:action="onLogout"
-  />
+  <brand-header title="跑腿工作台">
+    <session-bar actionText="退出 / 切换" bind:action="onLogout" />
+  </brand-header>
   <view class="section">
     <view class="section__head">
       <text class="section__title">我的行程 · {{trips.length}}</text>
@@ -29,7 +18,7 @@
         <view>订单号 {{task.orderNo || task.orderId}} · {{task.label}}</view>
         <view wx:for="{{task.pickedStores}}" wx:key="itemId" class="done">已取 · {{item.name}}</view>
         <view wx:for="{{task.pendingStores}}" wx:key="itemId">待取 · {{item.name}}</view>
-        <button hover-class="none" wx:if="{{task.active}}" size="mini" data-id="{{task.taskId}}" bindtap="onDetail">{{detail && detail.taskId === task.taskId ? '收起详情' : '查看取送详情'}}</button>
+        <button hover-class="none" wx:if="{{task.active && !stale}}" size="mini" data-id="{{task.taskId}}" bindtap="onDetail">{{detail && detail.taskId === task.taskId ? '收起详情' : '查看取送详情'}}</button>
         <view wx:if="{{detail && detail.taskId === task.taskId}}" class="detail">
           <view>送至 {{detail.destination || '服务端未提供，请核实'}}</view>
           <view wx:for="{{detail.pending}}" wx:key="itemId">
@@ -37,6 +26,7 @@
             <slide-confirm wx:if="{{item.ready && task.status === 'assigned'}}" text="我已取餐" reset-key="{{slideReset}}" data-action="pickup" data-sub="{{item.merchantOrderId}}" bind:confirm="onSlideConfirm" />
           </view>
           <button hover-class="none" wx:if="{{detail.pgActions && task.status === 'picked_up'}}" size="mini" data-action="depart" bindtap="onAction">出发配送</button>
+          <view wx:if="{{detail.canComplete}}" class="meta">滑动后拍照，拍清餐品和门牌，避免拍到人脸</view>
           <slide-confirm wx:if="{{detail.canComplete}}" text="我已送达" reset-key="{{slideReset}}" data-action="complete" bind:confirm="onSlideConfirm" />
           <button hover-class="none" wx:if="{{detail.pgActions}}" size="mini" data-action="exception" bindtap="onAction">上报异常</button>
           <view wx:else class="meta">内存模拟暂不支持出发与异常上报，异常请联系管理员。</view>
@@ -51,10 +41,11 @@
       <button hover-class="none" class="{{channel === 'hot_food' ? 'primary' : ''}}" data-channel="hot_food" bindtap="onChannel">热食</button>
       <button hover-class="none" class="{{channel === 'convenience' ? 'primary' : ''}}" data-channel="convenience" bindtap="onChannel">小卖部</button>
     </view>
+    <view wx:if="{{!loading && !stale && !tasks.length}}" class="empty">暂无可领取的{{channel === 'hot_food' ? '热食' : '小卖部'}}订单</view>
     <view wx:for="{{tasks}}" wx:key="taskId" class="task {{item.selected ? 'selected' : ''}}" data-id="{{item.taskId}}" bindtap="onToggle">
-      <view>{{item.selected ? '✓ 已选' : '○ 选择'}} · {{item.count}} 家门店 · 单单报价 {{item.quote}}</view>
+      <view>{{item.selected ? '✓ 已选' : '○ 选择'}} · {{item.count}} 家门店 · 单笔报价 {{item.quote}}</view>
       <view class="meta">{{item.campus}} · {{item.taskId}}</view>
     </view>
-    <button hover-class="none" class="primary" disabled="{{!selected.length}}" bindtap="onClaim">新建行程 · 领取 {{selected.length}} 单</button>
+    <button wx:if="{{tasks.length && !stale}}" hover-class="none" class="primary" disabled="{{!selected.length}}" bindtap="onClaim">新建行程 · 领取 {{selected.length}} 单</button>
   </view>
 </view>

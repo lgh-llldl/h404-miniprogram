@@ -7,6 +7,7 @@
         <text wx:if="{{subtitle}}" class="brand-header__subtitle">{{subtitle}}</text>
       </view>
     </view>
+    <slot />
     <view wx:if="{{actionText}}" class="brand-header__action" bindtap="onAction">{{actionText}}</view>
   </view>
   <view wx:if="{{roleText || envText}}" class="brand-header__meta">
