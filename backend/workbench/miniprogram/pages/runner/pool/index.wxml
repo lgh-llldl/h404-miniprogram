@@ -29,7 +29,7 @@
         <view>订单号 {{task.orderNo || task.orderId}} · {{task.label}}</view>
         <view wx:for="{{task.pickedStores}}" wx:key="itemId" class="done">已取 · {{item.name}}</view>
         <view wx:for="{{task.pendingStores}}" wx:key="itemId">待取 · {{item.name}}</view>
-        <button hover-class="none" wx:if="{{task.active}}" size="mini" data-id="{{task.taskId}}" bindtap="onDetail">{{detail && detail.taskId === task.taskId ? '收起详情' : '查看取送详情'}}</button>
+        <button hover-class="none" wx:if="{{task.active && !stale}}" size="mini" data-id="{{task.taskId}}" bindtap="onDetail">{{detail && detail.taskId === task.taskId ? '收起详情' : '查看取送详情'}}</button>
         <view wx:if="{{detail && detail.taskId === task.taskId}}" class="detail">
           <view>送至 {{detail.destination || '服务端未提供，请核实'}}</view>
           <view wx:for="{{detail.pending}}" wx:key="itemId">
@@ -51,10 +51,11 @@
       <button hover-class="none" class="{{channel === 'hot_food' ? 'primary' : ''}}" data-channel="hot_food" bindtap="onChannel">热食</button>
       <button hover-class="none" class="{{channel === 'convenience' ? 'primary' : ''}}" data-channel="convenience" bindtap="onChannel">小卖部</button>
     </view>
+    <view wx:if="{{!loading && !stale && !tasks.length}}" class="empty">暂无可领取的{{channel === 'hot_food' ? '热食' : '小卖部'}}订单</view>
     <view wx:for="{{tasks}}" wx:key="taskId" class="task {{item.selected ? 'selected' : ''}}" data-id="{{item.taskId}}" bindtap="onToggle">
-      <view>{{item.selected ? '✓ 已选' : '○ 选择'}} · {{item.count}} 家门店 · 单单报价 {{item.quote}}</view>
+      <view>{{item.selected ? '✓ 已选' : '○ 选择'}} · {{item.count}} 家门店 · 单笔报价 {{item.quote}}</view>
       <view class="meta">{{item.campus}} · {{item.taskId}}</view>
     </view>
-    <button hover-class="none" class="primary" disabled="{{!selected.length}}" bindtap="onClaim">新建行程 · 领取 {{selected.length}} 单</button>
+    <button wx:if="{{tasks.length && !stale}}" hover-class="none" class="primary" disabled="{{!selected.length}}" bindtap="onClaim">新建行程 · 领取 {{selected.length}} 单</button>
   </view>
 </view>

@@ -268,6 +268,10 @@ Page({
         self.resetAccountData();
         return;
       }
+      if (error.code === 'NETWORK_ERROR' && self.data.orders.length) {
+        self.setData({ loading: false, loadError: '连接中断，以下为上次同步的订单，暂不可操作' });
+        return;
+      }
       self.setData({
         loading: false,
         businessStatusNote: '状态待刷新',

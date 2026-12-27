@@ -46,7 +46,7 @@
   <view class="section">
     <text class="section__title">本店子单 · {{summary.total}}</text>
     <view wx:if="{{orderError}}" class="notice notice--error">{{orderError}}</view>
-    <view wx:if="{{loadError}}" class="empty">请重新加载订单</view>
+    <view wx:if="{{loadError && !orders.length}}" class="empty">请重新加载订单</view>
     <view wx:elif="{{loading && !orders.length}}" class="empty">正在加载订单…</view>
     <view wx:elif="{{!orders.length}}" class="empty">当前门店暂无订单</view>
     <view wx:for="{{orders}}" wx:key="merchantOrderId" class="order-card">
@@ -68,7 +68,7 @@
       <view wx:else class="order-items-empty">服务端未返回商品明细</view>
       <view class="order-card__foot">
         <status-tag text="接单方式：{{item.acceptModeLabel}}" type="muted" outline="{{true}}" />
-        <view class="actions">
+        <view wx:if="{{!loadError}}" class="actions">
           <button hover-class="none" wx:if="{{item.canAccept}}" size="mini" bindtap="onOrderAction" data-id="{{item.merchantOrderId}}" data-action="reject">拒单</button>
           <button hover-class="none" wx:if="{{item.canAccept || item.canReady}}" class="primary" size="mini" bindtap="onOrderAction" data-id="{{item.merchantOrderId}}" data-action="{{item.canAccept ? 'accept' : 'ready'}}">{{item.canAccept ? '接单制作' : '确认出餐'}}</button>
         </view>
