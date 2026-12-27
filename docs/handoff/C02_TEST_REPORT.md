@@ -33,7 +33,7 @@
 | 分支 | `feat/c02-integrated-test`（本地 only） |
 | 合并提交 | `af93aec2d99985e04b0dd05e01f60519b201b67e`（parents: `02eafd5` + `b5dea03`） |
 | C02 测试提交 | `12a60bfdfdeb1176b0b427d3df9ec0f49b1a085d` |
-| C02 报告提交 | （本提交） |
+| C02 报告提交 | `ff2f0b4802d6631a41d3bca1670cd94968f1934b` |
 | 远端 | **未 push**；`origin/main` 仍为 `bdaad70` |
 
 ## 实际执行命令（可复现）
