@@ -2,13 +2,13 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  margin-top: 8rpx;
-  margin-bottom: 32rpx;
+  margin-left: 12rpx;
+  white-space: nowrap;
 }
 
 .session-bar__action {
   flex-shrink: 0;
-  padding: 14rpx 28rpx;
+  padding: 18rpx 22rpx;
   border-radius: 40rpx;
   border: 2rpx solid #e10613;
   color: #e10613;

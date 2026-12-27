@@ -8,10 +8,10 @@ const dashboard = require('../../../utils/dashboard');
 const ROLE = 'admin';
 
 const ADMIN_PANELS = [
-  { key: 'identities', title: '身份审核与绑定', desc: '商家/店员/跑腿员启停与绑定', url: '/pages/admin/identities/index' },
-  { key: 'rules', title: '超时与费率配置', desc: '超时提醒、电话升级、跑腿阶梯费率', url: '/pages/admin/rules/index' },
-  { key: 'after-sales', title: '售后与退款审核', desc: '少餐工单处理与退款人工审批', url: '/pages/admin/after-sales/index' },
-  { key: 'settlement', title: '对账与周结报表', desc: '每日汇总、应付核对与周结模拟', url: '/pages/admin/settlement/index' }
+  { key: 'identities', title: '身份审核与绑定', desc: '绑定账号、启停权限', url: '/pages/admin/identities/index' },
+  { key: 'rules', title: '超时与费率配置', desc: '提醒、电话升级、跑腿费', url: '/pages/admin/rules/index' },
+  { key: 'after-sales', title: '售后与退款审核', desc: '处理工单、审核退款', url: '/pages/admin/after-sales/index' },
+  { key: 'settlement', title: '对账与周结报表', desc: '核对应付、模拟周结', url: '/pages/admin/settlement/index' }
 ];
 
 const PAYMENT_LABELS = {
@@ -41,12 +41,6 @@ const DELIVERY_LABELS = {
   delivered: '已送达',
   cancelled: '已取消'
 };
-
-function describeError(error) {
-  if (!error) return '未知错误';
-  const code = error.code ? '[' + error.code + '] ' : '';
-  return code + (error.message || '请求失败');
-}
 
 function displayValue(value) {
   if (value === null || value === undefined || value === '') return '—';
@@ -110,7 +104,8 @@ function mapOrder(order, index) {
 function optionalFetch(promise) {
   return promise.then(
     function (res) {
-      return { ok: true, items: res && res.data && Array.isArray(res.data.items) ? res.data.items : [] };
+      const items = res && res.data && res.data.items;
+      return Array.isArray(items) ? { ok: true, items } : { ok: false, items: [] };
     },
     function (err) {
       if (err.statusCode === 401 || err.statusCode === 403 || /^(SESSION_EXPIRED|ACCOUNT_DISABLED|USER_DISABLED|DISABLED|FORBIDDEN)$/.test(err.code)) throw err;
@@ -265,9 +260,8 @@ Page({
       optionalFetch(adminApi.getRunners())
     ]).then(([ordersRes, afterSalesRes, refundsRes, exceptionsRes, merchantsRes, runnersRes]) => {
       if (seq !== this._loadSeq || revision !== manager.sessionRevision()) return;
-      const rawOrders = ordersRes && ordersRes.data && Array.isArray(ordersRes.data.items)
-        ? ordersRes.data.items
-        : [];
+      const rawOrders = ordersRes && ordersRes.data && ordersRes.data.items;
+      if (!Array.isArray(rawOrders)) throw new Error('订单数据不完整，请重试');
       const summary = dashboard.summarizeAdminOrders(rawOrders);
       const opsLoaded = afterSalesRes.ok || refundsRes.ok || exceptionsRes.ok || merchantsRes.ok || runnersRes.ok;
       const ops = {
@@ -308,7 +302,7 @@ Page({
         this.setData({ orders: [], ops: { loaded: false }, summary: dashboard.summarizeAdminOrders([]), loadedOnce: false });
         return;
       }
-      this.setData({ loadError: describeError(error) });
+      this.setData({ loadError: this.data.loadedOnce ? '同步失败，以下为上次数据，请重试' : '订单加载失败，请重试' });
     }).finally(() => {
       if (fromPullDown && typeof wx !== 'undefined' && typeof wx.stopPullDownRefresh === 'function') {
         wx.stopPullDownRefresh();

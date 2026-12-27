@@ -389,3 +389,28 @@ test('lost completion response after upload refreshes once without claiming succ
   assert.equal(page.data.busy, false);
   page.onUnload();
 });
+
+test('merchant keeps actionable orders first without changing relative order or dropping history', async t => {
+  const statuses = ['ready', 'accepted', 'completed', 'pending', 'preparing'];
+  installWx('merchant', 'mer_hot_a', ({ path }) => path.endsWith('/settings') ?
+    ok({ merchantId: 'mer_hot_a', acceptMode: 'manual', businessStatus: 'open' }) :
+    ok({ items: statuses.map((kitchenStatus, i) => ({
+      merchantId: 'mer_hot_a', merchantOrderId: 'mo_' + i, kitchenStatus, items: []
+    })) }));
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = loadPage('/pages/merchant/home/index');
+  page.onLoad();
+  await page.loadData();
+  assert.deepEqual(page.data.orders.map(o => o.merchantOrderId), ['mo_1', 'mo_3', 'mo_4', 'mo_0', 'mo_2']);
+  assert.equal(page.data.summary.total, 5);
+  page.onUnload();
+});
+
+test('role home templates retain one session action inside the shared header', () => {
+  assert.match(read('components/brand-header/index.wxml'), /<slot\s*\/>/);
+  for (const role of ['merchant/home', 'admin/overview', 'runner/pool']) {
+    const view = read('pages/' + role + '/index.wxml');
+    assert.match(view, /<brand-header[^>]+>\s*<session-bar[^>]+bind:action="onLogout"\s*\/>\s*<\/brand-header>/);
+    assert.equal((view.match(/<session-bar/g) || []).length, 1);
+  }
+});

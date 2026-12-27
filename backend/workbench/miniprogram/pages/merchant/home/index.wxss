@@ -37,16 +37,17 @@
 
 .order-card__id {
   display: block;
-  font-size: 28rpx;
-  font-weight: 700;
-  color: #211c1c;
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  color: #71625f;
+  overflow-wrap: anywhere;
 }
 
 .order-card__pickup {
   display: block;
-  margin-top: 6rpx;
-  font-size: 26rpx;
-  font-weight: 600;
+  font-size: 30rpx;
+  overflow-wrap: anywhere;
+  font-weight: 700;
   color: #e10613;
 }
 

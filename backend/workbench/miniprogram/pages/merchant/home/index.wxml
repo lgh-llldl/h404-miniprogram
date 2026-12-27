@@ -1,18 +1,7 @@
 <view class="page">
-  <brand-header
-    title="商家工作台"
-    subtitle="{{storeName}}"
-  />
-
-  <session-bar
-    roleLabel="{{roleLabel}}"
-    actorId="{{actorId}}"
-    expiryText="{{expiryText}}"
-    expiryNote="{{expiryNote}}"
-    mock="{{mock}}"
-    actionText="退出登录 / 切换账号"
-    bind:action="onLogout"
-  />
+  <brand-header title="商家工作台" subtitle="{{storeName}}">
+    <session-bar actionText="退出 / 切换" bind:action="onLogout" />
+  </brand-header>
 
   <view wx:if="{{loadError}}" class="notice notice--error">
     {{loadError}}
@@ -52,8 +41,8 @@
     <view wx:for="{{orders}}" wx:key="merchantOrderId" class="order-card">
       <view class="order-card__head">
         <view class="order-card__ids">
-          <text class="order-card__id mono">子单 {{item.merchantOrderId}}</text>
           <text class="order-card__pickup">订单号 {{item.orderNo}}</text>
+          <text class="order-card__id mono">子单 {{item.merchantOrderId}}</text>
         </view>
         <status-tag text="{{item.kitchenStatusLabel}}" type="{{item.kitchenStatusType}}" />
       </view>

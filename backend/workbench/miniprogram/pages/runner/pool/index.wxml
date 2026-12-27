@@ -1,18 +1,7 @@
 <view class="page">
-  <brand-header
-    title="跑腿工作台"
-    subtitle="可领取任务与配送概览"
-  />
-
-  <session-bar
-    roleLabel="{{roleLabel}}"
-    actorId="{{actorId}}"
-    expiryText="{{expiryText}}"
-    expiryNote="{{expiryNote}}"
-    mock="{{mock}}"
-    actionText="退出登录 / 切换账号"
-    bind:action="onLogout"
-  />
+  <brand-header title="跑腿工作台">
+    <session-bar actionText="退出 / 切换" bind:action="onLogout" />
+  </brand-header>
   <view class="section">
     <view class="section__head">
       <text class="section__title">我的行程 · {{trips.length}}</text>
@@ -37,6 +26,7 @@
             <slide-confirm wx:if="{{item.ready && task.status === 'assigned'}}" text="我已取餐" reset-key="{{slideReset}}" data-action="pickup" data-sub="{{item.merchantOrderId}}" bind:confirm="onSlideConfirm" />
           </view>
           <button hover-class="none" wx:if="{{detail.pgActions && task.status === 'picked_up'}}" size="mini" data-action="depart" bindtap="onAction">出发配送</button>
+          <view wx:if="{{detail.canComplete}}" class="meta">滑动后拍照，拍清餐品和门牌，避免拍到人脸</view>
           <slide-confirm wx:if="{{detail.canComplete}}" text="我已送达" reset-key="{{slideReset}}" data-action="complete" bind:confirm="onSlideConfirm" />
           <button hover-class="none" wx:if="{{detail.pgActions}}" size="mini" data-action="exception" bindtap="onAction">上报异常</button>
           <view wx:else class="meta">内存模拟暂不支持出发与异常上报，异常请联系管理员。</view>
