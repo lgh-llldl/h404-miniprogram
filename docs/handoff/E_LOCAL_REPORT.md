@@ -27,3 +27,9 @@ Node 24.24 / PostgreSQL 17.12。根目录运行 npm ci --prefix backend/db --ign
 - E09 模拟回调与对账，普通及合并收款精确比对，检查成功退款累计超额。未真实支付、清算或对账。E11–12 保留 data/compliance.js 待备案字段。真机、微信开发工具、真实主体资质、隐私与运营审批、云端演练均未完成。
 
 恢复方式为在含上述 main 与 D08 对象的授权克隆中校验 SHA256SUMS，运行 git bundle verify E.bundle，git fetch E.bundle refs/heads/feat/e01-integration，再在空闲隔离工作树 git switch -c review-e FETCH_HEAD。不要覆盖已有分支。
+
+## 最新联合交付（优先采用本节结果）
+
+B 的 H404-joint-ux.bundle SHA256 为 705114b83d66dfed525ddf729b321ae9d6c440b005ca67e8b14ec8a7a3f45b39。共同祖先 a32ff0e，1af8eed..8216b18 实际只有五个提交，正常合并 78ccdd4。对比 1af8eed 未修改后端核心、迁移、商品数据和九 SKU 目录。此前的 77bf417、12061f6、31db2c7 均已在历史中。
+
+最终代码 591efa74f2cd94ae15bbce77387e77b72b8cad68 运行 bash scripts/e01-ci.sh，退出 0。joint.log 对应同一次完整运行。顾客新增 5、工作台 58、通知 56、数据库 296、分库集成 87，汇总 502 项通过，失败、跳过、取消、待办均为零。顾客旧入口、消息确认、契约、会员另通过。B 的 view-check.js 在集成根目录运行，40 个页面或组件静态检查通过。覆盖管理员跨渠道响应隔离、登录过期、双指滑动保护、重复导航、清空购物车确认、地址返回和会员查询乱序。此前 486 项及定向 4 项不叠加计数。临时 PostgreSQL 已停止，未留测试集群。后续仅本报告提交。请独立复核，不据此开放生产。
