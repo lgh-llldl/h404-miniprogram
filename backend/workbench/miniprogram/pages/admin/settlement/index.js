@@ -18,6 +18,7 @@ function beijingToday() {
 Page({
   data: {
     date: beijingToday(),
+    reportDate: '',
     weekInput: '',
     reasonInput: '',
     ready: false,
@@ -89,6 +90,7 @@ Page({
       });
       this.setData({
         ready: true, loading: false,
+        reportDate: targetDate,
         dailyItems: dailyItems,
         counterparties: counterparties,
         sheets: sheets,

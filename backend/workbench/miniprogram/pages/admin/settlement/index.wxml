@@ -23,7 +23,7 @@
   </view>
 
   <view class="section" wx:if="{{ready && !loadError}}">
-    <view class="section__head"><text class="section__title">当日收支汇总（{{dailyItems.length}}）</text></view>
+    <view class="section__head"><text class="section__title">{{reportDate}} 收支汇总（{{dailyItems.length}}）</text></view>
     <view wx:if="{{ready && !loadError && !dailyItems.length}}" class="empty">当日暂无记账分录</view>
     <view wx:for="{{dailyItems}}" wx:key="index" class="row-card">
       <text class="row-card__title">{{item.channel}} · {{item.category}}</text>

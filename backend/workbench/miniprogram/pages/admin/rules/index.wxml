@@ -8,30 +8,30 @@
 
   <view class="section">
     <view class="tab-row">
-      <view class="tab-btn {{channel === 'hot_food' ? 'tab-btn--active' : ''}}" data-channel="hot_food" aria-role="button" bindtap="onSelectChannel">热食直达</view>
-      <view class="tab-btn {{channel === 'convenience' ? 'tab-btn--active' : ''}}" data-channel="convenience" aria-role="button" bindtap="onSelectChannel">小卖部</view>
+      <view class="tab-btn {{channel === 'hot_food' ? 'tab-btn--active' : ''}}" data-channel="hot_food" aria-pressed="{{channel === 'hot_food'}}" aria-role="button" bindtap="onSelectChannel">热食直达</view>
+      <view class="tab-btn {{channel === 'convenience' ? 'tab-btn--active' : ''}}" data-channel="convenience" aria-pressed="{{channel === 'convenience'}}" aria-role="button" bindtap="onSelectChannel">小卖部</view>
     </view>
 
     <view wx:if="{{loadError}}" class="btn btn--secondary" aria-role="button" bindtap="onRefresh">重新加载配置</view>
     <block wx:if="{{ready && !loadError}}">
-    <view class="form-field">
-      <text class="form-label">变更原因（必填，写入审计日志）</text>
-      <input class="form-input" value="{{reasonInput}}" placeholder="例如：晚高峰调整商家超时提醒与电话升级阈值" data-field="reasonInput" bindinput="onFieldInput" />
-    </view>
+      <view class="form-field">
+        <text class="form-label">变更原因（必填，写入审计日志）</text>
+        <input class="form-input" value="{{reasonInput}}" placeholder="例如：晚高峰调整商家超时提醒与电话升级阈值" data-field="reasonInput" bindinput="onFieldInput" />
+      </view>
 
-    <view class="form-field">
-      <text class="form-label">超时提醒阈值（分钟，当前修订 v{{pricing ? pricing.revision : '-'}}）</text>
-      <input class="form-input" type="number" value="{{timeoutMinutesInput}}" data-field="timeoutMinutesInput" bindinput="onFieldInput" />
-    </view>
-    <view class="form-field">
-      <text class="form-label">电话升级阈值（分钟，须 ≥ 超时提醒）</text>
-      <input class="form-input" type="number" value="{{phoneMinutesInput}}" data-field="phoneMinutesInput" bindinput="onFieldInput" />
-    </view>
-    <view class="form-field">
-      <text class="form-label">预计送达时长（分钟）</text>
-      <input class="form-input" type="number" value="{{etaMinutesInput}}" data-field="etaMinutesInput" bindinput="onFieldInput" />
-    </view>
-    <view class="btn btn--primary" aria-role="button" bindtap="onSavePricing">{{saving ? '保存中…' : '保存超时配置'}}</view>
+      <view class="form-field">
+        <text class="form-label">超时提醒阈值（分钟，当前修订 v{{pricing ? pricing.revision : '-'}}）</text>
+        <input class="form-input" type="number" value="{{timeoutMinutesInput}}" data-field="timeoutMinutesInput" bindinput="onFieldInput" />
+      </view>
+      <view class="form-field">
+        <text class="form-label">电话升级阈值（分钟，须 ≥ 超时提醒）</text>
+        <input class="form-input" type="number" value="{{phoneMinutesInput}}" data-field="phoneMinutesInput" bindinput="onFieldInput" />
+      </view>
+      <view class="form-field">
+        <text class="form-label">预计送达时长（分钟）</text>
+        <input class="form-input" type="number" value="{{etaMinutesInput}}" data-field="etaMinutesInput" bindinput="onFieldInput" />
+      </view>
+      <view class="btn btn--primary" aria-role="button" bindtap="onSavePricing">{{saving ? '保存中…' : '保存超时配置'}}</view>
     </block>
   </view>
 

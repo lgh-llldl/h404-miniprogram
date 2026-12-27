@@ -16,6 +16,7 @@
 
   <view class="section" wx:if="{{ready && !loadError}}">
     <view class="section__head"><text class="section__title">商家列表（{{merchants.length}}）</text></view>
+    <view wx:if="{{!merchants.length}}" class="empty">暂无商家</view>
     <view wx:for="{{merchants}}" wx:key="id" class="row-card">
       <view class="row-card__head">
         <text class="row-card__title">{{item.name}}（{{item.id}}）</text>
@@ -31,6 +32,7 @@
 
   <view class="section" wx:if="{{ready && !loadError}}">
     <view class="section__head"><text class="section__title">商家店员绑定（{{staff.length}}）</text></view>
+    <view wx:if="{{!staff.length}}" class="empty">暂无店员</view>
     <view wx:for="{{staff}}" wx:key="id" class="row-card">
       <view class="row-card__head">
         <text class="row-card__title">{{item.user_id}}</text>
@@ -47,6 +49,7 @@
 
   <view class="section" wx:if="{{ready && !loadError}}">
     <view class="section__head"><text class="section__title">跑腿员管理（{{runners.length}}）</text></view>
+    <view wx:if="{{!runners.length}}" class="empty">暂无跑腿员</view>
     <view wx:for="{{runners}}" wx:key="role_id" class="row-card">
       <view class="row-card__head">
         <text class="row-card__title">{{item.user_id}}（上限 {{item.order_cap}} 单）</text>

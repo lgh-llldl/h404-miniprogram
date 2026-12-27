@@ -167,3 +167,44 @@ test('late admin write rejection must not revoke a replacement session', async t
   await pending;
   assert.equal(sessionStore.getSession()?.actorId, 'adm_second');
 });
+
+test('settlement report keeps the requested date while the next date is being edited', async t => {
+  setupAdminWx(({ path, query }) => response({
+    items: path.endsWith('/daily') ? [{ category: query.get('date'), amount_fen: 80 }] : []
+  }));
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = openPage('/pages/admin/settlement/index');
+  await until(() => !page.data.loading);
+  const edit = value => page.onFieldInput({ ...event({ field: 'date' }), detail: { value } });
+  edit('2026-12-21');
+  page.onRefresh();
+  edit('2026-12-22');
+  await until(() => !page.data.loading);
+  assert.equal(page.data.date, '2026-12-22');
+  assert.equal(page.data.dailyItems[0].category, '2026-12-21');
+  assert.equal(page.data.reportDate, page.data.dailyItems[0].category);
+});
+
+test('scope denial retains the session, failed refresh blocks stale writes and retry recovers', async t => {
+  let denied = false;
+  let writes = 0;
+  const { nav } = setupAdminWx(({ method }) => {
+    if (method === 'POST') writes++;
+    if (denied) return { status: 403, body: { code: 'ADMIN_SCOPE_DENIED', message: 'scope' } };
+    return response({ items: [] });
+  });
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = openPage('/pages/admin/identities/index');
+  await until(() => !page.data.loading);
+  denied = true;
+  await page.loadData();
+  assert.ok(page.data.loadError);
+  assert.equal(nav.length, 0);
+  assert.ok(sessionStore.getSession());
+  await page.onUpdateRunner(event({ reason: 'fixture', roleId: 'r', version: 1 }));
+  assert.equal(writes, 0);
+  denied = false;
+  await page.loadData();
+  assert.equal(page.data.loadError, '');
+  assert.equal(page.data.ready, true);
+});
