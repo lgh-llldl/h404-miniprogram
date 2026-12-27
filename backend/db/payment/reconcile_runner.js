@@ -11,7 +11,7 @@ async function runReconciliation(db, { limit = 200 } = {}) {
   }
 
   await collect("ORDER_PAYMENT_MISMATCH",
-    "SELECT p.id AS payment_id, p.order_id, p.amount_fen AS payment_fen, o.total_fen, o.payment_status FROM payments p JOIN orders o ON o.id = p.order_id WHERE p.status = 'succeeded' AND (o.payment_status NOT IN ('paid','partially_refunded','refunded') OR o.total_fen > p.amount_fen) ORDER BY p.id LIMIT $1",
+    "SELECT p.id AS payment_id, p.order_id, p.amount_fen AS payment_fen, o.total_fen, o.payment_status FROM payments p JOIN orders o ON o.id = p.order_id LEFT JOIN membership_purchases mp ON mp.id=p.membership_purchase_id WHERE p.status = 'succeeded' AND (o.payment_status NOT IN ('paid','partially_refunded','refunded') OR o.total_fen::bigint + coalesce(mp.price_fen,0) <> p.amount_fen) ORDER BY p.id LIMIT $1",
     [limit]);
 
   await collect("PAID_ORDER_WITHOUT_PAYMENT",
@@ -19,7 +19,7 @@ async function runReconciliation(db, { limit = 200 } = {}) {
     [limit]);
 
   await collect("MEMBERSHIP_PAYMENT_MISMATCH",
-    "SELECT p.id AS payment_id, p.membership_purchase_id, mp.payment_status, mp.membership_status FROM payments p JOIN membership_purchases mp ON mp.id = p.membership_purchase_id WHERE p.status = 'succeeded' AND mp.payment_status NOT IN ('paid','refunded','partially_refunded') ORDER BY p.id LIMIT $1",
+    "SELECT p.id AS payment_id, p.membership_purchase_id, mp.payment_status, mp.membership_status FROM payments p JOIN membership_purchases mp ON mp.id = p.membership_purchase_id WHERE p.status = 'succeeded' AND (mp.payment_status NOT IN ('paid','refunded','partially_refunded') OR (p.order_id IS NULL AND mp.price_fen<>p.amount_fen)) ORDER BY p.id LIMIT $1",
     [limit]);
 
   await collect("ACTIVE_MEMBERSHIP_WITHOUT_PAYMENT",
@@ -41,6 +41,11 @@ async function runReconciliation(db, { limit = 200 } = {}) {
   await collect("REFUND_WITHOUT_SUCCEEDED_PAYMENT",
     "SELECT f.id AS refund_id, f.payment_id, f.amount_fen, f.status, p.status AS payment_status FROM refunds f LEFT JOIN payments p ON p.id = f.payment_id WHERE f.status = 'succeeded' AND (p.id IS NULL OR p.status <> 'succeeded') AND f.payment_id IS NOT NULL ORDER BY f.id LIMIT $1",
     [limit]);
+
+  await collect("REFUND_EXCEEDS_PAYMENT",
+    `SELECT p.id AS payment_id,p.amount_fen,sum(f.amount_fen) AS refunded_fen
+     FROM refunds f JOIN payments p ON p.id=f.payment_id WHERE f.status='succeeded'
+     GROUP BY p.id,p.amount_fen HAVING sum(f.amount_fen)>p.amount_fen ORDER BY p.id LIMIT $1`, [limit]);
 
   await collect("CALLBACK_REDACTION_LEAK",
     "SELECT id AS audit_id, payment_id, provider, callback_id FROM payment_callback_audits WHERE redacted_payload::text ~* '(BEGIN (RSA )?PRIVATE KEY|api_v3_key|\"password\"\\s*:)' OR (redacted_payload ? 'signature' AND redacted_payload->>'signature' IS DISTINCT FROM '[REDACTED]') OR (redacted_payload ? 'sign' AND redacted_payload->>'sign' IS DISTINCT FROM '[REDACTED]') ORDER BY id LIMIT $1",

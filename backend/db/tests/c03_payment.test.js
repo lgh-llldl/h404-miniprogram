@@ -176,6 +176,24 @@ test("C03 并发重复回调只履约一次且对账干净", async (t) => {
   assert.equal(report.ok, true, JSON.stringify(report.findings));
 });
 
+test("E09 对账识别合并与普通支付多收一分", async t => {
+  for (const combined of [true,false]) {
+    const ctx = await setup(t);
+    const order = await ctx.order(await ctx.quote(1,combined));
+    const pay = await ctx.prepare("/orders/"+order.orderId);
+    await ctx.callback(pay);
+    assert.equal((await runReconciliation(ctx.db)).ok,true);
+    await assert.rejects(ctx.db.query("UPDATE payments SET amount_fen=amount_fen+1 WHERE id=$1",[pay.paymentId]),{code:"P0001"});
+    // Exercise drift through a read-only projection without disabling PG guards.
+    const drift = { many(sql,params) {
+      return ctx.db.many(`WITH payments AS (SELECT id,order_id,membership_purchase_id,status,
+        amount_fen+1 AS amount_fen FROM payments) ` + sql,params);
+    }};
+    assert.ok((await runReconciliation(drift)).findings.some(f =>
+      f.code==="ORDER_PAYMENT_MISMATCH" && f.payment_id===pay.paymentId));
+  }
+});
+
 test("C03 关单后迟到支付挂起退款，金额不一致记入对账", async (t) => {
   const ctx = await setup(t);
   const ordered = await ctx.order(await ctx.quote(1, true));

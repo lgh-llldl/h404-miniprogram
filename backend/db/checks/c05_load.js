@@ -3,8 +3,8 @@
 // Traffic model (assumption, V1.4 s13): online users x 1 request / thinkSeconds = target RPS.
 //   daily 500/10s = 50 RPS, peak 2000/10s = 200 RPS, burst 2000/4s = 500 RPS; stress levels above that
 //   are only used to find where this local setup saturates.
-// Request mix per 100 API calls (assumption): 6 customer login, 28 product browse, 6 quote-only,
-//   4 customer order status, 4 runner trip status, and 4 fulfilment journeys x 14 calls = 52
+// Request mix per 104 API calls (assumption): 6 customer login, 28 product browse, 6 quote-only,
+//   4 customer order status, 4 runner trip status, and 4 fulfilment journeys x 14 calls = 56
 //   (quote, order, pay, mock callback, customer detail, merchant ready, runner available list,
 //    runner claim, runner detail, pickup, depart, upload proof, complete with proof, customer status).
 // Each fulfilment journey uses its own runner identity from a pool, so the 5-order runner cap
