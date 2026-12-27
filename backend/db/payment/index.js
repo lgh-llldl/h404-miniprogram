@@ -2,6 +2,7 @@
 const { fail } = require("../../mock/lib/quote");
 const { mock } = require("./mock");
 const { wechat } = require("./wechat");
+const { alipay } = require("./alipay");
 
 const { guardRefund, reconcileRefund } = require("./shared");
 function guard(input, header) {
@@ -55,21 +56,19 @@ function createAdapter({ env = process.env, db, transport } = {}) {
     };
   }
   if (provider === "alipay") {
-    const reject = async (input = {}) => {
-      guard({ ...input, payChannel: "alipay" });
-      disabled();
-    };
-    if (!env.H404_ALIPAY_APP_ID?.trim()) fail("INVALID_PAYMENT_CONFIG", "H404_ALIPAY_APP_ID", 503);
+    const adapter = alipay(env);
     return {
       ...common,
-      prepay: reject,
-      queryOrder: reject,
-      closeOrder: reject,
+      ...adapter,
+      async prepay(payment) {
+        guard({ ...payment, payChannel: "alipay" });
+        return adapter.prepay(payment);
+      },
       async refund(p) {
         guardRefund(p);
-        return reject(p);
+        guard({ ...p, payChannel: "alipay" });
+        return adapter.refund(p);
       },
-      verifyCallback: reject,
     };
   }
   const timeoutMs = 10000;
@@ -123,4 +122,11 @@ function serverAdapter() {
   if (adapter.provider !== "mock") disabled();
   return adapter;
 }
-module.exports = { createAdapter, serverAdapter, guard };
+module.exports = {
+  createAdapter,
+  serverAdapter,
+  guard,
+  runReconciliation: require("./reconcile_runner").runReconciliation,
+  persistCallbackAudit: require("./callback_audit").persistCallbackAudit,
+  redactCallback: require("./callback_audit").redact,
+};

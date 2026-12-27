@@ -9,6 +9,7 @@ const { receiptFor, verifyReceipt } = require("./payment/mock");
 const { guard, serverAdapter } = require("./payment");
 const { paymentInput } = require("./payment/shared");
 const { lifecycle, record } = require("./payment/records");
+const { persistCallbackAudit } = require("./payment/callback_audit");
 
 const authService = require("./pg_auth");
 const SESSION_MS = 5 * 60000;
@@ -852,6 +853,27 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
       const payment = await tx.one("SELECT * FROM payments WHERE id = $1 FOR UPDATE", [receipt.paymentId]);
       if ((!order && !pass) || !payment) fail("NOT_FOUND", "支付单不存在", 404);
       paymentInput(payment, adapter);
+      const auditProvider = receipt.notifyId ? "alipay" : (wx ? "wechat_v3" : "mock");
+      const auditTs = Number.isSafeInteger(receipt.timestamp)
+        ? receipt.timestamp
+        : (receipt.notifyTime || Date.now());
+      const auditCallbackId = [
+        auditProvider,
+        payment.id,
+        receipt.channelTradeNo || "none",
+        receipt.result || "unknown",
+        String(auditTs),
+        receipt.signature || receipt.notifyId || "nosig",
+      ].join(":");
+      await persistCallbackAudit(tx, {
+        provider: auditProvider,
+        channel: payment.channel,
+        paymentId: payment.id,
+        raw: receipt,
+        result: "accepted",
+        callbackId: auditCallbackId,
+        headerTimestamp: new Date(auditTs),
+      });
       const commonMatch = receipt.currency === "CNY"
         && receipt.channel === channel && payment.channel === channel
         && normalizeNullable(receipt.orderId) === payment.order_id

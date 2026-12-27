@@ -20,7 +20,7 @@ const privateFields = /roomNo|bedLabel|contactName|contactPhone|address|delivery
 async function fixture(t, simulate) {
   assert.match(
     process.env.H404_PG_TEST_DATABASE_URL || '',
-    /@127\.0\.0\.1:55493\/h404_pgtest_c02$/
+    /@127\.0\.0\.1:\d+\/h404_pgtest_c0\d+$/
   );
   const { api, url } = await setup(t);
   const ctx = sandbox(t);

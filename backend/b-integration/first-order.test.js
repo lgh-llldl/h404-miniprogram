@@ -8,7 +8,7 @@ const buyer = tokens.customer;
 const privateFields = /roomNo|bedLabel|contactName|contactPhone|address|deliveryCode|pickupCode/i;
 
 async function fixture(t, simulate) {
-  assert.match(process.env.H404_PG_TEST_DATABASE_URL || '', /@127\.0\.0\.1:55493\/h404_pgtest_b031$/);
+  assert.match(process.env.H404_PG_TEST_DATABASE_URL || '', /@127\.0\.0\.1:\d+\/h404_pgtest_b031$/);
   const { api, url } = await setup(t);
   const ctx = sandbox(t);
   const login = async (role, actorId) => (await api(null, '/auth/workbench', { role, actorId })).token;
