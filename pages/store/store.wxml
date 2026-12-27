@@ -20,11 +20,10 @@
         </view>
         <view class="rush">去选购</view>
       </view>
-      <scroll-view scroll-y class="products" scroll-into-view="{{anchor}}" bindscroll="scroll">
-        <view wx:if="{{!sections.length}}" class="empty">没有找到相关商品</view>
-        <view wx:for="{{sections}}" wx:for-item="section" wx:key="index" id="section{{section.index}}" class="section" style="{{section.index === 3 ? lastHeight : ''}}">
-          <view wx:if="{{section.index}}" class="section-title">{{section.title}}</view>
-          <view wx:for="{{section.rows}}" wx:key="id" class="product" data-id="{{item.id}}" bindtap="detail">
+      <scroll-view scroll-y class="products" scroll-into-view="{{anchor}}">
+        <view wx:if="{{!rows.length}}" class="empty">没有找到相关商品</view>
+        <view id="productsTop" class="product-list">
+          <view wx:for="{{rows}}" wx:key="id" class="product" data-id="{{item.id}}" bindtap="detail">
             <view class="picture">
               <image class="photo" src="{{item.image}}" mode="aspectFit"/>
             </view>
@@ -33,8 +32,8 @@
               <view class="description">{{item.desc}}</view>
               <view class="label">{{item.tag}}</view>
               <view class="purchase">
-                <view class="amount"><text class="unit">¥</text>{{item.price}}<text class="unit" wx:if="{{item.suffix}}">{{item.suffix}}</text><text class="original" wx:if="{{item.originalPrice}}">¥{{item.originalPrice}}</text></view>
-                <view wx:if="{{!counts[item.id]}}" class="add" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+ {{item.group ? '选规格' : '加购'}}</view>
+                <view class="amount"><text class="unit">¥</text>{{item.price}}</view>
+                <view wx:if="{{!counts[item.id]}}" class="add" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+ {{item.flavors.length ? '选规格' : '加购'}}</view>
                 <view wx:else class="stepper">
                   <view class="step minus" data-id="{{item.id}}" data-delta="-1" catchtap="adjust">−</view>
                   <text>{{counts[item.id]}}</text>
@@ -47,33 +46,7 @@
       </scroll-view>
     </view>
   </view>
-  <view class="checkout-bar">
-    <view class="basket {{count ? 'filled' : ''}}" bindtap="toggleDrawer" aria-label="购物车">
-      <view class="handle"></view><view class="tray"></view><view class="wheel"></view>
-      <view class="counter" wx:if="{{count}}">{{count}}</view>
-    </view>
-    <view class="summary" bindtap="toggleDrawer">
-      <view class="total" wx:if="{{count}}">¥{{total}}</view>
-      <view class="{{count ? 'small' : ''}}">宿舍专送 ｜ 当面交，不进柜</view>
-    </view>
-    <view class="pay" bindtap="checkout">去结算</view>
-  </view>
-  <cart-drawer open="{{drawer}}" items="{{cart}}" count="{{count}}" bind:close="toggleDrawer" bind:clear="clearCart" bind:change="drawerChange" bind:bag="goCart"/>
+  <include src="./store-cart-bar.wxml"/>
+  <cart-drawer id="store-cart-drawer" open="{{drawer}}" count="{{count}}" bind:close="toggleDrawer" bind:clear="clearCart" bind:change="drawerChange" bind:bag="goCart"/>
 </view>
-<block wx:if="{{food}}">
-  <view class="shade" bindtap="dismiss"/>
-  <view class="sheet">
-    <view class="close" bindtap="dismiss">×</view>
-    <image class="hero" mode="aspectFit" src="{{food.image}}"/>
-    <view class="food-name">{{food.name}}</view>
-    <view class="description">{{food.desc}}</view>
-    <text class="label">{{food.tag}}</text>
-    <block wx:if="{{food.group}}">
-      <view class="group">{{food.group}}</view>
-      <view class="option {{size===index?'chosen':''}}" wx:for="{{food.sizes}}" wx:key="*this" data-group="size" data-index="{{index}}" bindtap="choose">{{item}}</view>
-      <view class="group">口味</view>
-      <view class="option {{flavor===index?'chosen':''}}" wx:for="{{food.flavors}}" wx:key="*this" data-group="flavor" data-index="{{index}}" bindtap="choose">{{item}}</view>
-    </block>
-    <view class="purchase"><text class="amount">¥{{choice.price}}</text><view class="pay" bindtap="confirm">加入购物车</view></view>
-  </view>
-</block>
+<include src="./store-options.wxml"/>

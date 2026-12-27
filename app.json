@@ -56,7 +56,7 @@
   "sitemapLocation": "sitemap.json",
   "subPackages": [
     { "root": "pages/menu", "pages": ["menu"] },
-    { "root": "pages/store", "pages": ["store"] },
+    { "root": "pages/store", "pages": ["store", "detail"] },
     {
       "root": "pages/help",
       "pages": [

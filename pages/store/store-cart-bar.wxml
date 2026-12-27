@@ -1,0 +1,11 @@
+<view class="checkout-bar">
+  <view class="basket {{count ? 'filled' : ''}}" bindtap="toggleDrawer" aria-label="购物车">
+    <view class="handle"></view><view class="tray"></view><view class="wheel"></view>
+    <view class="counter" wx:if="{{count}}">{{count}}</view>
+  </view>
+  <view class="summary" bindtap="toggleDrawer">
+    <view class="total" wx:if="{{count}}">¥{{total}}</view>
+    <view class="{{count ? 'small' : ''}}">宿舍专送 ｜ 当面交，不进柜</view>
+  </view>
+  <view class="pay" bindtap="checkout">去结算</view>
+</view>

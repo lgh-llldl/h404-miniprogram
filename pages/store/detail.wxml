@@ -1,0 +1,69 @@
+<view wx:if="{{product}}" id="detail-content" class="detail-content">
+  <view class="product-hero">
+    <image class="product-hero-image" src="{{product.image}}" mode="aspectFill"/>
+  </view>
+  <view class="detail-card">
+    <view class="detail-price amount">¥{{product.price}}</view>
+    <view class="core-row">
+      <view class="core-copy">
+        <view class="detail-name">{{product.name}}<text wx:if="{{product.badge}}" class="badge">{{product.badge}}</text></view>
+        <view wx:if="{{flavorText}}" class="spec-text">{{flavorText}}</view>
+      </view>
+      <view wx:if="{{!selectedQty}}" class="add detail-add" data-delta="1" catchtap="adjustProduct">{{product.flavors.length ? '+ 加入所选口味' : '+ 加购'}}</view>
+      <view wx:else class="stepper">
+        <view class="step minus" data-delta="-1" catchtap="adjustProduct" aria-label="减少数量">−</view>
+        <text>{{selectedQty}}</text>
+        <view class="step" data-delta="1" catchtap="adjustProduct" aria-label="增加数量">+</view>
+      </view>
+    </view>
+    <view class="detail-desc">{{product.desc}}</view>
+    <text class="label">{{product.tag}}</text>
+    <view wx:if="{{product.flavors.length}}" class="flavor-picker">
+      <view class="section-title">口味</view>
+      <view wx:for="{{product.flavors}}" wx:key="*this" class="option {{selectedFlavor === index ? 'chosen' : ''}}" data-index="{{index}}" bindtap="selectFlavor">{{item}}</view>
+    </view>
+  </view>
+
+  <view class="detail-card">
+    <view class="section-title">商品描述</view>
+    <view class="attribute-grid">
+      <view wx:for="{{attributes}}" wx:key="label" class="attribute">
+        <view>{{item.value}}</view>
+        <view class="attribute-label">{{item.label}}</view>
+      </view>
+    </view>
+    <view class="detail-desc">{{product.desc}}</view>
+  </view>
+
+  <view id="pairings" class="detail-card">
+    <view class="section-title">搭配推荐</view>
+    <view wx:for="{{recommendations}}" wx:key="id" class="pair" data-id="{{item.id}}" bindtap="detail">
+      <image class="pair-image" src="{{item.image}}" mode="aspectFit"/>
+      <view class="pair-copy">
+        <view class="food-name">{{item.name}}</view>
+        <view class="amount"><text class="unit">¥</text>{{item.price}}</view>
+      </view>
+      <view class="add" data-id="{{item.id}}" catchtap="addRecommendation">+ {{item.flavors.length ? '选规格' : '加购'}}</view>
+    </view>
+  </view>
+
+  <view wx:if="{{reviews.length > 0}}" id="reviews" class="detail-card">
+    <view class="section-title">商品评价</view>
+    <view wx:for="{{reviews}}" wx:key="id" class="detail-desc">{{item.text}}</view>
+  </view>
+</view>
+<view wx:else class="missing" style="padding-top: {{navHeight}}px">找不到该商品</view>
+
+<view class="floating-back {{sticky ? 'nav-hidden' : ''}}" style="top: {{navTop}}px; width: {{navRow}}px; height: {{navRow}}px" bindtap="back" aria-label="返回"><view class="back-arrow"/></view>
+<view class="detail-nav {{sticky ? 'nav-visible' : ''}}" style="padding-top: {{navTop}}px; padding-right: {{navRight}}px; height: {{navHeight}}px" aria-hidden="{{!sticky}}">
+  <view class="nav-row" style="height: {{navRow}}px">
+    <view class="nav-back" style="width: {{navRow}}px" bindtap="back" aria-label="返回"><view class="back-arrow"/></view>
+    <view class="nav-tab {{section === 'product' ? 'nav-active' : ''}}" data-section="product" bindtap="jumpTo">商品</view>
+    <view class="nav-tab {{section === 'pairings' ? 'nav-active' : ''}}" data-section="pairings" bindtap="jumpTo">搭配</view>
+    <view wx:if="{{reviews.length > 0}}" class="nav-tab {{section === 'reviews' ? 'nav-active' : ''}}" data-section="reviews" bindtap="jumpTo">评价</view>
+  </view>
+</view>
+
+<include src="./store-cart-bar.wxml"/>
+<cart-drawer id="store-cart-drawer" open="{{drawer}}" count="{{count}}" bind:close="toggleDrawer" bind:clear="clearCart" bind:change="drawerChange" bind:bag="goCart"/>
+<include src="./store-options.wxml"/>

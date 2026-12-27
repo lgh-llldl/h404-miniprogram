@@ -5,7 +5,9 @@ Component({
     count: { type: Number, value: 0 },
     tip: { type: String, value: "当面交 · 不进柜" }
   },
+  data: { storeItems: null },
   methods: {
+    setStoreItems(items) { this.setData({ storeItems: items }); },
     noop() {},
     onClose() { this.triggerEvent("close"); },
     onClear() { this.triggerEvent("clear"); },

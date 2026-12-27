@@ -6,8 +6,9 @@
     <text class="clear" bindtap="onClear">清空</text>
   </view>
   <scroll-view scroll-y class="bd">
-    <view class="item" wx:for="{{items}}" wx:key="cartKey">
-      <view class="emoji">{{item.emoji || '·'}}</view>
+    <view class="item" wx:for="{{storeItems || items}}" wx:key="cartKey">
+      <image wx:if="{{item.image}}" class="emoji" src="{{item.image}}" mode="aspectFit"/>
+      <view wx:else class="emoji">{{item.emoji || '·'}}</view>
       <view class="meta">
         <view class="name">{{item.name}}</view>
         <view class="muted" wx:if="{{item.packsText}}">{{item.packsText}}</view>
@@ -19,6 +20,6 @@
         <view class="op plus" data-key="{{item.cartKey}}" data-delta="1" catchtap="onChange">+</view>
       </view>
     </view>
-    <view class="empty muted" wx:if="{{!items.length}}">还没选餐 · {{tip}}</view>
+    <view class="empty muted" wx:if="{{!count}}">还没选餐 · {{tip}}</view>
   </scroll-view>
 </view>
