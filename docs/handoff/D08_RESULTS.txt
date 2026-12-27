@@ -1,0 +1,36 @@
+H404 D08 LAUNCH GATE & LOCAL COMPLETE VERIFICATION RESULTS
+Date: 2026-12-27 (UTC+8)
+Branch: feat/d08-launch-gate-canary-pack
+Base: feat/d07-four-role-e2e-acceptance (4e55b77b9deecfaf4e94462a25be01e66f5ab3ad)
+main: bdaad7098e0ce679995a76bf1eef4913a427aa5d (UNTOUCHED)
+PROD_LOCKED: ACTIVE
+Migrations 0001-0024: UNMODIFIED
+Protected files (data/menu.js, AGENTS.md, docs/DEVELOPMENT_STANDARD.md): UNMODIFIED
+
+FULL REGRESSION (isolated local PostgreSQL 17.12, loopback 127.0.0.1 only, cleaned up afterwards):
+- check:sql: PASS
+- check:contracts: PASS
+- backend/mock contract + membership: PASS [Mock]
+- scripts/vip.js, scripts/cart-checkout.js: PASS
+- backend/db/tests/*.test.js: 294/294 PASS (0 fail, 0 skip) [real local PG 17.12]
+- backend/workbench/tests/*.test.js: 15/15 PASS (0 fail, 0 skip) [Mock/sim]
+- backend/b-notify/tests/*.test.js: 53/53 PASS (0 fail, 0 skip) [Mock adapters]
+- first-order.test.js: 4/4 PASS (0 fail, 0 skip) [real local PG 17.12]
+- c02-integrated.test.js: 5/5 PASS (0 fail, 0 skip) [real local PG 17.12]
+- c04-notify.test.js: 5/5 PASS (0 fail, 0 skip) [real local PG 17.12]
+- c07-ux-ops.test.js: 11/11 PASS (0 fail, 0 skip) [real local PG 17.12]
+- d01-customer-orders.test.js: 5/5 PASS (0 fail, 0 skip) [real local PG 17.12]
+- d02-auth-session-env.test.js: 9/9 PASS (0 fail, 0 skip) [real local PG 17.12]
+- d03-admin-workbench.test.js: 11/11 PASS (0 fail, 0 skip) [real local PG 17.12]
+- d04-runner-cap-payout.test.js: 12/12 PASS (0 fail, 0 skip) [real local PG 17.12]
+- d05-compliance-review-pages.test.js: 7/7 PASS (0 fail, 0 skip) [sim]
+- d06-cloud-tls-backup-rbac.test.js: 4/4 PASS (0 fail, 0 skip) [real local PG 17.12]
+- d07-four-role-e2e-acceptance.test.js: 4/4 PASS (0 fail, 0 skip) [real local PG 17.12]
+- d08-launch-gate.test.js: 4/4 PASS (0 fail, 0 skip) [real local PG 17.12]
+NODE:TEST TOTAL: 443/443 PASS, 0 FAIL, 0 SKIPPED
+Postgres cleanup: NO_POSTGRES
+
+UNVERIFIED:
+- Real cloud server, managed PG, real domain CA TLS, off-site backups, real human RBAC assignment: 未验证
+- WeChat DevTools, iOS/Android real devices, real WeChat Pay/settlement, real WeCom/printer/voice hardware: 未验证
+- Entity qualifications, miniprogram review, A-group independent PR review, owner launch sign-off: 未验证
