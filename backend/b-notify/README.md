@@ -55,3 +55,5 @@ node --test --test-reporter=spec backend/b-notify/tests/flow.test.js backend/b-n
 - w.printStatus(handle) 查看本店或具 audit 权限的管理员可见的状态、批次、操作人和 history。w.preview(handle, jobId) 从当前可履约订单重建已模拟打印的票面，不存取餐码或原始备注。
 - await w.reprint(handle, jobId, {confirm:true, reason:"卡纸", requestId:"copy_01"}) 仅显式 canReprint 授权的本店商家或审计管理员可用。模拟原因可选卡纸、字迹不清、小票遗失。相同操作人和请求号重放同一补打任务。不得补打副本或未知结果原单。
 - node backend/b-notify/tests/preview.js > docs/handoff/B04-1_PREVIEW.html 在仓库根目录生成离线样张。仅模拟，不连接设备。
+
+B03-1 隔离联调补充：lease 模式只在调用方显式提供 simulatePrint 函数时启用上述模拟队列。仍需回环地址、模拟能力和管理员会话校验。每轮认领、日志落盘和回执结束后才处理本地模拟打印。默认 lease 行为不变。

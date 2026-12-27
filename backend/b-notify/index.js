@@ -15,7 +15,8 @@ function createConsumer({ origin, mode, actorId, token, file, directory, simulat
     check(actorId === "adm_demo" && token === "mock-admin-adm_demo", "FORBIDDEN");
   }
   const consumer = [origin, mode, "admin", id(actorId)].join("|");
-  const journal = openJournal({ file, consumer, directory, mockPrint: mode === "mock", simulateFailure });
+  const mockPrint = mode === "mock" || typeof simulatePrint === "function";
+  const journal = openJournal({ file, consumer, directory, mockPrint, simulateFailure });
   const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
   const base = origin + "/api/v1";
   async function api(path, body) {
@@ -67,7 +68,7 @@ function createConsumer({ origin, mode, actorId, token, file, directory, simulat
       return journal.ingest({ ...raw, parentOrderId: matches[0].orderId }, readOrder, true);
     }
   }
-  const printer = mode === "mock" && require("./printer").createPrinter({
+  const printer = mockPrint && require("./printer").createPrinter({
     directory, journal, readOrder, simulate: simulatePrint
   });
   let busy = false;
@@ -76,9 +77,8 @@ function createConsumer({ origin, mode, actorId, token, file, directory, simulat
     busy = true;
     try {
       await authorize();
-      if (!printer) return await claimBatch();
-      const result = await pull();
-      await printer.drain();
+      const result = mode === "lease" ? await claimBatch() : await pull();
+      if (printer) await printer.drain();
       return result;
     } finally {
       busy = false;
