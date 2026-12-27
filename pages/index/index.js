@@ -318,11 +318,15 @@ Page({
   },
   goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
   goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
+  goVip() { wx.navigateTo({ url: "/pages/vip/vip" }); },
   goMember() { wx.navigateTo({ url: "/pages/member/member" }); },
   goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
   goPackaging() { wx.navigateTo({ url: "/pages/packaging/packaging" }); },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
-  goProfile() { wx.switchTab({ url: "/pages/profile/profile" }); },
+  goProfile(e) {
+    if (e && e.currentTarget.dataset.target === "vip") return this.goVip();
+    wx.switchTab({ url: "/pages/profile/profile" });
+  },
   onShareAppMessage() {
     return shareCard("home");
   },

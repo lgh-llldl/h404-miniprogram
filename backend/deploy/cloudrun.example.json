@@ -1,0 +1,1 @@
+{"templateOnly":true,"publicAccess":false,"minInstances":0,"maxInstances":1,"cpu":1,"memoryGiB":2,"port":18111,"liveness":"/healthz","readiness":"/readyz","network":"VPC","environment":"TEST"}

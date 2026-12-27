@@ -1,0 +1,64 @@
+<view class="vip-page">
+  <view class="identity">
+    <image wx:if="{{avatar}}" class="portrait" src="{{avatar}}" mode="aspectFill" />
+    <view wx:else class="portrait monogram">H</view>
+    <view class="person">
+      <view class="nickname">{{nickname}}</view>
+      <view wx:if="{{loading}}">正在查询会员状态…</view>
+      <view wx:elif="{{error}}" class="vip-red" bindtap="refresh">{{error}} ›</view>
+      <view wx:elif="{{!active.length}}">尚未开通，购买后立即享受权益</view>
+      <block wx:else>
+        <view wx:for="{{active}}" wx:key="channel">{{item.name}} · 剩余{{item.remainingDays}}天</view>
+      </block>
+    </view>
+  </view>
+
+  <view class="plan-tabs">
+    <view wx:for="{{tabs}}" wx:key="channel" class="plan-tab {{plan.channel===item.channel?'selected':''}}"
+      data-channel="{{item.channel}}" bindtap="select" aria-role="button">
+      {{item.name}}
+      <view class="tab-state" wx:if="{{states[item.channel]}}">{{states[item.channel].active ? '生效中' : states[item.channel].waiting || '未开通'}}</view>
+    </view>
+  </view>
+  <view class="sheet {{plan.channel}}">
+    <view class="pass-face">
+      <view class="foil"></view>
+      <image class="engraving" src="/assets/vip/{{plan.icon}}.svg" mode="aspectFit"/>
+      <view class="pass-brand">H404<text class="brand-slash"> // </text></view>
+      <view class="pass-name">{{plan.name}}</view>
+      <view class="pass-en">{{plan.english}}</view>
+      <view class="face-amount">¥<text>{{plan.price}}</text> / {{plan.days}}天</view>
+      <view class="pass-perks">
+        <text>不限起送金额</text><text>{{plan.days}}天免配送费</text>
+        <text wx:if="{{plan.noodleFreeUsesPerPeriod}}">免费泡面{{plan.noodleFreeUsesPerPeriod}}次</text>
+      </view>
+    </view>
+    <view class="benefit-heading">
+      <view>月卡权益</view>
+      <text>{{current.active ? '已享权益' : '仅限' + plan.business}}</text>
+    </view>
+    <view class="perks">
+      <view wx:for="{{plan.benefits}}" wx:key="icon" class="perk">
+        <view class="symbol"><image src="/assets/vip/{{item.icon}}.svg" mode="aspectFit"/></view>
+        <view class="perk-name">{{item.title}}</view>
+        <view class="perk-detail">{{item.text}}</view>
+      </view>
+    </view>
+    <view class="balance" wx:if="{{current.active && plan.noodleFreeUsesPerPeriod}}">免费泡面剩余 {{current.remainingFreeNoodleUses}}/{{plan.noodleFreeUsesPerPeriod}} 次</view>
+    <view class="terms">
+      <view wx:if="{{current.active}}">{{current.expiry}} 到期（北京时间）</view>
+      <view>两卡独立使用，不自动续费，到期后可再购。</view>
+      <view wx:if="{{plan.noodleFreeUsesPerPeriod}}">仅免冲泡服务费，面品另计，剩余次数到期清零。</view>
+      <text bindtap="openAgreement">查看会员服务协议 ›</text>
+    </view>
+  </view>
+  <view class="vip-dock">
+    <view class="dock-copy">
+      <view class="dock-price">¥<text>{{plan.price}}</text></view>
+      <view>{{current.active ? current.expiry + ' 到期' : plan.days + '天有效 · 模拟开通'}}</view>
+    </view>
+    <view class="vip-action {{current.active || loading ? 'inactive' : ''}}" bindtap="openConfirm" aria-role="button">
+      {{loading ? '查询中…' : error ? '重新连接' : current.active ? '会员生效中' : current.waiting ? '查看会员订单' : '立即开通'}}
+    </view>
+  </view>
+</view>

@@ -12,7 +12,7 @@ Page({
   },
   onShow() {
     this.setData({ address: placeLine(getApp().globalData.address) || "请选择宿舍床位" });
-    this.refreshCart();
+    return this.showCart();
   },
   addressEdit() {
     wx.navigateTo({ url: "/pages/address/address" });
@@ -39,7 +39,7 @@ Page({
     }
     const lines = cart.filter(line => line.id === id);
     if (lines.length > 1) {
-      return this.setData({ drawer: true }, () => this.syncDrawer());
+      return this.toggleDrawer();
     }
     if (lines.length) this.save(changeQty(cart, lines[0].cartKey || lines[0].id, -1));
   }

@@ -1,0 +1,22 @@
+{
+  "eventId": "evt_pay_demo_002",
+  "eventType": "payment.succeeded",
+  "schemaVersion": 1,
+  "occurredAt": "2026-12-24T03:00:00Z",
+  "aggregateType": "order",
+  "aggregateId": "ord_demo_002",
+  "aggregateVersion": 2,
+  "requestId": "req_demo_020",
+  "dedupeKey": "payment.succeeded:ord_demo_002:2:admin_notify",
+  "data": {
+    "paymentId": "pay_demo_001",
+    "membershipPurchaseId": "mp_demo_001",
+    "orderId": "ord_demo_002",
+    "channel": "convenience",
+    "payChannel": "alipay_mock",
+    "goodsTotalFen": 800,
+    "passFen": 399,
+    "amountFen": 1199,
+    "mock": true
+  }
+}

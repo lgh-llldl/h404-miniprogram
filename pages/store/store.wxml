@@ -47,6 +47,9 @@
     </view>
   </view>
   <include src="./store-cart-bar.wxml"/>
-  <cart-drawer id="store-cart-drawer" open="{{drawer}}" count="{{count}}" bind:close="toggleDrawer" bind:clear="clearCart" bind:change="drawerChange" bind:bag="goCart"/>
+  <cart-drawer id="review" open="{{drawer}}" cartlines="{{cart}}" count="{{count}}" plan="{{plan}}"
+  quote="{{quote}}" bill="{{bill}}" loading="{{loading}}" error="{{error}}" buy-pass="{{buyPass}}"
+  bind:close="closeDrawer" bind:clear="clearCart" bind:change="drawerChange"
+  bind:pass="togglePass" bind:confirm="confirmCart"/>
 </view>
 <include src="./store-options.wxml"/>

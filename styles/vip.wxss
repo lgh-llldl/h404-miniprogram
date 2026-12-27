@@ -1,0 +1,34 @@
+page { width: 100%; overflow-x: hidden; color: #221e1d; background: #fff; }
+.vip-page { box-sizing: border-box; overflow-x: hidden; padding: 20rpx 30rpx calc(196rpx + env(safe-area-inset-bottom)); }
+.vip-red, .dock-price { color: var(--h404-red); }
+.vip-dock {
+  position: fixed; z-index: 10; left: 0; right: 0; bottom: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 12rpx;
+  padding: 24rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
+  background: #fff; box-shadow: 0 -6rpx 32rpx rgba(40,18,14,.07);
+}
+.dock-copy { min-width: 0; font-size: 22rpx; color: #796d67; }
+.dock-price { font-size: 32rpx; line-height: 1.2; font-weight: 800; }
+.dock-price text { font-size: 52rpx; margin-left: 5rpx; }
+.vip-action {
+  flex: none; width: 322rpx; border-radius: 52rpx; background: var(--h404-red);
+  text-align: center; line-height: 92rpx; color: white; font-size: 32rpx; font-weight: 700;
+}
+.vip-action.inactive { background: #f1edeb; color: #827973; }
+.pass-face, .vip-mini {
+  position: relative; box-sizing: border-box; overflow: hidden;
+  color: #fff;
+  background: radial-gradient(ellipse at 10% 0%, #ff4536, transparent 56%),
+    linear-gradient(125deg, #e10613 30%, #bd0516 70%, #850618);
+}
+.convenience .pass-face, .vip-mini.convenience {
+  color: #b30c19;
+  background: linear-gradient(118deg, #f6dab0, #fffbef 43%, #ffefd4 72%, #ebc590);
+  box-shadow: inset 0 0 0 2rpx #ecd4ae;
+}
+.vip-mini {
+  flex: none; display: flex; flex-direction: column; justify-content: space-between;
+  font-weight: 900; letter-spacing: 1rpx; font-style: italic;
+  width: 152rpx; height: 98rpx; border-radius: 12rpx; font-size: 26rpx; padding: 10rpx 14rpx;
+}
+.vip-mini text { font-size: 15rpx; letter-spacing: 0; font-style: normal; }

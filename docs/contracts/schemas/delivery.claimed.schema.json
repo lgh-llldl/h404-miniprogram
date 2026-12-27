@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://h404.local/contracts/delivery.claimed.schema.json",
+  "title": "delivery.claimed",
+  "type": "object",
+  "required": ["taskId", "orderId", "channel", "runnerId", "tripId", "tripOrderCount", "rewardFen"],
+  "properties": {
+    "taskId": { "type": "string" },
+    "orderId": { "type": "string" },
+    "channel": { "type": "string", "enum": ["hot_food", "convenience"] },
+    "runnerId": { "type": "string" },
+    "tripId": { "type": "string" },
+    "tripOrderCount": { "type": "integer", "minimum": 1, "maximum": 5 },
+    "rewardFen": { "type": "integer", "minimum": 1 }
+  }
+}

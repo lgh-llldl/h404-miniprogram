@@ -23,6 +23,7 @@ Page({
     this.setData({ imgErr: true });
   },
   onShow() {
+    getApp().selectCart("hot_food");
     const notice = closedNotice();
     this.setData({ shopOpen: notice.open, closedBanner: notice.open ? "" : notice.content });
   },

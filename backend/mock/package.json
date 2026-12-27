@@ -1,0 +1,11 @@
+{
+  "name": "h404-mock",
+  "private": true,
+  "description": "H404 A-group OpenAPI mock for B-group workbench development. No third-party runtime dependencies.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/contract.test.js",
+    "check:sql": "node ../db/checks/validate_migration.js",
+    "check:contracts": "node scripts/validate_contracts.js"
+  }
+}

@@ -13,6 +13,7 @@
         <text class="time">{{order.timeText}}</text>
       </view>
       <view wx:if="{{order.bedText}}">送到 {{order.bedText}} · 当面交</view>
+      <view wx:if="{{order.passName}}">另购{{order.passName}} · 合并实付 ¥{{order.paidTotal}}</view>
       <view wx:if="{{order.coupon}}">券：{{order.coupon}}</view>
     </view>
     <view class="products">

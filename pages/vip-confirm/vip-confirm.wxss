@@ -1,0 +1,20 @@
+@import "../../styles/vip.wxss";
+page { background: #f6f6f6; }
+.vip-page { padding-left: 22rpx; padding-right: 22rpx; }
+.group { margin-bottom: 20rpx; padding: 32rpx 26rpx; border-radius: 22rpx; background: #fff; box-shadow: 0 3rpx 18rpx rgba(30,20,12,.03); }
+.product, .pair, .read, .consent { display: flex; align-items: center; }
+.product { padding-top: 46rpx; padding-bottom: 46rpx; gap: 20rpx; }
+.product-name { flex: 1; min-width: 0; font-size: 27rpx; font-weight: 600; }
+.product-name view { font-size: 32rpx; margin-top: 12rpx; }
+.qty { color: #8f8784; }
+.pair { justify-content: space-between; gap: 18rpx; }
+.account { color: #7a5428; word-break: break-all; }
+.heading { font-size: 30rpx; font-weight: 700; margin-bottom: 24rpx; }
+.amount { border-top: 1rpx solid #eee; margin-top: 26rpx; padding-top: 26rpx; justify-content: flex-end; font-weight: 600; }
+.amount .vip-red { font-size: 36rpx; }
+.info { color: #685e59; font-size: 25rpx; line-height: 1.9; }
+.consent { justify-content: center; font-size: 24rpx; color: #6c6562; flex-wrap: wrap; }
+.read, .consent text { padding: 20rpx 0; }
+.box { width: 32rpx; height: 32rpx; text-align: center; line-height: 32rpx; border-radius: 8rpx; border: 2rpx solid #a5a09d; margin-right: 10rpx; }
+.checked { border-color: var(--h404-red); background: var(--h404-red); color: white; }
+.message { margin: 14rpx auto; font-size: 26rpx; text-align: center; color: #b61721; }

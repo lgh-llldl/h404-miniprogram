@@ -1,0 +1,42 @@
+.pass-offer {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  background: linear-gradient(110deg,#f9e6bf,#fff6e4);
+  color: #412b17;
+  padding: 24rpx 20rpx;
+  border-radius: 16rpx;
+  line-height: 1.4;
+}
+.pass-card {
+  flex: none;
+  width: 78rpx;
+  line-height: 54rpx;
+  text-align: center;
+  font-size: 20rpx;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 1rpx;
+  color: #7a4216;
+  background: linear-gradient(125deg,#dca45f,#fff1bb 53%,#edbb70);
+  border: 1rpx solid #e2b679;
+  border-radius: 9rpx;
+  transform: rotate(-7deg);
+}
+.pass-copy { flex: 1; min-width: 0; }
+.pass-title { font-size: 29rpx; font-weight: 700; }
+.pass-benefits { margin-top: 4rpx; font-size: 21rpx; color: #805b34; }
+.pass-price { font-size: 32rpx; font-weight: 700; white-space: nowrap; }
+.pass-price text { font-weight: 400; font-size: 21rpx; }
+.pass-tick {
+  width: 38rpx; height: 38rpx; flex: none;
+  box-sizing: border-box; border-radius: 50%;
+  border: 2rpx solid #a18863; background: white;
+  display: flex; align-items: center; justify-content: center;
+}
+.pass-tick.checked { background: #e10613; border-color: #e10613; }
+.pass-tick.checked::after {
+  content: ""; width: 9rpx; height: 18rpx;
+  border: solid white; border-width: 0 4rpx 4rpx 0;
+  transform: translateY(-2rpx) rotate(45deg);
+}

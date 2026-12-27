@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "entitlement.updated",
+  "type": "object",
+  "required": [
+    "membershipId",
+    "userId",
+    "remainingFreeUses",
+    "action",
+    "quantity"
+  ],
+  "properties": {
+    "membershipId": {
+      "type": "string"
+    },
+    "userId": {
+      "type": "string"
+    },
+    "remainingFreeUses": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "grant",
+        "reserve",
+        "release",
+        "consume",
+        "apply",
+        "expire",
+        "revoke"
+      ]
+    },
+    "quantity": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "orderId": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,57 @@
+const { plans } = require("../../data/vip-config");
+const vip = require("../../utils/vip");
+
+Page({
+  data: {
+    tabs: [plans.hot_food, plans.convenience], plan: plans.hot_food,
+    states: {}, current: {}, loading: true, error: "", active: []
+  },
+  onLoad(query) {
+    const plan = query.channel === "convenience" ? plans.convenience : plans.hot_food;
+    this.setData({ plan, ...vip.identity() });
+  },
+  onShow() { this._hidden = false; return this.refresh(); },
+  onHide() { this._hidden = true; clearTimeout(this._timer); },
+  onUnload() { this._closed = true; clearTimeout(this._timer); },
+  async refresh() {
+    const seq = this._seq = (this._seq || 0) + 1;
+    clearTimeout(this._timer);
+    this.setData({ loading: true, error: "" });
+    try {
+      const res = await vip.request("/membership/me");
+      if (seq !== this._seq || this._closed) return;
+      const states = {};
+      const active = [];
+      let delay = Infinity;
+      res.items.forEach(m => {
+        const row = { ...m, name: plans[m.channel].name, expiry: vip.chinaTime(m.expiresAt) };
+        if (m.active) {
+          active.push(row);
+          delay = Math.min(delay, Date.parse(m.expiresAt) - Date.parse(res.serverTime));
+        }
+        if (m.status === "pending_payment") row.waiting = "待付款";
+        if (m.status === "refund_pending") row.waiting = "售后审核中";
+        states[m.channel] = row;
+      });
+      this.setData({ active, states, current: states[this.data.plan.channel], loading: false });
+      if (res.items.some(m => m.status === "pending_payment")) delay = Math.min(delay, 60000);
+      if (!this._hidden && delay !== Infinity) {
+        this._timer = setTimeout(() => this.refresh(), Math.max(1000, Math.min(3600000, delay + 100)));
+      }
+    } catch (e) {
+      if (seq === this._seq) this.setData({ loading: false, error: e.message, active: [], states: {}, current: {} });
+    }
+  },
+  select(e) {
+    const channel = e.currentTarget.dataset.channel;
+    this.setData({ plan: plans[channel], current: this.data.states[channel] || {} });
+  },
+  openAgreement() { vip.agreement(this.data.plan); },
+  openConfirm() {
+    const { loading, error, current, plan } = this.data;
+    if (error) return this.refresh();
+    if (current.waiting) return wx.switchTab({ url: "/pages/orders/orders" });
+    if (loading || current.active || !current.channel) return;
+    wx.navigateTo({ url: "/pages/vip-confirm/vip-confirm?channel=" + plan.channel });
+  }
+});

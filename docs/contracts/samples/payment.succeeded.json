@@ -1,0 +1,18 @@
+{
+  "eventId": "evt_pay_demo_001",
+  "eventType": "payment.succeeded",
+  "schemaVersion": 1,
+  "occurredAt": "2026-12-24T02:00:00Z",
+  "aggregateType": "order",
+  "aggregateId": "ord_demo_001",
+  "aggregateVersion": 2,
+  "requestId": "req_demo_001",
+  "dedupeKey": "payment.succeeded:ord_demo_001:2:admin_notify",
+  "data": {
+    "orderId": "ord_demo_001",
+    "channel": "hot_food",
+    "payChannel": "wechat_mock",
+    "amountFen": 1700,
+    "mock": true
+  }
+}

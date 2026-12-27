@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://h404.local/contracts/merchant.order_created.schema.json",
+  "title": "merchant.order_created",
+  "type": "object",
+  "required": ["merchantOrderId", "orderId", "merchantId", "channel", "kitchenStatus", "acceptMode", "ruleVersion"],
+  "properties": {
+    "merchantOrderId": { "type": "string" },
+    "orderId": { "type": "string" },
+    "merchantId": { "type": "string" },
+    "channel": { "type": "string", "enum": ["hot_food", "convenience"] },
+    "kitchenStatus": { "type": "string" },
+    "acceptMode": { "type": "string", "enum": ["auto", "manual"] },
+    "pickupCode": { "type": "string" },
+    "ruleVersion": { "type": "integer", "minimum": 1 }
+  }
+}

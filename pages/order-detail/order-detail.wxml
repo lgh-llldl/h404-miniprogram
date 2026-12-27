@@ -32,7 +32,12 @@
     <view class="muted" wx:if="{{packsText}}">分装：{{packsText}}</view>
     <view class="muted" wx:if="{{order.note}}">备注：{{order.note}}</view>
     <view class="muted" wx:if="{{order.coupon}}">券：{{order.coupon}}<text wx:if="{{order.couponOff}}"> -¥{{order.couponOff}}</text></view>
-    <view class="price od-total">¥{{order.total}}</view>
+    <block wx:if="{{order.bill}}">
+      <view class="muted">商品 ¥{{order.bill.subtotal}} · 配送 ¥{{order.bill.deliveryFee}}</view>
+      <view class="muted" wx:if="{{order.noodleQty}}">泡面服务 × {{order.noodleQty}}　¥{{order.bill.noodleServiceFee}}</view>
+      <view class="muted" wx:if="{{order.passName}}">合并支付 · {{order.passName}} ¥{{order.bill.pass}}</view>
+    </block>
+    <view class="price od-total">实付 ¥{{order.paidTotal || order.total}}</view>
   </view>
 
   <view class="card">

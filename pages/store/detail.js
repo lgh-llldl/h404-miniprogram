@@ -53,11 +53,12 @@ Page({
     this.stickyAt = Math.max(navHeight, window.windowWidth * 0.6);
     this.setData({ ...detail, navTop, navRow, navHeight, navRight });
   },
-  onShow() { this.refreshCart(); },
-  onReady() { this.measureSections(); },
+  onShow() { return this.showCart(); },
+  onReady() { storeActions.onReady.call(this); this.measureSections(); },
   refreshCart() {
-    storeActions.refreshCart.call(this);
+    const pending = storeActions.refreshCart.call(this);
     this.updateSelection(this.data.selectedFlavor);
+    return pending;
   },
   updateSelection(index) {
     const { product, cart } = this.data;

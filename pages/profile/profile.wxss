@@ -86,3 +86,7 @@ page { background: #fdf8f4; }
 }
 .shortcut::after { border: none; }
 .shortcut-icon { width: 99rpx; height: 88rpx; margin-bottom: 7rpx; }
+
+.vip-entry { display: flex; justify-content: space-between; align-items: center; padding: 30rpx 26rpx; margin-top: 26rpx; background: linear-gradient(110deg,#f8dfb7,#fffaed); border-radius: 26rpx; color: #64421c; font-size: 24rpx; }
+.vip-entry view { font-size: 30rpx; font-weight: 700; }
+.vip-entry .mark { color: var(--h404-red); font-style: italic; font-weight: 900; }
