@@ -1053,7 +1053,11 @@ async function handle(req, res) {
     }
     const parsed = await validateProofUpload(body);
     if (parsed.error) return send(res, 400, envelope("VALIDATION_ERROR", parsed.error, null, requestId));
-    const photoId = makePhotoId();
+    const prior = [...state.deliveryProofs.values()].filter(p => p.taskId === taskId && p.runnerId === auth.runnerId);
+    const duplicate = prior.find(p => p.buffer.equals(parsed.buffer));
+    if (!duplicate && prior.length >= 10)
+      return send(res, 429, envelope("RATE_LIMITED", "凭证数量已达上限，请联系管理员", null, requestId));
+    const photoId = duplicate?.photoId || makePhotoId();
     state.deliveryProofs.set(photoId, {
       photoId,
       taskId: task.taskId,

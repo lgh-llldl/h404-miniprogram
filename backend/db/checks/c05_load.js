@@ -4,9 +4,9 @@
 //   daily 500/10s = 50 RPS, peak 2000/10s = 200 RPS, burst 2000/4s = 500 RPS; stress levels above that
 //   are only used to find where this local setup saturates.
 // Request mix per 100 API calls (assumption): 6 customer login, 28 product browse, 6 quote-only,
-//   4 customer order status, 4 runner trip status, and 4 fulfilment journeys x 13 calls = 52
+//   4 customer order status, 4 runner trip status, and 4 fulfilment journeys x 14 calls = 52
 //   (quote, order, pay, mock callback, customer detail, merchant ready, runner available list,
-//    runner claim, runner detail, pickup, depart, complete with delivery code, customer status).
+//    runner claim, runner detail, pickup, depart, upload proof, complete with proof, customer status).
 // Each fulfilment journey uses its own runner identity from a pool, so the 5-order runner cap
 //   does not turn into artificial capacity errors. The shared demo customer places all orders.
 const fs = require("node:fs");
@@ -65,7 +65,7 @@ for (let i = 0; i < 4; i++) pattern.push("journey");
   pattern.length = 0;
   for (const x of placed) pattern.push(x.k);
 }
-const avgCalls = (6 + 28 + 6 + 4 + 4 + 4 * 13) / pattern.length;
+const avgCalls = (6 + 28 + 6 + 4 + 4 + 4 * 14) / pattern.length;
 
 const hz = Number(execFileSync("getconf", ["CLK_TCK"]));
 const read = (p) => fs.readFileSync(p, "utf8").trim();
@@ -163,11 +163,13 @@ async function stage(db, child, base, level, poolMax) {
       }
       return { rssMiB: +(rssKiB / 1024).toFixed(1), cpuPercent: +((ticks * 100000) / hz / (now - last)).toFixed(1) };
     };
-    const kids = read("/proc/" + pgPid + "/task/" + pgPid + "/children").split(/\s+/).filter(Boolean).map(Number);
+    let kids;
+    try { kids = read("/proc/" + pgPid + "/task/" + pgPid + "/children").split(/\s+/).filter(Boolean).map(Number); }
+    catch (e) { if (!["ENOENT","EACCES"].includes(e.code)) throw e; kids = null; }
     const h = hostCpu();
     const hostBusy = +((1 - (h.idle - hostPrev.idle) / Math.max(1, h.total - hostPrev.total)) * 100).toFixed(1);
     hostPrev = h;
-    samples.push({ ms: Math.round(now - start), ...p, poolSaturated: p.connections >= poolMax, node: usage([child.pid]), postgres: usage([pgPid, ...kids]), hostBusyPercent: hostBusy, inflight: pending.size });
+    samples.push({ ms: Math.round(now - start), ...p, poolSaturated: p.connections >= poolMax, node: usage([child.pid]), postgres: kids ? usage([pgPid, ...kids]) : null, hostBusyPercent: hostBusy, inflight: pending.size });
     last = now;
   }
   async function call(name, token, p, body) {
@@ -214,10 +216,13 @@ async function stage(db, child, base, level, poolMax) {
       const tp = "/deliveries/" + task.taskId;
       await call("claim", runner, tp + "/claim", {});
       const td = await call("runnerDetail", runner, tp);
-      const pickupCode = (await db.one("SELECT pickup_code FROM merchant_orders WHERE id=$1", [mo])).pickup_code;
-      await call("pickup", runner, tp + "/pickup", { merchantOrderId: mo, pickupCode });
+      await call("pickup", runner, tp + "/pickup", { merchantOrderId: mo, orderNo: d.orderNo });
       await call("depart", runner, tp + "/depart", {});
-      await call("complete", runner, tp + "/items/" + td.items[0].itemId + "/complete", { deliveryCode: o.deliveryCode });
+      const proof = await call("upload", runner, "/uploads/delivery-proof", {
+        taskId: task.taskId, contentType: "image/png",
+        dataBase64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+      });
+      await call("complete", runner, tp + "/items/" + td.items[0].itemId + "/complete", { proofPhotoUrl: proof.proofPhotoUrl });
       await call("status", buyer, "/orders/" + o.orderId);
       journeysDone++;
     } finally {
@@ -275,7 +280,7 @@ async function stage(db, child, base, level, poolMax) {
   }
   const peak = (f) => Math.max(...samples.map(f));
   const reads = stats.filter((r) => ["products", "status", "runnerTrips", "detail", "runnerAvailable", "runnerDetail", "login"].includes(r.name));
-  const writes = stats.filter((r) => ["quote", "order", "pay", "callback", "merchantReady", "claim", "pickup", "depart", "complete"].includes(r.name));
+  const writes = stats.filter((r) => ["quote", "order", "pay", "callback", "merchantReady", "claim", "pickup", "depart", "upload", "complete"].includes(r.name));
   return {
     level, ...model, targetRps, seconds: +seconds.toFixed(2), scheduledOps: scheduled, droppedOps: dropped, failedOps, journeysDone,
     journeyErrors,
@@ -288,7 +293,8 @@ async function stage(db, child, base, level, poolMax) {
       poolSaturatedSamples: samples.filter((s) => s.poolSaturated).length, samples: samples.length,
       inflightOps: peak((s) => s.inflight),
       nodeCpuPercent: peak((s) => s.node.cpuPercent), nodeRssMiB: peak((s) => s.node.rssMiB),
-      pgCpuPercent: peak((s) => s.postgres.cpuPercent), pgRssMiB: peak((s) => s.postgres.rssMiB),
+      pgCpuPercent: samples.every(s => s.postgres) ? peak(s => s.postgres.cpuPercent) : null,
+      pgRssMiB: samples.every(s => s.postgres) ? peak(s => s.postgres.rssMiB) : null,
       hostBusyPercent: peak((s) => s.hostBusyPercent),
     },
     topQueriesByTotalTime: slow,

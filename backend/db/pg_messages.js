@@ -39,18 +39,24 @@ function createMessagesService(db) {
     }
     const parsed = await validateProofUpload(body);
     if (parsed.error) fail("VALIDATION_ERROR", parsed.error, 400);
-    const photoId = makePhotoId();
-    await db.query(
-      `INSERT INTO delivery_proofs (id, task_id, order_id, runner_id, content_type, byte_size, data_base64)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [photoId, task.id, task.order_id, auth.runnerId, parsed.contentType, parsed.byteSize, parsed.dataBase64],
-    );
-    return {
-      photoId,
-      proofPhotoUrl: "/api/v1/delivery-proofs/" + photoId,
-      contentType: parsed.contentType,
-      byteSize: parsed.byteSize,
-    };
+    return db.withTransaction(async tx => {
+      const current = await tx.one("SELECT runner_id,status FROM delivery_tasks WHERE id=$1 FOR UPDATE",[taskId]);
+      if (!current || current.runner_id !== auth.runnerId || ["cancelled","delivered"].includes(current.status))
+        fail("ORDER_STATE_CONFLICT","任务已变更",409);
+      const usage = await tx.one(`SELECT count(*)::int n, min(id) FILTER (WHERE data_base64=$3) duplicate
+        FROM delivery_proofs WHERE task_id=$1 AND runner_id=$2 AND order_id=$4`,
+        [taskId,auth.runnerId,parsed.dataBase64,task.order_id]);
+      // Retry after a lost response does not consume storage again.
+      if (!usage.duplicate && usage.n >= 10) fail("RATE_LIMITED","凭证数量已达上限，请联系管理员",429);
+      const photoId = usage.duplicate || makePhotoId();
+      if (!usage.duplicate) await tx.query(
+        `INSERT INTO delivery_proofs (id, task_id, order_id, runner_id, content_type, byte_size, data_base64)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [photoId, task.id, task.order_id, auth.runnerId, parsed.contentType, parsed.byteSize, parsed.dataBase64],
+      );
+      return { photoId, proofPhotoUrl: "/api/v1/delivery-proofs/" + photoId,
+        contentType: parsed.contentType, byteSize: parsed.byteSize };
+    });
   }
 
   async function getDeliveryProof(photoId, auth) {

@@ -248,6 +248,10 @@ async function runFulfillmentFlow(t, mode) {
   const proofPhotoUrl = uploaded.body.data.proofPhotoUrl;
   assert.match(proofPhotoUrl, /^\/api\/v1\/delivery-proofs\/proof_[a-zA-Z0-9_-]+$/);
 
+  const repeated = await httpJson(origin,"POST","/uploads/delivery-proof",tokRunner,{
+    taskId:task.taskId, contentType:"image/png", dataBase64:TINY_PNG_B64
+  });
+  assert.equal(repeated.body.data.proofPhotoUrl,proofPhotoUrl);
   const read = token => fetch(origin + proofPhotoUrl, { redirect: "error", headers: token ? { Authorization: "Bearer " + token } : {} });
   assert.equal((await read()).status,401);
   assert.equal((await read(tokMerchantA)).status,404);
