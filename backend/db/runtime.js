@@ -16,6 +16,7 @@ function simulationOnly(e = process.env) {
     H404_PAYMENT_PROVIDER: "mock", H404_LIVE_PAYMENT_ENABLED: "0",
     H404_LIVE_SETTLEMENT: "0", H404_NOTIFICATION_MODE: "test",
     H404_PRINT_MODE: "mock", H404_VOICE_MODE: "mock", H404_WECOM_MODE: "mock",
+    H404_WECHAT_LOGIN_ENABLED: "0",
   };
   for (const [key, value] of Object.entries(flags))
     if (e[key] !== undefined && e[key] !== value) throw Error("INVALID_DEPLOY_CONFIG");

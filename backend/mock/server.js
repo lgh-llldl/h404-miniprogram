@@ -620,12 +620,20 @@ async function handle(req, res) {
     if (!body.code) return send(res, 400, envelope("VALIDATION_ERROR", "缺少 code", null, requestId));
     return send(res, 200, envelope("OK", "成功", {
       token: "mock-customer-usr_customer_demo",
+      expiresAt: new Date(Date.now() + 8 * 3600000).toISOString(),
       role: "customer",
       userId: "usr_customer_demo",
       addressId: "addr_demo_001",
       mock: true
     }, requestId));
   }
+
+  if (!persistence && method === "GET" && path === "/api/v1/auth/me") {
+    const auth = requireAuth(req, res, requestId);
+    if (!auth) return;
+    return send(res, 200, envelope("OK", "成功", auth, requestId));
+  }
+
 
   if (!persistence && method === "POST" && path === "/api/v1/auth/workbench") {
     const role = body.role;

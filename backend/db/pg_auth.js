@@ -170,15 +170,16 @@ async function login(db, path, b, auth, sourceToken, loginTransport) {
     const a = await tx.one(subject + " AND r.user_id=$1 AND r.role=$2", [user, role]);
     if (!a || (!wx && b.actorId && ![user, a.actorId].includes(b.actorId))) denied();
     const token = (mock() ? "test." : "wx.") + randomBytes(32).toString("hex");
-    await tx.query(
-      "INSERT INTO sessions(token_hash,role_id,auth_mode,app_id,fixture,expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '8 hours')",
+    const sess = await tx.one(
+      "INSERT INTO sessions(token_hash,role_id,auth_mode,app_id,fixture,expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '8 hours') RETURNING expires_at",
       [hash(token), a.roleId, ...environment(), !wx && (!auth || auth.fixture)],
     );
     const address = await tx.one(
       "SELECT id FROM addresses WHERE user_id=$1 AND status='active' ORDER BY is_default DESC,created_at LIMIT 1",
       [user],
     );
-    return { ...a, token, addressId: address?.id || null, mock: mock() };
+    const expiresAt = sess?.expires_at ? new Date(sess.expires_at).toISOString() : null;
+    return { ...a, token, expiresAt, addressId: address?.id || null, mock: mock() };
   });
 }
 

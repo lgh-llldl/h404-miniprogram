@@ -60,7 +60,32 @@ function checkTlsProfile(e) {
       /replace|placeholder|\.\./i.test(e.PGSSLROOTCERT))
     throw Error("INVALID_TLS_PROFILE");
 }
-module.exports = { validate, testConfig, checkTlsProfile };
+// 仅离线审查微信正式登录参数，永远不在本地/PROD_LOCKED 下访问公网 jscode2session。
+function checkWechatLoginProfile(e = process.env) {
+  const enabled = e.H404_WECHAT_LOGIN_ENABLED === "1" || e.H404_WECHAT_LOGIN_MODE === "wechat";
+  if (!enabled) return { enabled: false, mode: e.H404_WECHAT_LOGIN_MODE || "mock" };
+  const appId = String(e.H404_WECHAT_APP_ID || "").trim();
+  const secret = String(e.H404_WECHAT_APP_SECRET || "").trim();
+  const apiBase = String(e.H404_API_PUBLIC_BASE_URL || "").trim();
+  const badPlaceholder = /replace|placeholder|changeme|example|^mock/i;
+  if (!appId || badPlaceholder.test(appId) || !secret || badPlaceholder.test(secret))
+    throw Error("INVALID_WECHAT_LOGIN_CONFIG");
+  let parsed;
+  try {
+    parsed = new URL(apiBase);
+  } catch {
+    throw Error("INVALID_WECHAT_LOGIN_CONFIG");
+  }
+  const host = parsed.hostname.toLowerCase();
+  const localOrLan =
+    host === "localhost" ||
+    host === "::1" ||
+    /^127\.|^10\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^0\./.test(host);
+  if (parsed.protocol !== "https:" || localOrLan)
+    throw Error("INVALID_WECHAT_LOGIN_CONFIG");
+  throw Error("PROD_LOCKED");
+}
+module.exports = { validate, testConfig, checkTlsProfile, checkWechatLoginProfile };
 if (require.main === module) {
   try {
     checkTlsProfile(process.env);

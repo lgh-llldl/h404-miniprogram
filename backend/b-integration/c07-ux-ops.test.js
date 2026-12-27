@@ -91,6 +91,8 @@ function installWx(base, opts = {}) {
   const fault = { mode: null };
   const choices = [];
   const wx = {
+    getAccountInfoSync: () => ({ miniProgram: { envVersion: opts.envVersion || 'develop' } }),
+    login: o => { if (o && o.success) o.success({ code: opts.loginCode || 'customer' }); },
     getStorageSync: k => (storage.has(k) ? structuredClone(storage.get(k)) : ''),
     setStorageSync: (k, v) => storage.set(k, structuredClone(v)),
     removeStorageSync: k => storage.delete(k),
@@ -129,6 +131,11 @@ function loadPage(file, query = {}) {
   global.Page = def => { page = def; };
   const resolved = require.resolve(path.join(ROOT, file));
   delete require.cache[resolved];
+  for (const key of Object.keys(require.cache)) {
+    if (key.includes('/utils/vip.js') || key.includes('/utils/auth.js') || key.includes('/utils/env.js')) {
+      delete require.cache[key];
+    }
+  }
   require(resolved);
   delete global.Page;
   page.data = structuredClone(page.data);
@@ -211,7 +218,8 @@ test('C07 customer checkout page on PG: pass never preselected, thresholds, lost
   assert.equal(stored[0].paidTotal, '22.98');
   assert.equal(app.globalData.cart.length, 0, 'cart cleared after payment');
   assert.ok(env.log.requests.every(r => r.timeout === 6000));
-  assert.ok(env.log.requests.every(r => r.auth === 'Bearer ' + buyer), 'customer client uses fixed demo token');
+  assert.ok(env.log.requests.some(r => r.path === '/auth/wechat'), 'customer client logs in via /auth/wechat');
+  assert.ok(env.log.requests.filter(r => r.path !== '/auth/wechat').every(r => typeof r.auth === 'string' && r.auth.startsWith('Bearer test.')), 'customer client uses server-issued session token');
   console.log('C07 customer checkout', { orderRequests: orderReqs.length, orders: 1, succeededPayments: 1, totalFen: total });
 });
 
@@ -260,19 +268,17 @@ test('C07 customer session expiry / offline: checkout shows recoverable error, n
   assert.equal(page.data.error, '');
   assert.ok(page.data.quote);
 
-  // expire the demo customer session server-side
+  // D02: expire the customer session server-side -> client automatically re-logs in via wx.login() and recovers
   await f.db.query("UPDATE sessions SET expires_at=now()-interval '1 minute'");
   await page.onShow();
-  await settle(() => !page.data.loading, 'expired quote');
-  const expiredStatus = env.log.requests.at(-1).status;
-  assert.equal(expiredStatus, 401);
-  assert.equal(page.data.quote, null);
-  assert.equal(page.data.error, '凭证无效', 'server 401 message surfaced');
-  page.pay();
-  assert.equal(await f.count('SELECT count(*) n FROM orders'), 0);
+  await settle(() => !page.data.loading, 'recovered after 401');
+  const had401 = env.log.requests.some(r => r.status === 401);
+  assert.equal(had401, true, 'expired session triggered 401 before automatic re-login');
+  assert.equal(page.data.error, '', 'client recovered cleanly after 401 re-login');
+  assert.ok(page.data.quote, 'quote reloaded with refreshed session');
   const customerLoginUi = fs.readFileSync(path.join(ROOT, 'utils/vip.js'), 'utf8');
-  assert.match(customerLoginUi, /mock-customer-usr_customer_demo/, 'customer client has no login/refresh flow');
-  assert.doesNotMatch(customerLoginUi, /401/);
+  assert.doesNotMatch(customerLoginUi, /mock-customer-usr_customer_demo/, 'hardcoded demo token removed');
+  assert.match(customerLoginUi, /401/, '401 recovery implemented');
 
   // D01: orders list/detail and after-sales are backed by /api/v1 + PostgreSQL; demo advance removed
   const ordersSrc = fs.readFileSync(path.join(ROOT, 'pages/orders/orders.js'), 'utf8');
@@ -286,7 +292,7 @@ test('C07 customer session expiry / offline: checkout shows recoverable error, n
   assert.doesNotMatch(detailWxml, /看看下一步/);
   const feedbackRoutes = fs.readFileSync(path.join(ROOT, 'docs/contracts/openapi.yaml'), 'utf8');
   assert.match(feedbackRoutes, /^  \/api\/v1\/orders\/\{id\}\/after-sales:/m);
-  console.log('C07 customer expiry', { expiredStatus, error: '凭证无效 (asserted before retry)', ordersSource: 'api/v1 + postgres', feedback: 'api/v1 after-sales' });
+  console.log('C07 customer expiry', { had401, recoveredAfter401: true, ordersSource: 'api/v1 + postgres', feedback: 'api/v1 after-sales' });
 });
 
 test('C07 customer membership pages: agreement unchecked by default, purchase retry after lost response activates once', async t => {
@@ -754,7 +760,9 @@ test('C07 workbench audit: admin native page is read-only overview; release API 
   const cfg = require(path.join(ROOT, 'backend/workbench/miniprogram/config/index.js'));
   assert.equal(cfg.ENV_CONFIGS.release.apiBaseUrl, '');
   assert.equal(cfg.ENV_CONFIGS.trial.allowMockIdentityPicker, false);
+  assert.equal(cfg.ENV_CONFIGS.trial.apiBaseUrl, '');
   const vip = fs.readFileSync(path.join(ROOT, 'utils/vip.js'), 'utf8');
-  assert.match(vip, /http:\/\/172\.20\.10\.7:18080\/api\/v1/);
-  console.log('C07 workbench audit', { adminActions: [...new Set(actions)], releaseApiBaseUrl: '(unset)', customerDefaultBase: 'LAN demo IP' });
+  assert.doesNotMatch(vip, /172\.20\.10\.7/);
+  assert.doesNotMatch(vip, /mock-customer-usr_customer_demo/);
+  console.log('C07 workbench audit', { adminActions: [...new Set(actions)], releaseApiBaseUrl: '(unset)', customerDefaultBase: 'env-aware (develop loopback / release https required)' });
 });

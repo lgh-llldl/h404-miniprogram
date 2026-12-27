@@ -92,12 +92,14 @@ function request(options) {
   return new Promise(function (resolve, reject) {
     const opts = options || {};
     const runtimeConfig = config.getConfig(opts.envVersion, getWx());
-    const baseUrl = opts.baseUrl !== undefined ? opts.baseUrl : runtimeConfig.apiBaseUrl;
-    if (!baseUrl) {
+    let baseUrl = '';
+    try {
+      baseUrl = config.resolveApiBaseUrl(opts.envVersion, getWx(), opts.baseUrl);
+    } catch (cfgErr) {
       reject(
         createApiError(
-          'API_BASE_URL_NOT_CONFIGURED',
-          '正式环境 API 地址尚未配置，待 A 组联调'
+          (cfgErr && cfgErr.code) || 'API_BASE_URL_UNCONFIGURED',
+          (cfgErr && cfgErr.message) || '正式环境 API 地址尚未配置'
         )
       );
       return;

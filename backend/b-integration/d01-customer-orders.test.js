@@ -56,6 +56,8 @@ function installWx(base, opts = {}) {
   const storage = new Map(Object.entries(opts.storage || {}));
   const log = { requests: [], toasts: [], modals: [], nav: [] };
   const wx = {
+    getAccountInfoSync: () => ({ miniProgram: { envVersion: opts.envVersion || 'develop' } }),
+    login: o => { if (o && o.success) o.success({ code: opts.loginCode || 'customer' }); },
     getStorageSync: k => (storage.has(k) ? structuredClone(storage.get(k)) : ''),
     setStorageSync: (k, v) => storage.set(k, structuredClone(v)),
     removeStorageSync: k => storage.delete(k),
@@ -90,7 +92,7 @@ function loadPage(file, query = {}) {
   delete require.cache[resolved];
   // also bust orderApi/vip caches so pages pick up latest
   for (const key of Object.keys(require.cache)) {
-    if (key.includes('/utils/orderApi.js') || key.includes('/utils/vip.js') || key.includes('/utils/orderStatus.js')) {
+    if (key.includes('/utils/orderApi.js') || key.includes('/utils/vip.js') || key.includes('/utils/auth.js') || key.includes('/utils/env.js') || key.includes('/utils/orderStatus.js')) {
       delete require.cache[key];
     }
   }

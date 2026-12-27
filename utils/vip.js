@@ -1,20 +1,20 @@
+"use strict";
+
 const { plans, yuan } = require("../data/vip-config");
 const { maskPhone } = require("./format");
+const env = require("./env");
+const auth = require("./auth");
 
-function getMockBaseURL() {
-  const fallback = "http://172.20.10.7:18080/api/v1";
-  if (typeof wx === "undefined") return fallback;
-  try {
-    return wx.getStorageSync("h404_mock_base_url") || fallback;
-  } catch (err) {
-    return fallback;
-  }
-}
+let devOverrideBaseUrl = "";
 
-// Local development only. The demo account/address are bound together in backend/mock.
+// 仅保留开发环境兼容访问器，不包含任何硬编码局域网 IP 或固定令牌。
 const mock = {
-  baseURL: getMockBaseURL(),
-  token: "mock-customer-usr_customer_demo",
+  get baseURL() {
+    return env.resolveApiBaseUrl({ overrideBaseUrl: devOverrideBaseUrl });
+  },
+  set baseURL(value) {
+    devOverrideBaseUrl = typeof value === "string" ? value.trim() : "";
+  },
   addressId: "addr_demo_001"
 };
 
@@ -22,22 +22,80 @@ function key() {
   return "mini-" + Date.now() + "-" + Math.random().toString(36).slice(2);
 }
 
-function request(path, data, idempotencyKey) {
+function sendOnce(url, method, data, token, idemKey, networkMessage) {
   return new Promise((resolve, reject) => {
-    const header = { Authorization: "Bearer " + mock.token, "X-Request-Id": key() };
-    if (data) header["Idempotency-Key"] = idempotencyKey || key();
+    const header = {
+      Authorization: "Bearer " + token,
+      "X-Request-Id": key()
+    };
+    if (data !== undefined) {
+      header["content-type"] = "application/json";
+      if (idemKey) header["Idempotency-Key"] = idemKey;
+    }
     wx.request({
-      url: mock.baseURL + path, method: data ? "POST" : "GET", data, header, timeout: 6000,
+      url,
+      method,
+      data,
+      header,
+      timeout: 6000,
       success(res) {
-        const body = res.data || {};
-        if (res.statusCode === 200 && body.code === "OK" && body.data) return resolve(body.data);
-        const err = new Error(body.message || "服务暂不可用，请重试");
-        err.code = body.code;
-        reject(err);
+        resolve(res);
       },
-      fail() { reject(new Error("未连接模拟服务，请检查连接后重试")); }
+      fail() {
+        reject(new Error(networkMessage));
+      }
     });
   });
+}
+
+function parseApiResult(res) {
+  const body = (res && res.data) || {};
+  if (res && res.statusCode === 200 && body.code === "OK" && body.data) {
+    return { ok: true, data: body.data };
+  }
+  const err = new Error(body.message || "服务暂不可用，请重试");
+  err.code = body.code || (res && res.statusCode === 401 ? "UNAUTHORIZED" : undefined);
+  err.statusCode = res ? res.statusCode : 0;
+  return { ok: false, error: err };
+}
+
+function request(path, data, idempotencyKey) {
+  let envVersion;
+  let baseURL;
+  try {
+    envVersion = env.detectEnvVersion();
+    baseURL = env.resolveApiBaseUrl({ envVersion, overrideBaseUrl: devOverrideBaseUrl });
+  } catch (err) {
+    return Promise.reject(err);
+  }
+  const networkMessage =
+    envVersion === "develop" ? "未连接模拟服务，请检查连接后重试" : "网络连接失败，请检查网络后重试";
+  const method = data !== undefined ? "POST" : "GET";
+  // 写请求的幂等键在首次发送前固定生成，401 自动续期后必须携带完全相同的 Idempotency-Key 重试。
+  const idemKey = data !== undefined ? (idempotencyKey || key()) : null;
+  const sessionOpts = { envVersion, overrideBaseUrl: devOverrideBaseUrl };
+
+  const handleResponse = async (firstRes) => {
+    if (firstRes && firstRes.statusCode === 401) {
+      auth.clearSession();
+      const refreshed = await auth.ensureSession(Object.assign({ forceRefresh: true }, sessionOpts));
+      const retryRes = await sendOnce(baseURL + path, method, data, refreshed.token, idemKey, networkMessage);
+      const parsedRetry = parseApiResult(retryRes);
+      if (parsedRetry.ok) return parsedRetry.data;
+      throw parsedRetry.error;
+    }
+    const parsed = parseApiResult(firstRes);
+    if (parsed.ok) return parsed.data;
+    throw parsed.error;
+  };
+
+  const cached = auth.getSession();
+  if (cached && !auth.isSessionExpired(cached)) {
+    return sendOnce(baseURL + path, method, data, cached.token, idemKey, networkMessage).then(handleResponse);
+  }
+  return auth.ensureSession(sessionOpts).then((session) =>
+    sendOnce(baseURL + path, method, data, session.token, idemKey, networkMessage).then(handleResponse)
+  );
 }
 
 function chinaTime(utc) {
@@ -120,8 +178,10 @@ function outcome(status) {
 }
 
 function quoteInput(cart, channel, noodleQty, buyPass, couponId) {
+  const session = auth.getSession();
+  const addressId = (session && session.addressId) || mock.addressId;
   return {
-    channel, preview: true, addressId: mock.addressId, couponId: couponId || null,
+    channel, preview: true, addressId, couponId: couponId || null,
     noodleQty, buyPass, passId: plans[channel].passId,
     items: cart.map(line => ({
       skuId: line.id + (channel === "convenience" && line.packs && line.packs[0] ? "::" + line.packs[0] : ""),
