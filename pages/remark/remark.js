@@ -29,6 +29,8 @@ Page({
     this.setData({ note: note, presets: decoratePresets(note), fullHint: "" });
   },
   save() {
+    if (this._returning) return;
+    this._returning = true;
     const pages = getCurrentPages();
     const prev = pages[pages.length - 2];
     const note = (this.data.note || "").trim() || taste.delivery;
@@ -36,6 +38,11 @@ Page({
       prev._pendingNote = note;
       prev.setData({ note: note });
     }
-    wx.navigateBack();
+    wx.navigateBack({
+      fail: () => {
+        this._returning = false;
+        wx.showToast({ title: "返回失败，请重试", icon: "none" });
+      }
+    });
   }
 });

@@ -11,7 +11,11 @@ Component({
     error: { type: String, value: "" }
   },
   data: { lines: [] },
+  lifetimes: {
+    detached() { this._clearPrompt = null; }
+  },
   observers: {
+    open(value) { if (!value) this._clearPrompt = null; },
     cartlines(value) {
       if (Array.isArray(value)) this.setData({ lines: value });
     }
@@ -21,18 +25,31 @@ Component({
       this.setData({ lines: Array.isArray(lines) ? lines : [] });
     },
     noop() {},
-    onClose() { this.triggerEvent("close"); },
+    onClose() { this._clearPrompt = null; this.triggerEvent("close"); },
     onClear() {
+      if (!this.data.open || !this.data.count || this._clearPrompt) return;
+      const prompt = this._clearPrompt = {};
+      const finish = confirmed => {
+        if (prompt !== this._clearPrompt) return;
+        this._clearPrompt = null;
+        if (confirmed && this.data.open) this.triggerEvent("clear");
+      };
       wx.showModal({
         title: "清空购物车？",
         content: "将移除" + this.data.plan.business + "购物车中的所有商品",
         confirmText: "清空", confirmColor: "#e10613",
-        success: res => { if (res.confirm) this.triggerEvent("clear"); }
+        success: res => finish(res.confirm),
+        fail: () => finish(false)
       });
     },
-    togglePass() { this.triggerEvent("pass"); },
-    onConfirm() { this.triggerEvent("confirm"); },
+    togglePass() {
+      if (this.data.open && !this._clearPrompt && !this.data.loading) this.triggerEvent("pass");
+    },
+    onConfirm() {
+      if (this.data.open && !this._clearPrompt && !this.data.loading) this.triggerEvent("confirm");
+    },
     onChange(e) {
+      if (!this.data.open || this._clearPrompt) return;
       const { key, delta } = e.currentTarget.dataset;
       this.triggerEvent("change", { key, delta: Number(delta) });
     }
