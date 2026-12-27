@@ -289,6 +289,22 @@ async function runFulfillmentFlow(t, mode) {
   const badImg = await fetch(origin + "/api/v1/delivery-proofs/..%2F..%2Fetc%2Fpasswd", { redirect: "error" });
   assert.equal(badImg.status, 404);
 
+  if (workerDb) {
+    const basket = {channel:"hot_food",addressId:"addr_demo_001",items};
+    const quote = await httpJson(origin,"POST","/checkout/quote",tokCustomer,basket);
+    const other = await httpJson(origin,"POST","/orders",tokCustomer,
+      {...basket,quoteId:quote.body.data.quoteId},"e02-other");
+    assert.equal(other.status,200);
+    assert.notEqual(other.body.data.orderId,orderId);
+    // Valid image bytes attached to another order must not complete this task.
+    await workerDb.query(`INSERT INTO delivery_proofs(id,task_id,order_id,runner_id,content_type,byte_size,data_base64)
+      SELECT 'proof_other_order',task_id,$1,runner_id,content_type,byte_size,data_base64
+      FROM delivery_proofs WHERE id=$2`,[other.body.data.orderId,uploaded.body.data.photoId]);
+    const wrong = await httpJson(origin,"POST","/deliveries/"+task.taskId+"/items/"+itemId+"/complete",
+      tokRunner,{proofPhotoUrl:"/api/v1/delivery-proofs/proof_other_order"},"e02-other-photo");
+    assert.equal(wrong.body.code,"DELIVERY_PROOF_REQUIRED");
+  }
+
   // Complete with uploaded proof photo
   const completed = await httpJson(origin, "POST", "/deliveries/" + task.taskId + "/items/" + itemId + "/complete", tokRunner, {
     proofPhotoUrl,
@@ -300,6 +316,14 @@ async function runFulfillmentFlow(t, mode) {
   assert.equal(completed.body.data.deliveryProofUrl, proofPhotoUrl);
   assert.equal(completed.body.data.merchantOrdersCompleted, true);
   assert.ok(completed.body.data.messageId);
+
+  if (workerDb) {
+    const again = await httpJson(origin,"POST","/deliveries/"+task.taskId+"/items/"+itemId+"/complete",
+      tokRunner,{proofPhotoUrl},"d09-complete-ok");
+    assert.equal(again.body.data.messageId,completed.body.data.messageId);
+    assert.equal((await workerDb.one("SELECT count(*)::int n FROM customer_messages WHERE order_id=$1",[orderId])).n,1);
+    assert.equal((await workerDb.one("SELECT count(*)::int n FROM settlement_entries WHERE entry_type='runner_payable'")).n,1);
+  }
 
   // 6. Verify merchant order automatically became 'completed'
   const mAfter = await httpJson(origin, "GET", "/merchant/orders", tokMerchantA);
