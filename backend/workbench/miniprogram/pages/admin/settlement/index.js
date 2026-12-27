@@ -1,9 +1,8 @@
 const adminApi = require('../../../api/admin');
-const guard = require('../../../session/guard');
+const panel = require('../panel-state');
 const format = require('../../../utils/format');
 const { createIdempotencyKey } = require('../../../utils/id');
 
-const ROLE = 'admin';
 
 function describeError(error) {
   if (!error) return '未知错误';
@@ -21,6 +20,7 @@ Page({
     date: beijingToday(),
     weekInput: '',
     reasonInput: '',
+    ready: false,
     loading: false,
     saving: false,
     loadError: '',
@@ -38,8 +38,7 @@ Page({
   },
 
   onLoad: function () {
-    this._loadSeq = 0;
-    this._saving = false;
+    panel.init(this);
   },
 
   onShow: function () {
@@ -47,6 +46,7 @@ Page({
   },
 
   onUnload: function () {
+    this._closed = true;
     this._loadSeq += 1;
   },
 
@@ -65,19 +65,18 @@ Page({
   },
 
   loadData: function () {
-    const access = guard.ensurePageAccess(ROLE);
-    if (!access.allowed) return;
+    if (!panel.canRead(this)) return;
     const seq = (this._loadSeq || 0) + 1;
     this._loadSeq = seq;
     const targetDate = this.data.date || beijingToday();
     this.setData({ loading: true, loadError: '' });
 
-    Promise.all([
+    return Promise.all([
       adminApi.getFinanceDaily(targetDate),
       adminApi.getFinanceLedger(),
       adminApi.getFinanceSheets()
     ]).then(([dRes, lRes, sRes]) => {
-      if (seq !== this._loadSeq) return;
+      if (!panel.current(this, seq)) return;
       const dailyItems = (dRes && dRes.data && Array.isArray(dRes.data.items) ? dRes.data.items : []).map(function (row) {
         return Object.assign({}, row, { amountText: format.formatCurrencyFen(Number(row.amount_fen || 0)) });
       });
@@ -89,7 +88,7 @@ Page({
         return Object.assign({}, s, { totalText: format.formatCurrencyFen(Number(s.total_fen || 0)) });
       });
       this.setData({
-        loading: false,
+        ready: true, loading: false,
         dailyItems: dailyItems,
         counterparties: counterparties,
         sheets: sheets,
@@ -101,18 +100,16 @@ Page({
         }
       });
     }).catch((error) => {
-      if (seq !== this._loadSeq) return;
+      if (!panel.current(this, seq)) return;
       this.setData({ loading: false });
-      if (!error || error.code !== 'ADMIN_SCOPE_DENIED') {
-        const handled = guard.handleAuthError(error, ROLE);
-        if (handled && handled.handled) return;
-      }
+      if (panel.authHandled(this, error)) return;
       this.setData({ loadError: describeError(error) });
     });
   },
 
   onGenerateSheets: function (event) {
-    if (this._saving) return Promise.resolve();
+    if (!panel.canWrite(this)) return Promise.resolve();
+    const seq = this._loadSeq;
     const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
     const week = String(ds.week !== undefined ? ds.week : this.data.weekInput || '').trim();
     const reason = String(ds.reason !== undefined ? ds.reason : this.data.reasonInput || '').trim();
@@ -126,23 +123,23 @@ Page({
       { week: week, reason: reason },
       ds.idempotencyKey || createIdempotencyKey()
     ).then((res) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false, actionSuccess: '周结单已生成（模拟核对态，不触发真实打款）' });
       this.loadData();
       return res;
     }).catch((error) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false });
-      if (!error || error.code !== 'ADMIN_SCOPE_DENIED') {
-        const handled = guard.handleAuthError(error, ROLE);
-        if (handled && handled.handled) return;
-      }
+      if (panel.authHandled(this, error)) return;
       this.setData({ actionError: describeError(error) });
     });
   },
 
   onReviewSheet: function (event) {
-    if (this._saving) return Promise.resolve();
+    if (!panel.canWrite(this)) return Promise.resolve();
+    const seq = this._loadSeq;
     const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
     const reason = String(ds.reason !== undefined ? ds.reason : this.data.reasonInput || '').trim();
     if (!reason) {
@@ -155,17 +152,16 @@ Page({
       { sheetId: ds.sheetId, status: ds.status, reason: reason },
       ds.idempotencyKey || createIdempotencyKey()
     ).then((res) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false, actionSuccess: '结算单状态已更新为 ' + ds.status + '（模拟态）' });
       this.loadData();
       return res;
     }).catch((error) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false });
-      if (!error || error.code !== 'ADMIN_SCOPE_DENIED') {
-        const handled = guard.handleAuthError(error, ROLE);
-        if (handled && handled.handled) return;
-      }
+      if (panel.authHandled(this, error)) return;
       this.setData({ actionError: describeError(error) });
     });
   }

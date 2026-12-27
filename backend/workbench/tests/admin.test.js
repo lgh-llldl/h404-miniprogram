@@ -103,3 +103,67 @@ test('admin operational pages validate mandatory reason and send Idempotency-Key
   assert.equal(posts[0].data.status, 'resolved');
   assert.equal(posts[0].data.reason, '已核实少餐并处理');
 });
+
+const response = data => ({ body: { code: 'OK', data, requestId: 'test' } });
+const expired = { status: 401, body: { code: 'SESSION_EXPIRED', message: 'expired' } };
+const event = dataset => ({ currentTarget: { dataset } });
+
+for (const panel of ['rules','after-sales','identities','settlement']) {
+  test(panel + ' redirects once when an admin read expires', async t => {
+    const { nav } = setupAdminWx(() => expired);
+    t.after(() => { manager.clearLocalSession(); delete global.wx; });
+    const page = openPage('/pages/admin/' + panel + '/index');
+    await until(() => !page.data.loading);
+    assert.equal(nav.length, 1);
+    assert.match(nav[0], /entry.*expired/);
+    assert.equal(sessionStore.getSession(), null);
+  });
+}
+
+test('channel load failure never pairs old values with the new channel or enables writes', async t => {
+  const posts = [];
+  let fail = true;
+  setupAdminWx(({ method, path, query, data }) => {
+    if (method === 'POST') posts.push(data);
+    if (path.endsWith('/pricing')) {
+      const store = query.get('channel') === 'convenience';
+      if (store && fail) throw Error('offline');
+      return response({ current: { revision: store ? 8 : 4, timeoutMinutes: store ? 11 : 5 } });
+    }
+    return response({ items: [] });
+  });
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = openPage('/pages/admin/rules/index');
+  await until(() => !page.data.loading);
+  assert.equal(page.data.timeoutMinutesInput, '5');
+  page.onSelectChannel(event({ channel: 'convenience' }));
+  const save = event({ reason: 'fixture' });
+  await page.onSavePricing(save);
+  await until(() => !page.data.loading);
+  await page.onSavePricing(save);
+  assert.deepEqual(posts, []);
+  assert.ok(page.data.loadError);
+  assert.equal(page.data.timeoutMinutesInput, '');
+  fail = false;
+  page.onRefresh();
+  await until(() => !page.data.loading);
+  assert.equal(page.data.timeoutMinutesInput, '11');
+  await Promise.all([page.onSavePricing(save), page.onSavePricing(save)]);
+  await until(() => !page.data.loading);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].channel, 'convenience');
+  assert.equal(posts[0].expectedRevision, 8);
+});
+
+test('late admin write rejection must not revoke a replacement session', async t => {
+  setupAdminWx(({ method }) => method === 'POST' ? expired : response({ items: [] }));
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = openPage('/pages/admin/identities/index');
+  await until(() => !page.data.loading);
+  const pending = page.onUpdateMerchant(event({ id: 'm', reason: 'fixture', version: 1 }));
+  manager.clearLocalSession();
+  sessionStore.saveSession(sessionStore.createSession({ token: 'replacement', actorId: 'adm_second',
+    role: 'admin', expiresAt: new Date(Date.now() + 3600000).toISOString(), mock: true }));
+  await pending;
+  assert.equal(sessionStore.getSession()?.actorId, 'adm_second');
+});

@@ -1,6 +1,7 @@
 <view class="page">
   <brand-header title="身份审核与绑定" subtitle="商家、店员与跑腿员启停及绑定管理" roleText="管理员" />
 
+  <view wx:if="{{loading && !ready}}" class="notice">正在加载…</view>
   <view wx:if="{{loadError}}" class="notice notice--error action-notice">{{loadError}}</view>
   <view wx:if="{{actionError}}" class="notice notice--error action-notice">{{actionError}}</view>
   <view wx:if="{{actionSuccess}}" class="notice notice--success action-notice">{{actionSuccess}}</view>
@@ -10,10 +11,10 @@
       <text class="form-label">操作原因（所有启停/绑定操作必填，写入服务端审计）</text>
       <input class="form-input" value="{{reasonInput}}" placeholder="例如：审核通过绑定 / 暂停违规跑腿员" bindinput="onReasonInput" />
     </view>
-    <view class="btn btn--secondary btn--small" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新列表'}}</view>
+    <view class="btn btn--secondary btn--small" aria-role="button" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新列表'}}</view>
   </view>
 
-  <view class="section">
+  <view class="section" wx:if="{{ready && !loadError}}">
     <view class="section__head"><text class="section__title">商家列表（{{merchants.length}}）</text></view>
     <view wx:for="{{merchants}}" wx:key="id" class="row-card">
       <view class="row-card__head">
@@ -22,13 +23,13 @@
       </view>
       <text class="row-card__sub">渠道：{{item.channel}} · 接单：{{item.accept_mode}} · 版本 v{{item.version}}</text>
       <view class="row-card__actions">
-        <view class="btn btn--secondary btn--small" data-id="{{item.id}}" data-version="{{item.version}}" data-business-status="open" bindtap="onUpdateMerchant">恢复营业</view>
-        <view class="btn btn--secondary btn--small" data-id="{{item.id}}" data-version="{{item.version}}" data-business-status="paused" bindtap="onUpdateMerchant">暂停营业</view>
+        <view class="btn btn--secondary btn--small" data-id="{{item.id}}" data-version="{{item.version}}" data-business-status="open" aria-role="button" bindtap="onUpdateMerchant">恢复营业</view>
+        <view class="btn btn--secondary btn--small" data-id="{{item.id}}" data-version="{{item.version}}" data-business-status="paused" aria-role="button" bindtap="onUpdateMerchant">暂停营业</view>
       </view>
     </view>
   </view>
 
-  <view class="section">
+  <view class="section" wx:if="{{ready && !loadError}}">
     <view class="section__head"><text class="section__title">商家店员绑定（{{staff.length}}）</text></view>
     <view wx:for="{{staff}}" wx:key="id" class="row-card">
       <view class="row-card__head">
@@ -37,14 +38,14 @@
       </view>
       <text class="row-card__sub">角色ID：{{item.id}} · 绑定门店：{{item.scope_id || '未绑定'}}</text>
       <view class="row-card__actions">
-        <view class="btn btn--secondary btn--small" data-id="{{item.id}}" data-version="{{item.version}}" data-enabled="true" data-merchant-id="{{item.scope_id}}" bindtap="onUpdateStaff">启用绑定</view>
-        <view class="btn btn--secondary btn--small" data-id="{{item.id}}" data-version="{{item.version}}" data-enabled="false" bindtap="onUpdateStaff">停用</view>
-        <view class="btn btn--secondary btn--small" data-id="{{item.id}}" data-version="{{item.version}}" data-unbind="true" bindtap="onUpdateStaff">解绑</view>
+        <view class="btn btn--secondary btn--small" data-id="{{item.id}}" data-version="{{item.version}}" data-enabled="true" data-merchant-id="{{item.scope_id}}" aria-role="button" bindtap="onUpdateStaff">启用绑定</view>
+        <view class="btn btn--secondary btn--small" data-id="{{item.id}}" data-version="{{item.version}}" data-enabled="false" aria-role="button" bindtap="onUpdateStaff">停用</view>
+        <view class="btn btn--secondary btn--small" data-id="{{item.id}}" data-version="{{item.version}}" data-unbind="true" aria-role="button" bindtap="onUpdateStaff">解绑</view>
       </view>
     </view>
   </view>
 
-  <view class="section">
+  <view class="section" wx:if="{{ready && !loadError}}">
     <view class="section__head"><text class="section__title">跑腿员管理（{{runners.length}}）</text></view>
     <view wx:for="{{runners}}" wx:key="role_id" class="row-card">
       <view class="row-card__head">
@@ -53,8 +54,8 @@
       </view>
       <text class="row-card__sub">角色ID：{{item.role_id}} · 版本 v{{item.version}}</text>
       <view class="row-card__actions">
-        <view class="btn btn--secondary btn--small" data-role-id="{{item.role_id}}" data-version="{{item.version}}" data-enabled="true" bindtap="onUpdateRunner">启用</view>
-        <view class="btn btn--secondary btn--small" data-role-id="{{item.role_id}}" data-version="{{item.version}}" data-enabled="false" bindtap="onUpdateRunner">停用</view>
+        <view class="btn btn--secondary btn--small" data-role-id="{{item.role_id}}" data-version="{{item.version}}" data-enabled="true" aria-role="button" bindtap="onUpdateRunner">启用</view>
+        <view class="btn btn--secondary btn--small" data-role-id="{{item.role_id}}" data-version="{{item.version}}" data-enabled="false" aria-role="button" bindtap="onUpdateRunner">停用</view>
       </view>
     </view>
   </view>

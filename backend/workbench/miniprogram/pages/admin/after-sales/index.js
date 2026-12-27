@@ -1,9 +1,8 @@
 const adminApi = require('../../../api/admin');
-const guard = require('../../../session/guard');
+const panel = require('../panel-state');
 const format = require('../../../utils/format');
 const { createIdempotencyKey } = require('../../../utils/id');
 
-const ROLE = 'admin';
 
 function describeError(error) {
   if (!error) return '未知错误';
@@ -13,6 +12,7 @@ function describeError(error) {
 
 Page({
   data: {
+    ready: false,
     loading: false,
     saving: false,
     loadError: '',
@@ -24,8 +24,7 @@ Page({
   },
 
   onLoad: function () {
-    this._loadSeq = 0;
-    this._saving = false;
+    panel.init(this);
   },
 
   onShow: function () {
@@ -33,6 +32,7 @@ Page({
   },
 
   onUnload: function () {
+    this._closed = true;
     this._loadSeq += 1;
   },
 
@@ -45,17 +45,16 @@ Page({
   },
 
   loadData: function () {
-    const access = guard.ensurePageAccess(ROLE);
-    if (!access.allowed) return;
+    if (!panel.canRead(this)) return;
     const seq = (this._loadSeq || 0) + 1;
     this._loadSeq = seq;
     this.setData({ loading: true, loadError: '' });
 
-    Promise.all([
+    return Promise.all([
       adminApi.getAfterSales(),
       adminApi.getRefunds()
     ]).then(([aRes, rRes]) => {
-      if (seq !== this._loadSeq) return;
+      if (!panel.current(this, seq)) return;
       const tickets = (aRes && aRes.data && Array.isArray(aRes.data.items) ? aRes.data.items : []).map(function (t) {
         return Object.assign({}, t, {
           totalText: t.totalFen != null ? format.formatCurrencyFen(t.totalFen) : '—',
@@ -68,20 +67,18 @@ Page({
           canReview: r.status === 'pending'
         });
       });
-      this.setData({ loading: false, tickets: tickets, refunds: refunds });
+      this.setData({ ready: true, loading: false, tickets: tickets, refunds: refunds });
     }).catch((error) => {
-      if (seq !== this._loadSeq) return;
+      if (!panel.current(this, seq)) return;
       this.setData({ loading: false });
-      if (!error || error.code !== 'ADMIN_SCOPE_DENIED') {
-        const handled = guard.handleAuthError(error, ROLE);
-        if (handled && handled.handled) return;
-      }
+      if (panel.authHandled(this, error)) return;
       this.setData({ loadError: describeError(error) });
     });
   },
 
   onDecideAfterSale: function (event) {
-    if (this._saving) return Promise.resolve();
+    if (!panel.canWrite(this)) return Promise.resolve();
+    const seq = this._loadSeq;
     const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
     const reason = String(ds.reason !== undefined ? ds.reason : this.data.reasonInput || '').trim();
     if (!reason) {
@@ -95,23 +92,23 @@ Page({
       { status: ds.status, reason: reason },
       ds.idempotencyKey || createIdempotencyKey()
     ).then((res) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false, actionSuccess: '售后工单状态已更新为 ' + ds.status });
       this.loadData();
       return res;
     }).catch((error) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false });
-      if (!error || error.code !== 'ADMIN_SCOPE_DENIED') {
-        const handled = guard.handleAuthError(error, ROLE);
-        if (handled && handled.handled) return;
-      }
+      if (panel.authHandled(this, error)) return;
       this.setData({ actionError: describeError(error) });
     });
   },
 
   onApproveRefund: function (event) {
-    if (this._saving) return Promise.resolve();
+    if (!panel.canWrite(this)) return Promise.resolve();
+    const seq = this._loadSeq;
     const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
     const reason = String(ds.reason !== undefined ? ds.reason : this.data.reasonInput || '').trim();
     if (!reason) {
@@ -127,23 +124,23 @@ Page({
       payload,
       ds.idempotencyKey || createIdempotencyKey()
     ).then((res) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false, actionSuccess: '退款单已审核通过并记账' });
       this.loadData();
       return res;
     }).catch((error) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false });
-      if (!error || error.code !== 'ADMIN_SCOPE_DENIED') {
-        const handled = guard.handleAuthError(error, ROLE);
-        if (handled && handled.handled) return;
-      }
+      if (panel.authHandled(this, error)) return;
       this.setData({ actionError: describeError(error) });
     });
   },
 
   onRejectRefund: function (event) {
-    if (this._saving) return Promise.resolve();
+    if (!panel.canWrite(this)) return Promise.resolve();
+    const seq = this._loadSeq;
     const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
     const reason = String(ds.reason !== undefined ? ds.reason : this.data.reasonInput || '').trim();
     if (!reason) {
@@ -157,17 +154,16 @@ Page({
       { reason: reason },
       ds.idempotencyKey || createIdempotencyKey()
     ).then((res) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false, actionSuccess: '退款单已驳回并恢复原单状态' });
       this.loadData();
       return res;
     }).catch((error) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false });
-      if (!error || error.code !== 'ADMIN_SCOPE_DENIED') {
-        const handled = guard.handleAuthError(error, ROLE);
-        if (handled && handled.handled) return;
-      }
+      if (panel.authHandled(this, error)) return;
       this.setData({ actionError: describeError(error) });
     });
   }
