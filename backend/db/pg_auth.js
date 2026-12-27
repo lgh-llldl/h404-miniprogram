@@ -4,7 +4,8 @@ const { fail } = require("../mock/lib/quote");
 const { listTrips, deliveryRequest } = require("./pg_delivery");
 const hash = (token) => createHash("sha256").update(token).digest("hex");
 const mock = () => (process.env.H404_WECHAT_LOGIN_MODE || "mock") === "mock";
-const fixtures = () => mock() && process.env.H404_MOCK_FIXTURES === "1";
+const accounts = require("./accounts");
+const fixtures = () => !process.env.H404_WORKBENCH_ACCOUNTS && mock() && process.env.H404_MOCK_FIXTURES === "1";
 const mockAppId = () => {
   const app = process.env.H404_WECHAT_APP_ID;
   return !app || app === "mock" ? "mock" : "mock:" + app;
@@ -187,6 +188,16 @@ async function passwordLogin(db, b) {
   const passwords = require("./workbench_password");
   if (!b || typeof b !== "object" || Array.isArray(b)) invalid();
   if (typeof b.username !== "string" || typeof b.password !== "string" || !b.username.trim() || !b.password) invalid();
+  if (process.env.H404_WORKBENCH_ACCOUNTS) {
+    return accounts.login(db,b,subject,async (tx,a,username)=>{
+      const token=(mock()?"test.":"wx.")+randomBytes(32).toString("hex");
+      const row=await tx.one(`INSERT INTO sessions(token_hash,role_id,auth_mode,app_id,fixture,expires_at)
+        VALUES($1,$2,$3,$4,false,clock_timestamp()+interval '720 hours') RETURNING expires_at`,
+        [hash(token),a.roleId,...environment()]);
+      return {...a,token,username,displayName:username,sessionExpiresAt:new Date(row.expires_at).toISOString(),
+        expiresIn:passwords.REMEMBERED_SESSION_SECONDS,remembered:true,mock:mock()};
+    });
+  }
   // 演示账号只在隔离测试开关（mock 模式 + H404_MOCK_FIXTURES=1）下可用。
   const account = fixtures() ? passwords.verifyCredentials(b.username, b.password) : null;
   if (!account) fail("UNAUTHORIZED", "账号名称或密码错误", 401);
@@ -399,6 +410,11 @@ async function delivery(db, a, taskId, orderId, channel) {
 async function route(db, method, path, b, a, token, requestId, authorizedWrite, channel, loginTransport) {
   const post = method === "POST",
     read = method === "GET";
+  if (post && path === "/admin/workbench/accounts") {
+    if (!a || a.role!=="admin") denied();
+    return authorizedWrite(tx=>accounts.manage(tx,a,b,requestId));
+  }
+  if (post && path === "/auth/workbench" && process.env.H404_WORKBENCH_ACCOUNTS) denied();
   if (post && path === "/auth/workbench/login") return passwordLogin(db, b);
   if (post && ["/auth/wechat", "/auth/workbench"].includes(path)) return login(db, path, b, a, token, loginTransport);
   if (read && path === "/deliveries/trips") {

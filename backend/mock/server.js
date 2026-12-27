@@ -1570,6 +1570,7 @@ async function persistenceRoute(req, res, requestId, url, body) {
   return false;
 }
 async function start(port, options = {}) {
+  if (process.env.H404_WORKBENCH_ACCOUNTS && (process.env.H404_DB_MODE !== "postgres" || process.env.H404_MOCK_FIXTURES !== "0" || process.env.H404_WORKBENCH_ACCOUNTS !== "database")) throw Error("INVALID_ACCOUNT_MODE");
   require("../db/payment").serverAdapter();
   if (!["127.0.0.1", "localhost", "::1"].includes(HOST))
     throw new Error("Mock requires loopback H404_MOCK_HOST");
