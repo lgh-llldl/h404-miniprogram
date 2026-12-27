@@ -35,6 +35,9 @@ function tail(log) {
   }
 }
 async function monitor(pool, port, log, sink) {
+  const store = require("./alert_store").alertStore(sink);
+  const previous = store.previous;
+  let next;
   const result = { time: Date.now(), exceptions: 0 },
     alerts = [];
   for (const path of ["healthz", "readyz"]) {
@@ -97,19 +100,45 @@ async function monitor(pool, port, log, sink) {
   // 仅回传固定告警类别，禁止输出事件载荷和业务标识。
   try {
     const { rows: [signals] } = await pool.query(`
-      SELECT EXISTS (SELECT FROM skus WHERE inventory_mode='tracked' AND stock_qty IS NULL) AS stock,
+      SELECT floor(extract(epoch FROM statement_timestamp())*1000)::float8 AS sampled,
+        coalesce((SELECT greatest(0,floor(extract(epoch FROM statement_timestamp()-min(e.created_at))))::float8
+          FROM outbox_events e WHERE status='pending' AND NOT EXISTS
+          (SELECT FROM outbox_deliveries d WHERE d.event_id=e.event_id)),0) AS age,
+        EXISTS (SELECT FROM skus WHERE inventory_mode='tracked' AND stock_qty IS NULL) AS stock,
         EXISTS (SELECT FROM outbox_deliveries WHERE state='dead') AS dead,
         EXISTS (SELECT FROM outbox_deliveries WHERE state='leased' AND lease_until<now()) AS expired,
         EXISTS (SELECT FROM outbox_deliveries WHERE state='retry' AND next_attempt_at<=now()) AS retry,
         EXISTS (SELECT FROM notification_jobs WHERE status='failed_final') AS notification_failed,
         EXISTS (SELECT FROM outbox_events WHERE status='failed') AS publish_failed,
-        ARRAY(SELECT DISTINCT event_type FROM outbox_events
-          WHERE created_at>=now()-interval '1 minute' AND event_type IN
+        ARRAY(SELECT json_build_object('kind',event_type,'id',md5(event_id),
+          'time',floor(extract(epoch FROM created_at)*1000)::float8)
+          FROM outbox_events WHERE created_at >=
+            least(statement_timestamp(),coalesce(to_timestamp($1::float8/1000),statement_timestamp()))
+              - interval '5 minutes'
+          AND created_at <= statement_timestamp() AND event_type IN
           ('payment.exception','refund.exception','merchant.timeout','delivery.timeout',
-           'print.failed','voice.failed','notification.failed')) AS events`);
-    for (const key of ["stock", "dead", "expired", "retry", "notification_failed", "publish_failed"])
-      if (signals[key]) alerts.push(key);
-    alerts.push(...signals.events);
+           'print.failed','voice.failed','notification.failed')) AS events`, [previous.sampled ?? null]);
+    // 用数据库时钟跨过采样中断，额外回看五分钟以覆盖延迟提交。
+    const sampled = signals.sampled ?? result.time;
+    result.backlogAgeSec = signals.age ?? 0;
+    const seen = new Set(previous.seen);
+    const fresh = new Set();
+    const retained = [];
+    for (const event of signals.events) {
+      if (!seen.has(event.id)) fresh.add(event.kind);
+      if (event.time >= sampled - 300000) retained.push(event.id);
+    }
+    alerts.push(...fresh);
+    const reminded = {};
+    for (const key of ["stock", "dead", "expired", "retry", "notification_failed", "publish_failed", "backlog"]) {
+      if (!(key === "backlog" ? result.backlogAgeSec >= 300 : signals[key])) continue;
+      const last = previous.reminded?.[key];
+      if (!last || sampled < last || sampled - last >= 300000) {
+        alerts.push(key);
+        reminded[key] = sampled;
+      } else reminded[key] = last;
+    }
+    next = { sampled, seen: retained, reminded };
   } catch {
     alerts.push("business_metrics_unavailable");
   }
@@ -124,8 +153,7 @@ async function monitor(pool, port, log, sink) {
     if (result[key]?.cpuPercent >= 85 || result[key]?.rssKiB >= 1572864)
       alerts.push(key);
   result.alerts = alerts;
-  if (alerts.length)
-    fs.appendFileSync(sink, JSON.stringify(result) + "\n", { mode: 0o600 });
+  store.save(result, next);
   return result;
 }
 module.exports = { monitor };
@@ -141,7 +169,7 @@ async function main() {
   }
 }
 if (require.main === module)
-  main().catch(() => {
-    console.error("MONITOR_FAILED");
+  main().catch((error) => {
+    console.error(error.message === "UNSAFE_ALERT" ? "UNSAFE_ALERT" : "MONITOR_FAILED");
     process.exitCode = 1;
   });

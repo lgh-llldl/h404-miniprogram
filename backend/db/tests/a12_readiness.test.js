@@ -89,7 +89,7 @@ test("A12 probe logs and monitor tolerate non-object lines, emit no raw data", a
   fs.writeFileSync(file, ["null","false","[]","{",line].join("\n"));
   t.mock.method(global, "fetch", async () => new Response("ok"));
   const pool = { options: { max: 5 }, query: async sql => ({
-    rows: sql.includes("pg_stat_activity") ? [] : [{ dead: true, events: ["payment.exception"], payload: secret }]
+    rows: sql.includes("pg_stat_activity") ? [] : [{ dead: true, events: [{ kind: "payment.exception", id: "fixture", time: Date.now() }], payload: secret }]
   }) };
   const result = await monitor(pool, 18111, file, sink);
   assert.equal(result.exceptions, 1);
