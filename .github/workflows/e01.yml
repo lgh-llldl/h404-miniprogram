@@ -1,0 +1,20 @@
+name: E01 isolated regression
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix backend/db --ignore-scripts
+          npm ci --prefix backend/mock --ignore-scripts
+          echo "$(pg_config --bindir)" >> "$GITHUB_PATH"
+      - run: bash scripts/e01-ci.sh
