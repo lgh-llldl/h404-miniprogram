@@ -36,6 +36,10 @@ test("A11 环境隔离和连接池", () => {
   const secret = randomUUID();
   env.DATABASE_URL = env.DATABASE_URL.replace("REPLACE_ME", secret);
   assert.equal(testConfig(env).database, "h404_test_a11");
+  const accountTest = { ...env, H404_WORKBENCH_ACCOUNTS: "database", H404_MOCK_FIXTURES: "0" };
+  assert.equal(testConfig(accountTest).database, "h404_test_a11");
+  assert.throws(() => testConfig({ ...accountTest, H404_MOCK_FIXTURES: "1" }));
+  assert.throws(() => testConfig({ ...accountTest, H404_WORKBENCH_ACCOUNTS: "demo" }));
   for (const changes of [
     { APP_ENV: "prod", H404_PROD_UNLOCK: randomUUID() },
     { H404_MOCK_HOST: "0.0.0.0" },

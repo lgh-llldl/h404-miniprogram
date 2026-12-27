@@ -34,6 +34,8 @@ function validate(e = process.env) {
     +e.H404_MOCK_PORT > 65535
   )
     fail();
+  if (e.H404_WORKBENCH_ACCOUNTS !== undefined &&
+      (e.H404_WORKBENCH_ACCOUNTS !== "database" || e.APP_ENV !== "test")) fail();
   const required = {
     H404_DB_MODE: "postgres",
     H404_MOCK_HOST: "127.0.0.1",
@@ -42,7 +44,7 @@ function validate(e = process.env) {
     H404_LIVE_SETTLEMENT: "0",
     H404_NOTIFICATION_MODE: "test",
     H404_WECHAT_LOGIN_MODE: "mock",
-    H404_MOCK_FIXTURES: "1",
+    H404_MOCK_FIXTURES: e.H404_WORKBENCH_ACCOUNTS === "database" ? "0" : "1",
   };
   for (const [k, v] of Object.entries(required)) if (e[k] !== v) fail();
   poolOptions(e);

@@ -1,0 +1,13 @@
+**
+!backend/db/*.js
+!backend/db/package*.json
+!backend/db/payment/**/*.js
+!backend/db/migrations/*.sql
+!backend/b-notify/*.js
+!backend/mock/package*.json
+!backend/mock/*.js
+!backend/mock/lib/**/*.js
+!backend/deploy/*.js
+!docs/contracts/schemas/event-envelope.schema.json
+!pages/store/catalog.js
+!data/*.js
