@@ -5,5 +5,6 @@ for s in smoke store vip cart-checkout home-v2 customer-ux store-ux e-message; d
 npm --prefix backend/mock run check:contracts
 npm --prefix backend/mock test
 node backend/mock/tests/membership.test.js
+node --test scripts/joint-ux.test.js
 H404_MOCK_SERVER="$PWD/backend/mock/server.js" node --test backend/workbench/tests/*.test.js backend/b-notify/tests/*.test.js
 E01_FULL=1 bash backend/b-integration/run.sh
