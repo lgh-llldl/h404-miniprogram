@@ -527,7 +527,7 @@ test('C07 multi-store isolation & privacy RBAC across merchant, runner, customer
   assert.equal(rowsB.length, 1);
   assert.notEqual(rowsA[0].merchantOrderId, rowsB[0].merchantOrderId);
   for (const row of [...rowsA, ...rowsB]) {
-    assert.doesNotMatch(JSON.stringify(row), /roomNo|bedLabel|contactName|contactPhone|deliveryCode|312/i);
+    assert.doesNotMatch(JSON.stringify(row), /roomNo|bedLabel|contactName|contactPhone|deliveryCode|(?<![0-9a-f])312(?![0-9a-f])/i);
     assert.doesNotMatch(JSON.stringify(row), /寝室(?!\*\*\*)/, 'dorm mention in remark must be masked');
   }
   assert.doesNotMatch(JSON.stringify(rowsA), /sku_hot_b_800|跨店测试 B/);

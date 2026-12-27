@@ -7,7 +7,7 @@ const denied = () => fail("FORBIDDEN", "无权操作配送任务", 403);
 const invalid = () => fail("VALIDATION_ERROR", "配送参数或取餐码无效", 400);
 const capacity = () => fail("DELIVERY_CAPACITY_EXCEEDED", "超出行程容量");
 const mismatch = () => fail("DELIVERY_CHANNEL_MISMATCH", "不能混合业务");
-const activeTripExists = () => fail("ACTIVE_TRIP_EXISTS", "同渠道已有未完成行程，请并入或先完成", 409);
+const activeTripExists = () => fail("ACTIVE_TRIP_EXISTS", "当前已有未完成行程，请先完成当前行程后再接新单", 409);
 const bump = "version=version+1,updated_at=clock_timestamp()";
 
 // Count before joining stores. Only open trips follow the latest tier, as in price_trip().
@@ -143,21 +143,42 @@ async function claim(tx, a, ids, tripId, forceNewTrip = false) {
   if (held + distinctNewOrders > cap) capacity();
   const channel = orders[0].channel;
   if (orders.some((o) => o.channel !== channel)) mismatch();
-  // D04: default single_active_trip auto-attaches same-channel open trip (no 5×1-order arbitrage).
-  if (!tripId) {
-    const mode = await runnerMultiTripMode(tx);
-    const active = await tx.one(
-      `SELECT id FROM runner_trips
-         WHERE runner_id=$1 AND campus_id=$2 AND channel=$3 AND status='open'
-         ORDER BY created_at ASC, id ASC LIMIT 1 FOR UPDATE`,
-      [a.runnerId, a.campusId, channel],
+  // D04 (owner-confirmed 2026-12-27): under single_active_trip, a runner may hold at most ONE
+  // unfinished trip across all channels ('open'/'locked'/'exception'). While open, same-channel
+  // claims auto-attach up to 5 parent orders; once locked (or in another channel), both appending
+  // and opening a new trip are rejected with 409 until the unfinished trip completes.
+  if (tripId === "") invalid();
+  const mode = await runnerMultiTripMode(tx);
+  if (mode === "single_active_trip") {
+    const activeTrips = await tx.many(
+      `SELECT id, campus_id, channel, status FROM runner_trips
+         WHERE runner_id=$1 AND status IN ('open','locked','exception')
+         ORDER BY id ASC FOR UPDATE`,
+      [a.runnerId],
     );
-    if (active && mode === "single_active_trip") {
-      if (forceNewTrip) activeTripExists();
+    if (tripId) {
+      const target = await tx.one(
+        "SELECT * FROM runner_trips WHERE id=$1 FOR UPDATE",
+        [tripId],
+      );
+      if (!target || target.runner_id !== a.runnerId || target.campus_id !== a.campusId)
+        denied();
+      if (target.status !== "open") conflict();
+      if (target.channel !== channel) mismatch();
+      if (forceNewTrip || activeTrips.some((t) => t.id !== target.id))
+        activeTripExists();
+    } else if (activeTrips.length > 0) {
+      if (forceNewTrip || activeTrips.length > 1) activeTripExists();
+      const active = activeTrips[0];
+      if (
+        active.campus_id !== a.campusId ||
+        active.status !== "open" ||
+        active.channel !== channel
+      ) {
+        activeTripExists();
+      }
       tripId = active.id;
     }
-  } else if (tripId === "") {
-    invalid();
   }
   let orderCount = new Set(orders.map((o) => o.id)).size;
   if (tripId) {

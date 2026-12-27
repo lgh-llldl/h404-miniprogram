@@ -96,7 +96,13 @@ test('C04 PG: cross-store hot food events and tickets flow to simulated WeCom/pr
   await d.drain();
   assert.equal(f.log.filter(x => x.action === 'send').length, sends);
   const trace = d.trace(f.ctx.handles.admin);
-  assert.doesNotMatch(JSON.stringify(trace), leak);
+  const traceJson = JSON.stringify(trace);
+  // Strip only random UUIDs / hex entity IDs before checking room number "312" to avoid random hex collision without weakening redaction checks.
+  const traceWithoutRandomIds = traceJson
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<uuid>')
+    .replace(/\b(?:evt|ord|mo|job)_[0-9a-f-]{8,}\b/gi, '<id>');
+  assert.doesNotMatch(traceWithoutRandomIds, leak);
+  assert.doesNotMatch(traceJson, /roomNo|bedLabel|contactName|contactPhone|address|deliveryCode|pickupCode|寝室/i);
   assert.ok(trace.audit.length > 0);
   // restart: reopening the queue file keeps sent jobs sent
   const d2 = f.open();

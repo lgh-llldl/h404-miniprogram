@@ -136,7 +136,7 @@ test('C02 buyPass cross-store hot food: combined pay, two tickets, envelope, pri
   const [first] = await mine(a);
   const [second] = await mine(b);
   assert.deepEqual([first.kitchenStatus, second.kitchenStatus], ['accepted', 'pending']);
-  assert.doesNotMatch(JSON.stringify(first), /roomNo|contactPhone|312|跨店测试 B|membershipPurchaseId/);
+  assert.doesNotMatch(JSON.stringify(first), /roomNo|contactPhone|(?<![0-9a-f])312(?![0-9a-f])|跨店测试 B|membershipPurchaseId/);
 
   const act = (row, action) => '/merchant/orders/' + row.merchantOrderId + '/' + action;
   await api(a, act(second, 'accept'), {}, 403);

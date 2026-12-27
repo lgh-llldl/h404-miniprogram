@@ -52,7 +52,9 @@ test("convenience quantities and specs, no membership disclosure", async t => {
   const text = await w.preview(h.store, job.jobId);
   assert.match(text, /普通桶 ×3/);
   assert.match(text, /冲泡 2 份/);
-  assert.doesNotMatch(text, /会员|免费|床|宿舍|312/);
+  assert.doesNotMatch(text, /会员|免费|床|宿舍/);
+  // Strip random generated IDs/pickup codes so a UUID containing "312" does not false-fail the room-number redaction check.
+  assert.doesNotMatch(text.replace(/^(?:取餐码|子单|批次) .*$/gm, ""), /312/);
 });
 
 for (const outcomes of [["not_printed", "printed"], ["timeout", "printed"],

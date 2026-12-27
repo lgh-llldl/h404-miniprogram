@@ -103,7 +103,13 @@ test("C04 e2e (Mock event flow): routed messages reach WeCom/subscription adapte
   assert.equal(new Set(prints.map(j => j.merchantId)).size, 2);
   const trace = d.trace(s.handles.admin, o.orderId);
   assert.ok(trace.audit.some(a => a.action === "sent"));
-  assert.doesNotMatch(JSON.stringify(trace), /roomNo|bedLabel|contactPhone|deliveryCode|pickupCode|寝室|312/);
+  const traceJson = JSON.stringify(trace);
+  // Strip only random UUIDs / hex entity IDs before checking room number "312" to avoid random hex collision without weakening redaction checks.
+  const traceWithoutRandomIds = traceJson
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<uuid>")
+    .replace(/\b(?:evt|ord|mo|job)_[0-9a-f-]{8,}\b/gi, "<id>");
+  assert.doesNotMatch(traceWithoutRandomIds, /roomNo|bedLabel|contactPhone|deliveryCode|pickupCode|寝室|312/);
+  assert.doesNotMatch(traceJson, /roomNo|bedLabel|contactPhone|deliveryCode|pickupCode|寝室/i);
   assert.throws(() => d.trace(s.handles.a, o.orderId), /FORBIDDEN/);
   assert.throws(() => d.trace(s.handles.customer, o.orderId), /FORBIDDEN/);
 });

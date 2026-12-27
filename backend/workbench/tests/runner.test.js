@@ -83,7 +83,7 @@ test('entry → cross-store pickup → clear storage and re-login → one handof
   const [{ taskId: id, count, quote }] = p.data.tasks;
   assert.equal(count, 2);
   assert.equal(quote, '¥1.50');
-  assert.doesNotMatch(JSON.stringify(p.data), /312|上铺|pickupCode|deliveryCode|address|contact|楼/);
+  assert.doesNotMatch(JSON.stringify(p.data), /(?<![0-9a-f])312(?![0-9a-f])|上铺|pickupCode|deliveryCode|address|contact|楼/);
   p.onToggle(tap({ id }));
   await f.submit({});
   const task = () => p.data.trips[0].tasks[0];

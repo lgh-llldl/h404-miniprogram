@@ -123,19 +123,25 @@ test("A06-2 recover a partially picked trip after API restart and fresh runner l
 });
 test("A06-2 list keeps tasks grouped by trip and scoped to each runner", async (t) => {
   const { api, order } = await setup(t);
-  const first = await order(), second = await order(), extra = await order(shop), theirs = await order();
+  const first = await order(), second = await order(), extra = await order(), shopOrder = await order(shop), theirs = await order();
   const batch = await api(runner, trips, { taskIds: [first.task, second.task] });
-  const single = await api(runner, extra.path + "/claim", {});
+  // Owner-confirmed single_active_trip: same-channel claim merges into the one unfinished trip.
+  const merged = await api(runner, extra.path + "/claim", {});
+  assert.equal(merged.tripId, batch.tripId);
+  assert.equal(merged.orderCount, 3);
+  // Cross-channel claim must be rejected while that unfinished trip is still open/locked.
+  await api(runner, shopOrder.path + "/claim", {}, 409);
   const separate = await api(other, theirs.path + "/claim", {});
   await deliver(api, first);
   const { items } = await api(runner, trips);
-  assert.equal(items.length, 2);
+  assert.equal(items.length, 1);
   const locked = items.find(trip => trip.tripId === batch.tripId);
   assert.equal(locked.status, "locked");
-  assert.deepEqual(locked.tasks.map(task => task.status).sort(), ["assigned", "delivered"]);
-  const open = items.find(trip => trip.tripId === single.tripId);
-  assert.equal(open.status, "open");
-  assert.deepEqual(open.tasks.map(task => task.taskId), [extra.task]);
+  assert.deepEqual(locked.tasks.map(task => task.status).sort(), ["assigned", "assigned", "delivered"]);
+  assert.deepEqual(
+    locked.tasks.map(task => task.taskId).sort(),
+    [first.task, second.task, extra.task].sort(),
+  );
   assert.deepEqual((await api(other, trips)).items.map(trip => trip.tripId), [separate.tripId]);
 
   // A refund on the delivered order flags the unfinished trip without undoing the handoff.

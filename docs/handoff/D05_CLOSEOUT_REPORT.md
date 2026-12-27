@@ -2,11 +2,11 @@
 
 - **日期**：2026-12-27（UTC+8）
 - **收尾分支**：`feat/d05-closeout`（自 `feat/d05-compliance-review-pages` `bb7000dd4191418113c599fbf3c25c76d1e740fc` 切出，未改写任何历史分支尖端，`main` `bdaad70` 未动）
-- **范围**：仅完成 D05 收尾四项任务；**未启动 D06 / D07 / D08**；`PROD_LOCKED` 保持生效，无云资源采购、无公网暴露、无真实支付/结算/通知。
+- **范围**：完成 D05 收尾 + 负责人确认后的 D04 单一未完成行程规则修复；**未启动 D06 / D07 / D08**；`PROD_LOCKED` 保持生效，无云资源采购、无公网暴露、无真实支付/结算/通知。
 - **当前结论**：
-  - 迁移完整性校验修复与全量本地回归：**通过（427/427 `node:test` 通过，0 失败，0 跳过；含原 421/421 + 6 条新增负向用例；`check:sql` 与 `check:contracts` 通过）**。
-  - **D04 验收阻塞（待负责人定夺）**：独立核对发现 D04 默认生效的 `runner_multi_trip_mode = 'single_active_trip'`（无 `tripId` 自动并入同渠道活跃开放行程，以及 `forceNewTrip: true` 返回 `409 ACTIVE_TRIP_EXISTS`）**属于未获负责人明确确认的新增规则**。因涉及跑腿计费与资金口径，本次未擅自改动计费或领取行为，而是将其明确登记为 D04 验收阻塞项。
-  - **GitHub 推送与 PR 阻塞**：敏感信息扫描已通过（仅存在测试用脱敏/占位夹具，无真实密钥或 PII），但本机缺少 GitHub 凭据（`gh` 未登录，`git push --dry-run` 报 `could not read Username for 'https://github.com'`），未尝试任何绕过手段，分支保留在本地并已打包完整可恢复 Git bundle 与 SHA-256 校验清单。
+  - 迁移完整性校验修复与全量本地回归：**通过（431/431 `node:test` 通过，0 失败，0 跳过；含原 421/421 + 6 条迁移负向 + 4 条 D04 并发/完成态用例；`check:sql` 与 `check:contracts` 通过）**。
+  - **D04 单一未完成行程规则**：负责人已于 2026-12-27 明确确认采用 `single_active_trip`（每人同时只有一个未完成行程；最多合并 5 个同业务顾客主单；首次取餐锁价后禁止追加或新开行程；完成后才可领取下一趟；小卖部阶梯报酬暂沿用 `120/200/270/320/350` 分做模拟测试）。代码与并发测试已按该口径修复并通过全量回归。
+  - **GitHub 推送与 PR**：敏感信息扫描已通过；本机仍缺 GitHub 凭据，未推送、未合并 `main`；功能分支与完整 Git bundle 保留在本地，待授权后交 A 组复核。
 
 ---
 
@@ -20,28 +20,46 @@
     2. 所有基线历史迁移文件的 SHA-256 内容哈希必须与基线逐字节一致（任意篡改即抛 `MIGRATION_TAMPERED`）。
     3. 目录下所有文件必须满足 `^(\d{4})_[a-z0-9_]+\.sql$`，且全目录 4 位编号全局唯一（与基线冲突或新增迁移之间冲突均抛 `MIGRATION_DUPLICATE_NUMBER`）。
     4. 仅允许新增增量迁移：编号必须严格大于基线最大编号（`> 0023`，否则抛 `MIGRATION_OUT_OF_ORDER`），且文件非空。
-- 更新 `backend/b-integration/d02-auth-session-env.test.js`：
-  - `D02.6` 改用 `assertMigrationIntegrity({ root: ROOT, baselineRef: 'feat/d01-customer-orders-aftersales' })`，同时保留 `data/menu.js`、`AGENTS.md`、`docs/DEVELOPMENT_STANDARD.md` 与基线零差异断言。
-  - 新增 3 条显式负向用例（使用临时目录副本测试，不触碰仓库内已提交迁移）：
-    - `D02.7`：篡改基线迁移 `0023_customer_after_sales.sql` 内容 → 必须失败（`MIGRATION_TAMPERED`）。
-    - `D02.8`：删除基线迁移 `0023_customer_after_sales.sql` → 必须失败（`MIGRATION_DELETED`）。
-    - `D02.9`：重复编号（分别测试与基线 `0023` 冲突及与增量 `0024` 冲突） → 必须失败（`MIGRATION_DUPLICATE_NUMBER`）。
-- 更新 `backend/b-integration/d03-admin-workbench.test.js`：
-  - `D03-8` 改用 `assertMigrationIntegrity({ root: ROOT, baselineRef: 'feat/d02-auth-session-env' })`，同时保留受保护文件零差异与 `PROD_LOCKED` 检查。
-  - 新增 3 条显式负向用例（使用临时目录副本测试）：
-    - `D03-9`：篡改基线迁移 `0001_init.sql` 内容 → 必须失败（`MIGRATION_TAMPERED`）。
-    - `D03-10`：删除基线迁移 `0022_payment_callback_audit.sql` → 必须失败（`MIGRATION_DELETED`）。
-    - `D03-11`：重复编号（`0023` 冲突及 `0024` 冲突） → 必须失败（`MIGRATION_DUPLICATE_NUMBER`）。
+- 更新 `backend/b-integration/d02-auth-session-env.test.js` / `d03-admin-workbench.test.js`：改用共享完整性校验，并各新增 3 条显式负向用例（临时目录副本，不触碰已提交迁移）。
 
 ### 1.2 负向校验结果
-- 6/6 负向用例全部通过（`D02.7`、`D02.8`、`D02.9`、`D03-9`、`D03-10`、`D03-11`），证实篡改、删除、重复编号仍会严格失败。
+- 6/6 负向用例全部通过（`D02.7`、`D02.8`、`D02.9`、`D03-9`、`D03-10`、`D03-11`）。
 - 已发布 SQL 迁移 `0001`–`0024`、`data/menu.js`、`AGENTS.md`、`docs/DEVELOPMENT_STANDARD.md` 一字未改。
 
 ---
 
-## 二、全量回归与契约/SQL 检查结果
+## 二、负责人确认后的 D04 单一未完成行程修复
 
-运行环境：本地隔离临时 PostgreSQL 17.12（仅回环 `127.0.0.1`，非超级用户 `d05_closeout`，SCRAM-SHA-256；测试完毕已停止并彻底删除临时数据目录，`pgrep -af postgres` 确认无残留进程），Node v24.24.0，PyYAML 本地加载。
+### 2.1 确认口径（2026-12-27）
+1. 跑腿每人同时只允许 **一个** 未完成行程（`status IN ('open','locked','exception')`，跨全部渠道）。
+2. 行程仍为 `open` 时，同渠道领取自动并入，最多 5 个顾客主单（跨店子单计 1 个主单；热食与小卖部永不混渠）。
+3. 首次取餐将行程锁为 `locked` 后：**禁止追加到该行程**，也**禁止以任何参数新开行程**（同渠/跨渠、有无 `tripId`、`forceNewTrip: true` 一律 `409 ACTIVE_TRIP_EXISTS` 或 `ORDER_STATE_CONFLICT`）。
+4. 仅当该未完成行程全部完成后，才可领取下一趟。
+5. 小卖部阶梯报酬暂沿用 `120 / 200 / 270 / 320 / 350` 分做模拟测试。
+
+### 2.2 代码修复（`backend/db/pg_delivery.js`）
+- 在已有 `pg_advisory_xact_lock(hashtext('runner_claim:' || runnerId))` 串行化基础上：
+  - `single_active_trip` 模式对跑腿全部未完成行程 `ORDER BY id ASC FOR UPDATE` 加锁读取。
+  - 无 `tripId`：若已有未完成行程，仅当其为同校区、同渠道且 `open` 时自动并入；否则（含 `locked`/`exception`/跨渠/跨校区/`forceNewTrip`）一律 `409 ACTIVE_TRIP_EXISTS`。
+  - 有 `tripId`：目标行程必须属于本人、同校区、同渠道且 `open`；若另有其它未完成行程或 `forceNewTrip`，拒绝。
+- `allow_multi_trip` 仍可由管理员显式开启（需原因 + 审计）；渠道隔离与跨行程 5 单上限不变。
+- **未修改** 已发布迁移 `0001`–`0024`（含 `0024_runner_multi_trip_policy.sql`）。
+
+### 2.3 测试修复与新增
+- `backend/db/tests/a06_2_delivery.test.js`：列表分组用例改为在单一未完成行程下验证同渠并入、跨渠 409、按跑腿隔离。
+- `d04-runner-cap-payout.test.js`：新增真实本地 PG 并发/完成态用例：
+  - **D04-9**：`locked` 未满 5 单时，追加/新开（同渠/跨渠、有无 `tripId`、`forceNewTrip`、批量 trips）全部 409，快照不可变。
+  - **D04-10**：领取 vs 首次取餐锁价 `Promise.all` 竞态：最多 1 个行程，锁后拒绝，`reward_fen` 不可变。
+  - **D04-11**：同跑腿并发跨渠领取（热食+小卖部）→ 最多 1 个未完成行程，落败渠道全部 409。
+  - **D04-12**：行程全部送达（核销配送码）完成后，可立即领取新行程；小卖部档位 `120/200/270/320/350` 分保持。
+  - **D04-3** 更新：默认 `single_active_trip` 拦截跨渠；显式切到 `allow_multi_trip` 后仍隔离渠道并维持 5 单上限。
+- 脱敏稳定性（不降低标准）：对随机 UUID/实体 ID 中偶然出现的 `312` 子串，先剥离 ID 或使用 `(?<![0-9a-f])312(?![0-9a-f])` 后再断言寝室号未泄露；字段名红线（`roomNo`/`bedLabel`/`contactPhone` 等）保持原样检查。涉及 `printer.test.js`、`c04_notify.test.js`、`c04-notify.test.js`、以及 `c02`/`c07`/`first-order`/`runner` 相关断言。
+
+---
+
+## 三、全量回归与契约/SQL 检查结果
+
+运行环境：本地隔离临时 PostgreSQL 17.12（仅回环 `127.0.0.1`，非超级用户，SCRAM-SHA-256；测试完毕已停止并彻底删除临时数据目录，`pgrep` 确认无残留进程），`PYTHONPATH` 指向本地 PyYAML。
 
 | 套件 | 执行环境（真实本地 PG / Mock / 模拟运行时） | 用例数 | 通过 | 失败 | 跳过 |
 |------|----------------------------------------------|--------|------|------|------|
@@ -52,69 +70,38 @@
 | `backend/workbench/tests/*.test.js` | 模拟工作台 + 内存 Mock | 15 | 15 | 0 | 0 |
 | `backend/b-notify/tests/*.test.js` | 模拟通知适配器 | 53 | 53 | 0 | 0 |
 | `d05-compliance-review-pages.test.js` | 模拟小程序运行时 | 7 | 7 | 0 | 0 |
-| `d04-runner-cap-payout.test.js` | 真实本地 PG 17.12 | 8 | 8 | 0 | 0 |
-| `d03-admin-workbench.test.js`（原 8 + 新增 3 负向） | 真实本地 PG 17.12 + 模拟工作台 | 11 | 11 | 0 | 0 |
-| `d02-auth-session-env.test.js`（原 6 + 新增 3 负向） | 真实本地 PG 17.12 + 模拟小程序 | 9 | 9 | 0 | 0 |
+| `d04-runner-cap-payout.test.js` | 真实本地 PG 17.12 | 12 | 12 | 0 | 0 |
+| `d03-admin-workbench.test.js` | 真实本地 PG 17.12 + 模拟工作台 | 11 | 11 | 0 | 0 |
+| `d02-auth-session-env.test.js` | 真实本地 PG 17.12 + 模拟小程序 | 9 | 9 | 0 | 0 |
 | `d01-customer-orders.test.js` | 真实本地 PG 17.12 | 5 | 5 | 0 | 0 |
 | `c07-ux-ops.test.js` | 真实本地 PG 17.12 | 11 | 11 | 0 | 0 |
 | `c04-notify.test.js` | 真实本地 PG 17.12 + 模拟通知 | 5 | 5 | 0 | 0 |
 | `c02-integrated.test.js` | 真实本地 PG 17.12 | 5 | 5 | 0 | 0 |
 | `first-order.test.js` | 真实本地 PG 17.12 | 4 | 4 | 0 | 0 |
 | `scripts/vip.js` + `scripts/cart-checkout.js` | 本地脚本 | — | PASS | 0 | 0 |
-| **合计（`node:test`）** | **真实本地 PG + Mock/模拟运行时** | **427** | **427** | **0** | **0** |
+| **合计（`node:test`）** | **真实本地 PG + Mock/模拟运行时** | **431** | **431** | **0** | **0** |
 
-- **原 421 项核对**：原 421 项 `node:test` 用例全部 **421/421 通过（0 失败，0 跳过）**；新增 6 项迁移完整性负向用例 **6/6 通过（0 失败，0 跳过）**；总计 **427/427 通过**。
-- 注：首次回归中 `b-notify` 曾偶发 1 次随机 UUID 包含子串 `312` 触发脱敏正则 `/312/` 误报，随后整套脚本完整重跑一次实现 **17/17 套件、427/427 用例一次性全绿（0 失败、0 跳过）**。
-
----
-
-## 三、D04 五单上限与多行程计费独立核对
-
-独立通读 `backend/db/pg_delivery.js`、`backend/db/pg_auth.js`、`backend/db/migrations/0001_init.sql`、`0016_admin.sql`、`0021_delivery_resume.sql`、`0024_runner_multi_trip_policy.sql` 以及 `C06/C07/C08/D04` 报告与 Git 历史：
-
-### 3.1 符合已确认规则的部分
-1. **同时最多领取 5 个顾客主单**：`runners.order_cap` 默认 5（`CHECK(order_cap BETWEEN 1 AND 5)`）；`pg_delivery.js` `claim()` 对同一跑腿加事务咨询锁 `pg_advisory_xact_lock(hashtext('runner_claim:' || runnerId))`，统计跨全部行程未完成任务 `COUNT(DISTINCT order_id)`（状态 `assigned/picked_up/delivering/exception`），超出即拒（`DELIVERY_CAPACITY_EXCEEDED`）。（C06 引入的跨行程上限修复仍待 A 组独立复核。）
-2. **跨店合并子单计 1 个顾客主单**：顾客父单 `orders.id` 对应单条 `delivery_tasks`，跨店子单 `merchant_orders` 挂在 `delivery_items`；`claim()` 与触发器 `price_trip()` 均按 `COUNT(DISTINCT order_id)` 计数。
-3. **热食与小卖部严禁混合**：同次领取跨渠道、追加到异渠道行程均返回 `DELIVERY_CHANNEL_MISMATCH`；活跃行程查询亦按 `channel` 隔离。
-4. **阶梯报酬档位**：`0001_init.sql` 初始值未改——热食 1/2/3/4/5 单为 `150 / 260 / 330 / 400 / 450` 分（1.5/2.6/3.3/4.0/4.5 元），小卖部为 `120 / 200 / 270 / 320 / 350` 分（1.2/2.0/2.7/3.2/3.5 元）。
-5. **费率可配置且锁定快照不可变**：`0021_delivery_resume.sql` 的 `price_trip()` 触发器在行程 `open -> locked` 时写入 `locked_tasks`、`locked_at`、`reward_fen`、`pricing_revision`；进入 `locked` 后强制保留旧快照，进入 `completed/resolved` 后禁止修改。
-
-### 3.2 未确认规则生效核查（D04 验收阻塞）
-- **当前代码生效行为（D04 `ed3b833` 引入）**：
-  - `0024_runner_multi_trip_policy.sql` 将全局配置 `runner_multi_trip_mode` 默认设为 `'single_active_trip'`。
-  - 在 `pg_delivery.js` `claim()` 中：跑腿不传 `tripId` 领取时，若同渠道已有 `status='open'` 行程，会**自动并入最早的开放行程**；若显式传 `forceNewTrip: true`，则返回 `409 ACTIVE_TRIP_EXISTS`。管理员可将配置切为 `allow_multi_trip`。
-  - 另观察到实现细节：`single_active_trip` 仅检查 `status='open'` 行程；若跑腿已有 `locked`（已出发/已取餐）行程且未满 5 单，再次无 `tripId` 领取仍会新建第二个行程。
-- **变更前行为（C06–D03）**：不传 `tripId` 领取会新建一条 `runner_trips` 记录（只要跨行程未完成主单总数 ≤ 5），无自动并入，也无 `forceNewTrip` 与 `409 ACTIVE_TRIP_EXISTS`。
-- **是否获负责人确认**：**未确认**。经查 `docs/handoff/C06_TEST_REPORT.md`、`C07_TEST_REPORT.md`、`C08_TEST_REPORT.md` 与全部会话/Git 历史，多行程计费口径此前一直明确列为「多行程计费口径未定 / 待负责人定口径」。D04 擅自将 `single_active_trip` 设为默认生效规则，属于**未确认规则提前生效**。
-- **本次处理**：按规定不擅自修改资金与计费规则，保持当前代码不变，明确将此项标为 **D04 验收阻塞**，须由负责人拍板确认正式口径（采用 `single_active_trip` 并明确 `locked` 行程期间能否再开新行程，或恢复默认 `allow_multi_trip`）后方可放行 D04。
+- 口径：原 421 + 迁移负向 6 + D04 新增并发/完成态 4 = **431**；全部通过，0 失败，0 跳过。
+- 云端 / 真机 / 真实支付等：**未验证**（见第六节）。
 
 ---
 
 ## 四、D01–D05 完整打包与可恢复性校验
 
 - 产出目录：`/workspace/h404/checkpoints/d05-closeout/`
-- 包含内容：
-  - `h404-d01-d05-complete.bundle`：涵盖 `main`、`feat/a12-prod-readiness`、`feat/b01-4-merchant-workbench`、`feat/c02-integrated-test`–`feat/c08-launch-acceptance`、`feat/d01-customer-orders-aftersales`–`feat/d05-compliance-review-pages`、`feat/d05-closeout` 及 tag `checkpoint/c02-c08-complete`。
-  - `reports/`：D01–D05 验收报告与结果文件，以及本收尾报告 `D05_CLOSEOUT_REPORT.md` / `D05_CLOSEOUT_RESULTS.txt`。
-  - `SHA256SUMS`：覆盖 bundle 与全部报告的 SHA-256 校验清单（具体哈希见 `SHA256SUMS` 与最终汇报）。
-- 校验方式：`git bundle verify` + 克隆至全新临时目录逐 ref 比对 SHA + `sha256sum -c SHA256SUMS`（见执行输出）。
+- 包含：`h404-d01-d05-complete.bundle`、`reports/`（含本收尾报告）、`SHA256SUMS`。
+- 校验：`git bundle verify` + 镜像克隆逐 ref SHA 比对 + `sha256sum -c SHA256SUMS`。
 
 ---
 
 ## 五、敏感信息扫描与 GitHub 推送/PR 状态
 
-- **敏感信息扫描**（覆盖 `main..HEAD` 全部新增行）：
-  - GitHub PAT / AWS Key / 真实 JWT / `sk-` 密钥：**0 命中**。
-  - `BEGIN PRIVATE KEY`（2 处）、`wx1234567890abcdef`（1 处）、`13812345678`/`13987654321`（2 处）：均已核实为单测中的脱敏/占位夹具字符串，无真实密钥或真实用户 PII。
-- **推送与 PR 状态（阻塞）**：
-  - `gh auth status`：`You are not logged into any GitHub hosts. To log in, run: gh auth login`
-  - `GIT_TERMINAL_PROMPT=0 git push --dry-run origin feat/d05-closeout`：`fatal: could not read Username for 'https://github.com': terminal prompts disabled`
-  - `cursor-github` 未授权。
-  - 未采取任何绕过手段，未推送任何分支，`main` 未触碰，全部 C/D 阶段分支继续安全保留在本地并已通过 bundle 固化。
+- **敏感信息扫描**（`main..HEAD`）：0 真实密钥 / 真实客户 PII；仅测试脱敏/占位夹具。
+- **推送与 PR**：本机仍无 GitHub 凭据，未推送任何分支，`main` 未触碰；待授权后交 A 组复核。
 
 ---
 
 ## 六、明确「未验证」与红线确认
 
 - **未验证项**：微信开发者工具渲染、iOS/Android 真机、真实微信公网 `jscode2session`、云端测试环境与生产 TLS（D06）、异地备份与 RBAC 正式人选、真实支付/结算/企微/打印/语音设备（D07/D08）、主体资质核验与提审结果、A 组独立复核（PR 因缺少 GitHub 凭据尚未发起）。
-- **红线确认**：`PROD_LOCKED` 保持开启；`main`（`bdaad70`）未动；已发布迁移 `0001`–`0024` 与 `data/menu.js` 未改；D06–D08 未启动；临时 PG 已清理。
+- **红线确认**：`PROD_LOCKED` 保持开启；`main`（`bdaad70`）未动；已发布迁移 `0001`–`0024` 与 `data/menu.js` / `AGENTS.md` / `docs/DEVELOPMENT_STANDARD.md` 未改；D06–D08 未启动；临时 PG 已清理。

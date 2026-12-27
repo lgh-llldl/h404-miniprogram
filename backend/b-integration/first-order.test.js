@@ -69,7 +69,7 @@ test('PG hot: two shops, one payment, one trip, one payable', async t => {
   assert.deepEqual([first.kitchenStatus, second.kitchenStatus], ['accepted', 'pending']);
   assert.equal(first.items.length, 1);
   assert.equal(second.items.length, 1);
-  assert.doesNotMatch(JSON.stringify(first), /roomNo|contactPhone|312|跨店测试 B/);
+  assert.doesNotMatch(JSON.stringify(first), /roomNo|contactPhone|(?<![0-9a-f])312(?![0-9a-f])|跨店测试 B/);
   const act = (s, action) => '/merchant/orders/' + s.merchantOrderId + '/' + action;
   await api(a, act(second, 'accept'), {}, 403);
   assert.equal((await api(runner, '/deliveries/available')).items.length, 0);
