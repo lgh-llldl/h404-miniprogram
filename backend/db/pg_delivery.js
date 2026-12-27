@@ -7,6 +7,7 @@ const denied = () => fail("FORBIDDEN", "无权操作配送任务", 403);
 const invalid = () => fail("VALIDATION_ERROR", "配送参数或取餐码无效", 400);
 const capacity = () => fail("DELIVERY_CAPACITY_EXCEEDED", "超出行程容量");
 const mismatch = () => fail("DELIVERY_CHANNEL_MISMATCH", "不能混合业务");
+const activeTripExists = () => fail("ACTIVE_TRIP_EXISTS", "同渠道已有未完成行程，请并入或先完成", 409);
 const bump = "version=version+1,updated_at=clock_timestamp()";
 
 // Count before joining stores. Only open trips follow the latest tier, as in price_trip().
@@ -102,7 +103,18 @@ async function invalidAttempts(tx, id) {
   return n;
 }
 
-async function claim(tx, a, ids, tripId) {
+
+async function runnerMultiTripMode(tx) {
+  const row = await tx.one(
+    `SELECT value_text FROM business_config
+      WHERE config_key='runner_multi_trip_mode' AND scope_type='global' AND scope_id=''
+        AND value_type='text' AND effective_at<=statement_timestamp()
+      ORDER BY revision DESC LIMIT 1`,
+  );
+  return row?.value_text === "allow_multi_trip" ? "allow_multi_trip" : "single_active_trip";
+}
+
+async function claim(tx, a, ids, tripId, forceNewTrip = false) {
   if (
     !Array.isArray(ids) ||
     !ids.length ||
@@ -131,7 +143,23 @@ async function claim(tx, a, ids, tripId) {
   if (held + distinctNewOrders > cap) capacity();
   const channel = orders[0].channel;
   if (orders.some((o) => o.channel !== channel)) mismatch();
-  let orderCount = ids.length;
+  // D04: default single_active_trip auto-attaches same-channel open trip (no 5×1-order arbitrage).
+  if (!tripId) {
+    const mode = await runnerMultiTripMode(tx);
+    const active = await tx.one(
+      `SELECT id FROM runner_trips
+         WHERE runner_id=$1 AND campus_id=$2 AND channel=$3 AND status='open'
+         ORDER BY created_at ASC, id ASC LIMIT 1 FOR UPDATE`,
+      [a.runnerId, a.campusId, channel],
+    );
+    if (active && mode === "single_active_trip") {
+      if (forceNewTrip) activeTripExists();
+      tripId = active.id;
+    }
+  } else if (tripId === "") {
+    invalid();
+  }
+  let orderCount = new Set(orders.map((o) => o.id)).size;
   if (tripId) {
     const trip = await tx.one(
       "SELECT * FROM runner_trips WHERE id=$1 FOR UPDATE",
@@ -408,10 +436,10 @@ async function deliveryRequest(path, b, a, requestId, write) {
     /^\/deliveries\/([^/]+)\/(claim|pickup|depart|exception|items\/([^/]+)\/complete)$/,
   );
   if (path === "/deliveries/trips")
-    return write((tx) => claim(tx, a, b.taskIds, b.tripId));
+    return write((tx) => claim(tx, a, b.taskIds, b.tripId, b.forceNewTrip === true));
   if (!match) fail("NOT_FOUND", "接口不存在", 404);
   const [, id, action, item] = match;
-  if (action === "claim") return write((tx) => claim(tx, a, [id], b.tripId));
+  if (action === "claim") return write((tx) => claim(tx, a, [id], b.tripId, b.forceNewTrip === true));
   const result = await write((tx) =>
     advance(tx, a, id, action, item, b, requestId),
   );

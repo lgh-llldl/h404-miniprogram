@@ -44,7 +44,7 @@ test("A12 isolated templates, no password export or live actions", async () => {
     assert.throws(() => validate({ ...e, ...bad }), /INVALID_DEPLOY_CONFIG/);
   for (const channel of ["wechat_mock","alipay_mock"])
     assert.equal((await createAdapter({ env: {} }).prepay({ channel })).livePayment, false);
-  assert.equal((await baseline()).length, 23);
+  assert.equal((await baseline()).length, 24);
 });
 test("A12 CLI rejects unsafe configuration without echoing credentials", () => {
   const secret = randomUUID();

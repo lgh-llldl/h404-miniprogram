@@ -1,0 +1,41 @@
+H404 D04 VERIFICATION RESULTS
+Date: 2026-12-27 17:49 (UTC+8)
+Branch: feat/d04-runner-cap-payout
+Base: feat/d03-admin-workbench (104314f1e7afd69aeba31ccefa7671dcce919763)
+Remote push: NONE (local only)
+Protected files (0001-0023 migrations, data/menu.js, AGENTS.md, docs/DEVELOPMENT_STANDARD.md): UNCHANGED
+Added migration: 0024_runner_multi_trip_policy.sql (additive)
+PROD_LOCKED: ACTIVE (livePayment/liveSettlement disabled)
+Default multi-trip mode: single_active_trip (hot 5-order=450 fen; convenience 5-order=350 fen)
+
+Environment:
+  Grok Bot cloud computer, Node v24.24.0
+  temporary PostgreSQL 17.12 /tmp/h404-d04-pg-3Qfbwe port 46891
+  SCRAM-SHA-256 non-superuser d04_test
+
+Hang fix:
+  Initial hang: node --test default concurrency + shared pg_advisory_xact_lock(runner_claim:*) across schemas
+  Fix: --test-concurrency=1 --test-force-exit; deliveryCode taken from order create (not GET)
+
+SUITES:
+- check:sql (real local PG 17.12, 0001-0024): PASS
+- check:contracts (openapi.yaml + schemas + samples): PASS
+- backend/db npm test (real local PG 17.12): 294/294 PASS
+- backend/mock contract + membership: PASS
+- backend/workbench/tests/*.test.js (H404_MOCK_SERVER): 15/15 PASS
+- backend/b-notify/tests/*.test.js: 53/53 PASS
+- backend/b-integration/d04-runner-cap-payout.test.js: 8/8 PASS
+- backend/b-integration/d03-admin-workbench.test.js: 8/8 PASS
+- backend/b-integration/d02-auth-session-env.test.js: 6/6 PASS
+- backend/b-integration/d01-customer-orders.test.js: 5/5 PASS
+- backend/b-integration/c07-ux-ops.test.js: 11/11 PASS
+- backend/b-integration/c04-notify.test.js: 5/5 PASS
+- backend/b-integration/c02-integrated.test.js: 5/5 PASS
+- backend/b-integration/first-order.test.js: 4/4 PASS
+TOTAL: 416/416 PASS, 0 FAIL, 0 SKIPPED
+
+UNVERIFIED (未验证):
+- WeChat DevTools / iOS / Android real device UI (D07)
+- Real cloud deployment, TLS, production API URL (D06)
+- A-group independent review of runner-cap / multi-trip policy before main
+- Live payment/refund/payout and live WeCom/printer/voice hardware (D07/D08)

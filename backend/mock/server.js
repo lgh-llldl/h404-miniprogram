@@ -486,6 +486,19 @@ function claimTasks(auth, taskIds, tripId, requestId) {
     return { status: 409, body: envelope("DELIVERY_ALREADY_CLAIMED", "该配送任务已被接走", null, requestId) };
   }
   let trip = tripId ? state.trips.get(tripId) : null;
+  // D04 default: auto-attach same-channel open trip when tripId omitted (single_active_trip).
+  if (!trip && !tripId) {
+    for (const candidate of state.trips.values()) {
+      if (
+        candidate.runnerId === auth.runnerId &&
+        candidate.channel === channel &&
+        candidate.status === "open"
+      ) {
+        trip = candidate;
+        break;
+      }
+    }
+  }
   if (trip) {
     if (trip.runnerId !== auth.runnerId) {
       return { status: 403, body: envelope("FORBIDDEN", "不能操作他人行程", null, requestId) };

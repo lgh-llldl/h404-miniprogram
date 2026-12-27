@@ -1014,17 +1014,17 @@ paths:
   /api/v1/admin/config/{key}:
     get:
       tags: [Admin]
-      summary: PostgreSQL 管理员读取 demo 配置
+      summary: PostgreSQL 管理员读取业务配置（demo / runner_multi_trip_mode）
       operationId: adminGetDemoConfig
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
           name: key
           required: true
-          schema: { type: string, const: demo }
+          schema: { type: string, enum: [demo, runner_multi_trip_mode] }
       responses:
         "200":
-          description: data 返回 key、value 和 revision，未写入时 value 为 null，revision 为 0
+          description: data 返回 key、value 和 revision；demo 未写入时 value 为 null、revision 为 0；runner_multi_trip_mode 默认 single_active_trip
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Envelope" }
@@ -1035,9 +1035,11 @@ paths:
       tags: [Admin]
       summary: 管理员修改规则并写审计
       description: >-
-        PG 模式仅允许 demo（值为字符串、安全整数、布尔值或 null）及以下仅可提交布尔值 false 的开关：
-        liveMerchantFulfillment、liveMembershipBilling、livePayment、liveSettlement、autoVoiceCall、productionPublish。
-        业务定价及超时提醒配置请使用 POST /api/v1/admin/pricing。
+        PG 模式允许：demo（字符串、安全整数、布尔值或 null）；runner_multi_trip_mode（仅
+        single_active_trip 或 allow_multi_trip，须带 expectedRevision 与 reason，写入 audit_logs）；
+        以及以下仅可提交布尔值 false 的开关：liveMerchantFulfillment、liveMembershipBilling、
+        livePayment、liveSettlement、autoVoiceCall、productionPublish。
+        业务定价及超时提醒配置请使用 POST /api/v1/admin/pricing；跑腿阶梯费率请使用 POST /api/v1/admin/finance/rates。
       operationId: adminPatchConfig
       security:
         - bearerAuth: []

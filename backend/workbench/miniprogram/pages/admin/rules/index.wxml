@@ -32,6 +32,18 @@
   </view>
 
   <view class="section">
+    <view class="section__head"><text class="section__title">多行程计费策略（v{{multiTripRevision}}）</text></view>
+    <view class="form-field">
+      <text class="form-label">当前：{{multiTripMode}}（默认 single_active_trip 合并同渠道行程，消除拆单套利）</text>
+    </view>
+    <view class="tab-row">
+      <view class="tab-btn {{multiTripModeInput === 'single_active_trip' ? 'tab-btn--active' : ''}}" data-mode="single_active_trip" bindtap="onSelectMultiTripMode">单活跃行程</view>
+      <view class="tab-btn {{multiTripModeInput === 'allow_multi_trip' ? 'tab-btn--active' : ''}}" data-mode="allow_multi_trip" bindtap="onSelectMultiTripMode">允许多行程</view>
+    </view>
+    <view class="btn btn--secondary" bindtap="onSaveMultiTripMode">{{saving ? '保存中…' : '保存多行程策略'}}</view>
+  </view>
+
+  <view class="section">
     <view class="section__head"><text class="section__title">跑腿 1–5 单阶梯费率（v{{rateRevision}}）</text></view>
     <view class="form-field">
       <text class="form-label">1/2/3/4/5 单金额（分，逗号分隔）</text>

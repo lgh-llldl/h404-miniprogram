@@ -42,6 +42,9 @@ Page({
     etaMinutesInput: '',
     rateRevision: 1,
     ratesInput: '',
+    multiTripMode: 'single_active_trip',
+    multiTripRevision: 0,
+    multiTripModeInput: 'single_active_trip',
     reasonInput: '',
     auditLogs: []
   },
@@ -93,13 +96,15 @@ Page({
     Promise.all([
       adminApi.getPricing(channel),
       adminApi.getFinanceLedger(),
-      adminApi.getAuditLogs()
-    ]).then(([pRes, lRes, aRes]) => {
+      adminApi.getAuditLogs(),
+      adminApi.getMultiTripMode()
+    ]).then(([pRes, lRes, aRes, mRes]) => {
       if (seq !== this._loadSeq) return;
       const current = pRes && pRes.data ? pRes.data.current : null;
       const rateInfo = extractLatestRates(lRes && lRes.data ? lRes.data.rates : [], channel);
+      const multi = mRes && mRes.data ? mRes.data : {};
       const audits = (aRes && aRes.data && Array.isArray(aRes.data.items) ? aRes.data.items : [])
-        .filter(function (a) { return a.action === 'admin.pricing' || a.action === 'finance.rates'; })
+        .filter(function (a) { return a.action === 'admin.pricing' || a.action === 'finance.rates' || a.action === 'config.patch'; })
         .slice(0, 10);
       this.setData({
         loading: false,
@@ -109,6 +114,9 @@ Page({
         etaMinutesInput: current && current.etaMinutes != null ? String(current.etaMinutes) : '',
         rateRevision: rateInfo.revision,
         ratesInput: rateInfo.tiers.join(','),
+        multiTripMode: multi.value || 'single_active_trip',
+        multiTripRevision: multi.revision || 0,
+        multiTripModeInput: multi.value || 'single_active_trip',
         auditLogs: audits
       });
     }).catch((error) => {
@@ -153,6 +161,50 @@ Page({
     }, ds.idempotencyKey || createIdempotencyKey()).then((res) => {
       this._saving = false;
       this.setData({ saving: false, actionSuccess: '超时/履约规则已更新并写入审计日志' });
+      this.loadData();
+      return res;
+    }).catch((error) => {
+      this._saving = false;
+      this.setData({ saving: false });
+      if (!error || error.code !== 'ADMIN_SCOPE_DENIED') {
+        const handled = guard.handleAuthError(error, ROLE);
+        if (handled && handled.handled) return;
+      }
+      this.setData({ actionError: describeError(error) });
+    });
+  },
+
+  onSelectMultiTripMode: function (event) {
+    const mode = event && event.currentTarget && event.currentTarget.dataset
+      ? event.currentTarget.dataset.mode
+      : 'single_active_trip';
+    if (mode !== 'single_active_trip' && mode !== 'allow_multi_trip') return;
+    this.setData({ multiTripModeInput: mode, actionError: '', actionSuccess: '' });
+  },
+
+  onSaveMultiTripMode: function (event) {
+    if (this._saving) return Promise.resolve();
+    const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
+    const reason = String(ds.reason !== undefined ? ds.reason : this.data.reasonInput || '').trim();
+    if (!reason) {
+      this.setData({ actionError: '请填写多行程策略变更原因（必填）' });
+      return Promise.resolve();
+    }
+    const value = ds.mode || this.data.multiTripModeInput || 'single_active_trip';
+    if (value !== 'single_active_trip' && value !== 'allow_multi_trip') {
+      this.setData({ actionError: '多行程策略仅支持 single_active_trip 或 allow_multi_trip' });
+      return Promise.resolve();
+    }
+
+    this._saving = true;
+    this.setData({ saving: true, actionError: '', actionSuccess: '' });
+    return adminApi.updateMultiTripMode({
+      value: value,
+      reason: reason,
+      expectedRevision: this.data.multiTripRevision
+    }, ds.idempotencyKey || createIdempotencyKey()).then((res) => {
+      this._saving = false;
+      this.setData({ saving: false, actionSuccess: '多行程策略已更新并写入审计日志' });
       this.loadData();
       return res;
     }).catch((error) => {

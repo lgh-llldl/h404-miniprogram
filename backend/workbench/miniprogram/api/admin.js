@@ -148,6 +148,22 @@ function updateRunnerRates(payload, idempotencyKey) {
   });
 }
 
+function getMultiTripMode() {
+  return request({
+    method: 'GET',
+    url: '/admin/config/runner_multi_trip_mode'
+  });
+}
+
+function updateMultiTripMode(payload, idempotencyKey) {
+  return request({
+    method: 'PATCH',
+    url: '/admin/config/runner_multi_trip_mode',
+    data: payload,
+    headers: writeHeaders(idempotencyKey)
+  });
+}
+
 function generateFinanceSheets(payload, idempotencyKey) {
   return request({
     method: 'POST',
@@ -188,6 +204,8 @@ module.exports = {
   getFinanceLedger: getFinanceLedger,
   getFinanceSheets: getFinanceSheets,
   updateRunnerRates: updateRunnerRates,
+  getMultiTripMode: getMultiTripMode,
+  updateMultiTripMode: updateMultiTripMode,
   generateFinanceSheets: generateFinanceSheets,
   reviewFinanceSheet: reviewFinanceSheet
 };

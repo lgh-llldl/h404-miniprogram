@@ -595,6 +595,13 @@ test("C06 C05-finding fix: runner 5-order cap enforced across separate trips (se
     "SELECT count(DISTINCT order_id)::int AS n FROM delivery_tasks WHERE runner_id='run_demo_001' AND status IN ('assigned','picked_up','delivering','exception')"
   );
   assert.equal(heldR1.n, 5);
+  // D04: default single_active_trip merges 5 sequential same-channel claims into 1 trip @ 450 fen
+  const openTripsR1 = await db.many(
+    "SELECT order_count, reward_fen FROM runner_trips WHERE runner_id='run_demo_001' AND status='open'"
+  );
+  assert.equal(openTripsR1.length, 1);
+  assert.equal(openTripsR1[0].order_count, 5);
+  assert.equal(openTripsR1[0].reward_fen, 450);
 
   // 6th claim WITHOUT tripId -> MUST FAIL with DELIVERY_CAPACITY_EXCEEDED
   await assert.rejects(
@@ -639,4 +646,10 @@ test("C06 C05-finding fix: runner 5-order cap enforced across separate trips (se
     "SELECT count(DISTINCT order_id)::int AS n FROM delivery_tasks WHERE runner_id='run_demo_002' AND status IN ('assigned','picked_up','delivering','exception')"
   );
   assert.equal(heldR2.n, 5);
+  const openTripsR2 = await db.many(
+    "SELECT order_count, reward_fen FROM runner_trips WHERE runner_id='run_demo_002' AND status='open'"
+  );
+  assert.equal(openTripsR2.length, 1);
+  assert.equal(openTripsR2[0].order_count, 5);
+  assert.equal(openTripsR2[0].reward_fen, 450);
 });

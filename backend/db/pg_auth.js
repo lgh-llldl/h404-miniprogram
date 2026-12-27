@@ -384,11 +384,13 @@ async function route(db, method, path, b, a, token, requestId, authorizedWrite, 
     if (a.role !== "admin") denied();
     const key = required(decodeURIComponent(config[1]));
     if (read) {
-      if (key !== "demo") invalid();
+      if (key !== "demo" && key !== "runner_multi_trip_mode") invalid();
       const row = await latestConfig(db, key);
       const value = row?.value_type === "int"
         ? Number(row.value_int)
-        : row?.value_bool ?? row?.value_text ?? null;
+        : row?.value_type === "text"
+          ? row.value_text
+          : row?.value_bool ?? row?.value_text ?? null;
       return { key, value, revision: row?.revision ?? 0 };
     }
     return authorizedWrite((tx) => changeConfig(tx, a, key, b, requestId));
@@ -458,8 +460,11 @@ function latestConfig(tx, key) {
 }
 async function changeConfig(tx, actor, key, { value, reason, expectedRevision }, requestId) {
   if (closed.has(key) && value !== false) denied();
-  if (!closed.has(key) && key !== "demo") invalid();
+  if (!closed.has(key) && key !== "demo" && key !== "runner_multi_trip_mode") invalid();
   reason = required(reason);
+  if (key === "runner_multi_trip_mode") {
+    if (value !== "single_active_trip" && value !== "allow_multi_trip") invalid();
+  }
   const type =
     value === null
       ? "null"
@@ -472,7 +477,7 @@ async function changeConfig(tx, actor, key, { value, reason, expectedRevision },
             : invalid();
   await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["config:" + key]);
   const before = await latestConfig(tx, key);
-  if (key === "demo") {
+  if (key === "demo" || key === "runner_multi_trip_mode") {
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) invalid();
     if (expectedRevision !== (before?.revision ?? 0)) fail("VERSION_CONFLICT", "配置已更新，请刷新");
   }
