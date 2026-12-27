@@ -163,6 +163,15 @@ async function runFulfillmentFlow(t, mode) {
     assert.ok(first.acked > 0);
     assert.equal(first.retry,0);
     assert.equal((await create().sync()).acked,0);
+    const batch = require("../b-notify/worker").runBatch;
+    const opts = {db:workerDb,directory,file:path.join(dir,"service.json"),auditHandle:hAdmin,
+      retryPolicy:{maxAttempts:2,baseDelayMs:100,factor:2,maxDelayMs:1000}};
+    await assert.rejects(batch({...opts,auditHandle:hMerch}),/FORBIDDEN/);
+    const recovered=await batch(opts);
+    assert.ok(recovered.queued.messages.created>0);
+    assert.equal((await batch(opts)).queued.messages.created,0);
+    fs.writeFileSync(opts.file+".lock","",{flag:"wx"});
+    await assert.rejects(batch(opts),{code:"EEXIST"});
   }
   const consumer = createConsumer({
     file: path.join(dir, "journal.json"),

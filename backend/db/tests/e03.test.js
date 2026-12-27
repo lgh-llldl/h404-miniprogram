@@ -2,7 +2,7 @@
 const test=require("node:test"), assert=require("node:assert/strict");
 const {randomUUID,createHash}=require("node:crypto");
 test("E03 HTTP accounts: assigned role, throttle, reset, revoke, disable",async t=>{
-  const {db,api}=await require("./workbench_server").setup(t,"0",undefined,false,{
+  const {db,api,url}=await require("./workbench_server").setup(t,"0",undefined,false,{
     H404_WORKBENCH_ACCOUNTS:"database",H404_ACCOUNT_MANAGERS:"mgr_e03"});
   await db.query("INSERT INTO users(id,status) VALUES('mgr_e03','active'),('staff_e03','active')");
   await db.query("INSERT INTO user_roles(id,user_id,role,scope_id) VALUES('mgr_role','mgr_e03','admin',NULL),('staff_role','staff_e03','merchant','mer_hot_a')");
@@ -13,7 +13,28 @@ test("E03 HTTP accounts: assigned role, throttle, reset, revoke, disable",async 
   const update=(action,password)=>api(manager,"/admin/workbench/accounts",{action,roleId:"staff_role",username,password});
   const login=(password,status=200)=>api(null,"/auth/workbench/login",{username,password},status);
   await update("create",password);
-  const first=await login(password);
+  // Drive the actual workbench client against the isolated PG HTTP server.
+  const storage = new Map();
+  const origin = new URL(url()).origin;
+  global.wx = {
+    getAccountInfoSync: () => ({miniProgram:{envVersion:"develop"}}),
+    getStorageSync: key => storage.get(key),
+    setStorageSync: (key,value) => storage.set(key,value),
+    removeStorageSync: key => storage.delete(key),
+    getStorageInfoSync: () => ({keys:[...storage.keys()]}),
+    request({url,method,header,data,success,fail}) {
+      fetch(origin + new URL(url).pathname, {
+        method, headers:header, body:method==="GET" ? undefined : JSON.stringify(data),
+        redirect:"error",signal:AbortSignal.timeout(5000)
+      }).then(async r => ({statusCode:r.status,data:await r.json()})).then(success,fail);
+    }
+  };
+  t.after(()=>{delete global.wx;});
+  const client=require("../../workbench/miniprogram/api/auth");
+  const {data:first}=await client.passwordLogin({username,password});
+  const {session}=require("../../workbench/miniprogram/session/manager").establishPasswordSession(first);
+  assert.equal(session.expiresAt,Date.parse(first.sessionExpiresAt));
+  assert.equal((await client.currentSession(session.token)).data.actorId,first.actorId);
   assert.equal(first.expiresIn,2592000);
   assert.equal(first.merchantId,"mer_hot_a");
   await api(first.token,"/admin/workbench/accounts",{action:"reset",username,password:next},403);

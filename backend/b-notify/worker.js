@@ -59,4 +59,32 @@ function createWorker({ db, directory, file, pageSize = 20 }) {
     finally { busy = false; }
   }});
 }
-module.exports = { createWorker };
+// One scheduler invocation per batch. The private lock covers both journals,
+// including re-opening state after a previous process committed its source ack.
+async function runBatch(options) {
+  simulationGate();
+  const {file,directory,retryPolicy,auditHandle}=options;
+  const queueFile=file+".queue";
+  const lock=file+".lock";
+  const worker=createWorker(options);
+  // Check audit authority before leasing. Never pass this local handle to HTTP.
+  worker.trace(auditHandle);
+  const fd=fs.openSync(lock,"wx",0o600);
+  try {
+    // Re-read after acquiring the lock in case another process ran in between.
+    const source=createWorker(options);
+    try {
+      const f=fs.lstatSync(queueFile);
+      check(f.isFile() && f.nlink===1 && f.uid===process.getuid() && !(f.mode & 0o077),"PRIVATE_FILE_REQUIRED");
+    } catch (e) { if (e.code!=="ENOENT") throw e; }
+    const delivery=require("./c04").createDelivery({file:queueFile,directory,retryPolicy});
+    const leased=await source.sync();
+    const queued=delivery.ingestFromConsumer(source,auditHandle);
+    const drained=await delivery.drain();
+    return {leased,queued,drained,unknown:delivery.recover()};
+  } finally {
+    fs.closeSync(fd);
+    fs.unlinkSync(lock);
+  }
+}
+module.exports = { createWorker, runBatch };
