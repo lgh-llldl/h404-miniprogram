@@ -41,10 +41,10 @@ async function run(test) {
   hours.isOpen = () => true;
   hours.closedNotice = () => ({ open: true });
 
-  function mount(name, query = {}) {
+  function mount(name, query = {}, entry = name) {
     let page;
     global.Page = config => { page = config; };
-    const file = require.resolve("../pages/" + name + "/" + name);
+    const file = require.resolve("../pages/" + name + "/" + entry);
     delete require.cache[file];
     require(file);
     page.setData = (patch, cb) => { Object.assign(page.data, patch); if (cb) cb(); };

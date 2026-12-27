@@ -85,7 +85,7 @@ require("./mock-mini").run(async ({ app, mount, actions, messages, routes, stora
   console.log("PASS hot totals, under minimum, dismiss, failed payment, no re-offer");
 
   app.selectCart("convenience");
-  app.saveCart([{ ...variant(foods.find(i => i.id === "shop-noodles")), num: 2 }]);
+  app.saveCart([{ ...variant(foods.find(i => i.id === "shop-05-qiehuang-noodles")), num: 2 }]);
   const store = mount("checkout");
   await store.onShow();
   assert.equal(store.data.quote.memberActive, false);

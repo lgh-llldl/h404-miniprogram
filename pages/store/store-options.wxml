@@ -1,0 +1,21 @@
+<block wx:if="{{food}}">
+  <view class="shade" bindtap="dismiss" catchtouchmove="noop"/>
+  <view class="sheet">
+    <view class="close" bindtap="dismiss">×</view>
+    <image class="hero" mode="aspectFit" src="{{food.image}}"/>
+    <view class="food-name">{{food.name}}</view>
+    <view class="description">{{food.desc}}</view>
+    <text class="label">{{food.tag}}</text>
+    <view class="group">口味</view>
+    <view class="option {{flavor===index?'chosen':''}}" wx:for="{{food.flavors}}" wx:key="*this" data-index="{{index}}" bindtap="choose">{{item}}</view>
+    <view class="purchase">
+      <text class="amount">¥{{choice.price}}</text>
+      <view class="stepper">
+        <view class="step minus" data-delta="-1" bindtap="changeNum">−</view>
+        <text>{{num}}</text>
+        <view class="step" data-delta="1" bindtap="changeNum">+</view>
+      </view>
+      <view class="pay" bindtap="confirm">加入购物车</view>
+    </view>
+  </view>
+</block>

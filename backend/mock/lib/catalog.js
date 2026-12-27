@@ -52,10 +52,9 @@ function loadCatalog() {
   });
 
   store.foods.forEach((food) => {
-    const prices = food.cents && food.cents.length ? food.cents : [yuanToFen(food.price)];
-    prices.forEach((cents, index) => {
-      const spec = food.sizes && food.sizes[index] ? food.sizes[index] : "";
-      const skuId = spec ? food.id + "::" + spec : food.id;
+    const specs = food.flavors.length ? food.flavors : [""];
+    specs.forEach((spec, index) => {
+      const skuId = store.variant(food, index).cartKey;
       products.push(sku({
         skuId,
         productId: food.id,
@@ -67,13 +66,25 @@ function loadCatalog() {
         desc: food.desc || "",
         imageRef: food.image,
         specLabel: spec,
-        salePriceFen: cents,
+        salePriceFen: food.cents,
         source: "pages/store/catalog.js"
       }));
     });
   });
 
+  // Existing API clients and contract tests still use the size-based store IDs.
   const fixtures = [
+    ...[
+      ["cola", "可口可乐 500ml", 250],
+      ["chips", "乐事薯片", 300, "40g"], ["chips", "乐事薯片", 400, "70g"],
+      ["konjac", "魔芋爽", 100], ["sausage", "双汇王中王香肠", 120],
+      ["noodles", "康师傅泡面", 400, "普通桶"], ["noodles", "康师傅泡面", 500, "Big桶"],
+      ["tea", "康师傅冰红茶 500ml", 300]
+    ].map(([key, name, salePriceFen, specLabel = ""]) => sku({
+      skuId: "shop-" + key + (specLabel ? "::" + specLabel : ""), productId: "shop-" + key,
+      merchantId: "mer_conv", channel: "convenience", categoryId: "fixture", categoryName: "隔离测试",
+      name, salePriceFen, specLabel, fixture: true, source: "mock-fixture"
+    })),
     sku({ skuId: "sku_hot_test_1499", productId: "sku_hot_test_1499", merchantId: "mer_hot_a", channel: "hot_food", categoryId: "fixture", categoryName: "隔离测试", name: "热食测试 14.99", salePriceFen: 1499, fixture: true, source: "mock-fixture" }),
     sku({ skuId: "sku_hot_test_1500", productId: "sku_hot_test_1500", merchantId: "mer_hot_a", channel: "hot_food", categoryId: "fixture", categoryName: "隔离测试", name: "热食测试 15.00", salePriceFen: 1500, fixture: true, source: "mock-fixture" }),
     sku({ skuId: "sku_hot_a_800", productId: "sku_hot_a_800", merchantId: "mer_hot_a", channel: "hot_food", categoryId: "fixture", categoryName: "隔离测试", name: "跨店测试 A 8.00", salePriceFen: 800, fixture: true, source: "mock-fixture" }),

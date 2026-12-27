@@ -40,4 +40,6 @@ const plans = {
   })
 };
 
-module.exports = { plans, yuan };
+const noodleIds = ["shop-noodles", "shop-05-qiehuang-noodles", "shop-06-tongyi-noodles"];
+
+module.exports = { plans, yuan, noodleIds };

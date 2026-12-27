@@ -1,6 +1,6 @@
 "use strict";
 
-const { plans } = require("../../../data/vip-config");
+const { plans, noodleIds } = require("../../../data/vip-config");
 
 function fail(code, message, status = 409) {
   throw Object.assign(new Error(message), { code, status });
@@ -29,7 +29,7 @@ function calculate(state, userId, body, member, available, plan = plans[body.cha
     merchants.add(sku.merchantId);
     const lineSubtotalFen = sku.salePriceFen * item.quantity;
     subtotalFen += lineSubtotalFen;
-    if (sku.productId === "shop-noodles") cups += item.quantity;
+    if (noodleIds.includes(sku.productId)) cups += item.quantity;
     return {
       skuId: sku.skuId, merchantId: sku.merchantId, name: sku.name,
       quantity: item.quantity, unitPriceFen: sku.salePriceFen, lineSubtotalFen
@@ -43,7 +43,7 @@ function calculate(state, userId, body, member, available, plan = plans[body.cha
   }
   let left = noodleQty;
   for (const line of items) {
-    if (state.catalog.byId.get(line.skuId).productId !== "shop-noodles") continue;
+    if (!noodleIds.includes(state.catalog.byId.get(line.skuId).productId)) continue;
     line.noodleServiceQty = Math.min(left, line.quantity);
     left -= line.noodleServiceQty;
   }

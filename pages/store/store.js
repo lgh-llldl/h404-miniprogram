@@ -1,85 +1,46 @@
 const { tabs, foods, variant } = require("./catalog");
 const { placeLine } = require("../../utils/place");
 const { changeQty, upsert } = require("../../utils/cart");
-const { cartPage } = require("../../components/cart-drawer/cart-page");
-
-function sections(query) {
-  const term = query.trim().toLowerCase();
-  return tabs.map((title, index) => ({
-    title, index,
-    rows: foods.filter(f => (!index || f.category === index) &&
-      [f.name, f.desc, f.tag, ...f.flavors, tabs[f.category]].join(" ").toLowerCase().includes(term))
-  })).filter(section => section.rows.length && (!term || section.index === 0));
-}
+const storeActions = require("./store-actions");
 
 Page({
-  ...cartPage("convenience", foods),
+  ...storeActions,
+  noop() {},
   data: {
-    tabs, active: 0, sections: sections(""), query: "", anchor: "",
+    tabs, active: 0, rows: foods, query: "", anchor: "",
     counts: {}, cart: [], count: 0, drawer: false, food: null
   },
   onShow() {
-    getApp().selectCart("convenience");
     this.setData({ address: placeLine(getApp().globalData.address) || "请选择宿舍床位" });
-    this._opening = false;
-    return this.refreshCart();
-  },
-  onReady() { this.measure(); this.syncDrawer(this.data.cart); },
-  onResize() { this.measure(); },
-  measure() {
-    wx.createSelectorQuery().in(this).select(".products").boundingClientRect(rect => {
-      if (rect) this.setData({ lastHeight: "min-height:" + rect.height + "px" });
-    }).exec();
+    return this.showCart();
   },
   addressEdit() {
     wx.navigateTo({ url: "/pages/address/address" });
   },
   jump(index, query = "") {
-    this.setData({ query, active: index, sections: sections(query), anchor: "" }, () => {
-      this.setData({ anchor: "section" + index });
+    const term = query.trim().toLowerCase().replace(/泡面/g, "方便面");
+    const rows = foods.filter(f => (!index || f.category === index) &&
+      [f.name, f.desc, f.tag, ...f.flavors, tabs[f.category]].join(" ").toLowerCase().includes(term));
+    this.setData({ query, active: index, rows, anchor: "" }, () => {
+      this.setData({ anchor: "productsTop" });
     });
   },
   search(e) { this.jump(0, e.detail.value); },
   tapTab(e) { this.jump(Number(e.currentTarget.dataset.id)); },
   promote() { this.jump(0); },
-  scroll(e) {
-    if (this.data.query) return;
-    const top = e.detail.scrollTop;
-    const unit = wx.getWindowInfo().windowWidth / 750;
-    // Section title and row heights match .section-title and .product.
-    let offset = 0;
-    let active = 0;
-    this.data.sections.forEach(section => {
-      if (top + 4 >= offset * unit) active = section.index;
-      offset += (section.index ? 76 : 0) + section.rows.length * 200;
-    });
-    if (active !== this.data.active) this.setData({ active });
-  },
-  detail(e) {
-    const food = foods.find(f => f.id === e.currentTarget.dataset.id);
-    this.setData({ food, size: 0, flavor: 0, choice: variant(food) });
-  },
-  choose(e) {
-    const { group, index } = e.currentTarget.dataset;
-    const options = { size: this.data.size, flavor: this.data.flavor, [group]: Number(index) };
-    this.setData({ ...options, choice: variant(this.data.food, options.size, options.flavor) });
-  },
-  dismiss() { this.setData({ food: null }); },
-  confirm() {
-    this.save(upsert(getApp().globalData.cart.slice(), this.data.choice));
-    this.dismiss();
-  },
   adjust(e) {
     const { id, delta } = e.currentTarget.dataset;
     const cart = getApp().globalData.cart.slice();
     const food = foods.find(f => f.id === id);
     if (Number(delta) > 0) {
-      if (food.group) return this.detail(e);
+      if (food.flavors.length) return this.openOptions(e);
       this.save(upsert(cart, variant(food)));
       return;
     }
     const lines = cart.filter(line => line.id === id);
-    if (lines.length > 1) return this.checkout();
-    if (lines.length) this.save(changeQty(cart, lines[0].cartKey, -1));
+    if (lines.length > 1) {
+      return this.toggleDrawer();
+    }
+    if (lines.length) this.save(changeQty(cart, lines[0].cartKey || lines[0].id, -1));
   }
 });

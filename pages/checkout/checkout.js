@@ -7,7 +7,7 @@ const { checkoutReady, confirmLines, payGate } = require("../../utils/checkoutRe
 const { placeLine } = require("../../utils/place");
 const { addressLine, contactLine, deliveryEtaText } = require("../../utils/checkoutInfo");
 const { toMenu, toCart } = require("../../utils/nav");
-const { plans, yuan } = require("../../data/vip-config");
+const { plans, yuan, noodleIds } = require("../../data/vip-config");
 const vip = require("../../utils/vip");
 const { displayCart, sameCart, refreshQuote: requestQuote, applyQuote } = require("../../utils/cartReview");
 
@@ -59,7 +59,7 @@ Page({
       ...p, on: savedPacks && typeof savedPacks[p.id] === "boolean" ? savedPacks[p.id] : !!p.default
     }));
     const user = app.globalData.userInfo || wx.getStorageSync("h404_user") || {};
-    const cups = qtyOf(raw, "shop-noodles");
+    const cups = noodleIds.reduce((sum, id) => sum + qtyOf(raw, id), 0);
     this.setData({
       cart, plan, cups, storeOnly: store, noodleQty: Math.min(this.data.noodleQty, cups),
       buyPass, agreed: buyPass && this.data.agreed,
