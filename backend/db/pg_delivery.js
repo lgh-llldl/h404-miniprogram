@@ -383,10 +383,10 @@ async function advance(tx, a, taskId, action, itemId, b, requestId) {
   }
   if (proof.photoId) {
     const uploaded = await tx.one(
-      "SELECT id FROM delivery_proofs WHERE id=$1 AND order_id=$2",
-      [proof.photoId, o.id],
+      "SELECT content_type, data_base64 FROM delivery_proofs WHERE id=$1 AND order_id=$2 AND task_id=$3 AND runner_id=$4 FOR SHARE",
+      [proof.photoId, o.id, taskId, a.runnerId],
     );
-    if (!uploaded) {
+    if (!uploaded || (await require("../mock/lib/proof").validateProofUpload({ contentType: uploaded.content_type, dataBase64: uploaded.data_base64 })).error) {
       await audit("delivery.missing_proof", "送达凭证照片未找到");
       return {
         error: {

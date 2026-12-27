@@ -27,6 +27,10 @@ Page({
       const items = (res.items || []).map((m) => Object.assign({}, m, {
         timeText: fmtTime(m.createdAt)
       }));
+      await Promise.all(items.map(async item => {
+        item.resolvedPhotoUrl = await require("../../utils/privateProof")(item.photoUrl);
+      }));
+      if (this._seq !== seq) return;
       this.setData({
         items,
         unreadCount: res.unreadCount || 0,

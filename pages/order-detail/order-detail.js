@@ -67,9 +67,11 @@ Page({
         storeSpec: isStoreLine(item) ? (item.packs || []).join(" · ") : "",
         lineKey: (item.cartKey || item.id || "line") + "#" + index
       }));
+      const resolvedProofUrl = await require("../../utils/privateProof")(order.deliveryProofUrl);
+      if (this._seq !== seq) return;
       this._order = order;
       this.setData({
-        order: Object.assign({}, order, { items: items }),
+        order: Object.assign({}, order, { items: items, resolvedProofUrl }),
         timeline,
         addressText: placeLine(order.address),
         hint: progressHint(order.status),

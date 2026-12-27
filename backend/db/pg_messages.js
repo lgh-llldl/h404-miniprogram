@@ -37,7 +37,7 @@ function createMessagesService(db) {
     if (["cancelled", "delivered"].includes(task.status)) {
       fail("ORDER_STATE_CONFLICT", "当前任务状态不可上传送达凭证", 409);
     }
-    const parsed = validateProofUpload(body);
+    const parsed = await validateProofUpload(body);
     if (parsed.error) fail("VALIDATION_ERROR", parsed.error, 400);
     const photoId = makePhotoId();
     await db.query(
@@ -53,13 +53,18 @@ function createMessagesService(db) {
     };
   }
 
-  async function getDeliveryProof(photoId) {
+  async function getDeliveryProof(photoId, auth) {
+    if (!auth) fail("UNAUTHORIZED", "未登录", 401);
     if (typeof photoId !== "string" || !PHOTO_ID_RE.test(photoId)) {
       fail("NOT_FOUND", "送达凭证照片不存在", 404);
     }
     const row = await db.one(
-      "SELECT id, content_type, byte_size, data_base64 FROM delivery_proofs WHERE id=$1",
-      [photoId],
+      `SELECT p.id,p.content_type,p.byte_size,p.data_base64 FROM delivery_proofs p
+       JOIN orders o ON o.id=p.order_id JOIN delivery_tasks t ON t.id=p.task_id AND t.order_id=o.id
+       WHERE p.id=$1 AND (($2='customer' AND o.customer_id=$3 AND o.fulfillment_status='delivered'
+         AND o.delivery_proof_url='/api/v1/delivery-proofs/'||p.id)
+         OR ($2='runner' AND p.runner_id=$4 AND t.runner_id=$4 AND t.status IN ('assigned','picked_up','delivering')))`,
+      [photoId,auth.role,auth.userId,auth.runnerId],
     );
     if (!row) fail("NOT_FOUND", "送达凭证照片不存在", 404);
     return {

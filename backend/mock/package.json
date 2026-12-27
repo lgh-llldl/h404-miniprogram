@@ -7,5 +7,8 @@
     "test": "node tests/contract.test.js",
     "check:sql": "node ../db/checks/validate_migration.js",
     "check:contracts": "node scripts/validate_contracts.js"
+  },
+  "dependencies": {
+    "sharp": "0.35.6"
   }
 }

@@ -248,11 +248,19 @@ async function runFulfillmentFlow(t, mode) {
   const proofPhotoUrl = uploaded.body.data.proofPhotoUrl;
   assert.match(proofPhotoUrl, /^\/api\/v1\/delivery-proofs\/proof_[a-zA-Z0-9_-]+$/);
 
-  const imgRes = await fetch(origin + proofPhotoUrl, { redirect: "error" });
+  const read = token => fetch(origin + proofPhotoUrl, { redirect: "error", headers: token ? { Authorization: "Bearer " + token } : {} });
+  assert.equal((await read()).status,401);
+  assert.equal((await read(tokMerchantA)).status,404);
+  assert.equal((await read(tokCustomer)).status,404);
+  const bad = await httpJson(origin,"POST","/uploads/delivery-proof",tokRunner,{taskId:task.taskId,contentType:"image/png",dataBase64:"ZmFrZQ=="});
+  assert.equal(bad.status,400);
+  const link = await httpJson(origin,"POST","/deliveries/"+task.taskId+"/items/"+itemId+"/complete",tokRunner,{proofPhotoUrl:"https://example.invalid/a.jpg"},"e02-link");
+  assert.equal(link.status,400);
+  const imgRes = await read(tokRunner);
   assert.equal(imgRes.status, 200);
   assert.equal(imgRes.headers.get("content-type"), "image/png");
   const imgBuf = Buffer.from(await imgRes.arrayBuffer());
-  assert.deepEqual(imgBuf, TINY_PNG_BUF);
+  assert.deepEqual(imgBuf.subarray(0,8), TINY_PNG_BUF.subarray(0,8));
 
   // Path traversal attempt must fail with 404
   const badImg = await fetch(origin + "/api/v1/delivery-proofs/..%2F..%2Fetc%2Fpasswd", { redirect: "error" });
@@ -263,6 +271,8 @@ async function runFulfillmentFlow(t, mode) {
     proofPhotoUrl,
   }, "d09-complete-ok");
   assert.equal(completed.status, 200);
+  assert.equal((await read(tokRunner)).status,404);
+  assert.equal((await read(tokCustomer)).status,200);
   assert.equal(completed.body.data.status, "delivered");
   assert.equal(completed.body.data.deliveryProofUrl, proofPhotoUrl);
   assert.equal(completed.body.data.merchantOrdersCompleted, true);

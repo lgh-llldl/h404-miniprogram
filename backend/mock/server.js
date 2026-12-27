@@ -102,7 +102,14 @@ function send(res, status, body) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", (chunk) => chunks.push(chunk));
+    let bytes = 0;
+    req.on("data", chunk => {
+      bytes += chunk.length;
+      if (bytes > 7 * 1024 * 1024) {
+        chunks.length = 0;
+        reject(Error("PAYLOAD_TOO_LARGE"));
+      } else chunks.push(chunk);
+    });
     req.on("end", () => {
       if (!chunks.length) return resolve({});
       try {
@@ -586,13 +593,16 @@ async function handle(req, res) {
     if (!PHOTO_ID_RE.test(photoId)) {
       return send(res, 404, envelope("NOT_FOUND", "送达凭证照片不存在", null, requestId));
     }
+    if (persistence) req.pgAuth = await persistence.authenticate(/^Bearer (.+)$/.exec(req.headers.authorization)?.[1]);
+    const viewer = parseAuth(req);
+    if (!viewer) return send(res,401,envelope("UNAUTHORIZED","未登录",null,requestId));
     if (persistence) {
       try {
-        const proof = await persistence.getDeliveryProof(photoId);
+        const proof = await persistence.getDeliveryProof(photoId, viewer);
         res.writeHead(200, {
           "Content-Type": proof.contentType,
           "Content-Length": proof.buffer.length,
-          "Cache-Control": "private, max-age=3600",
+          "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff"
         });
         return res.end(proof.buffer);
@@ -602,13 +612,18 @@ async function handle(req, res) {
       }
     }
     const proof = state.deliveryProofs.get(photoId);
-    if (!proof) {
+    const order = proof && state.orders.get(proof.orderId);
+    const task = proof && state.tasks.get(proof.taskId);
+    const owns = viewer.role === "customer" && order?.customerId === viewer.userId && order.deliveryProofUrl === path;
+    const active = viewer.role === "runner" && task?.runnerId === viewer.runnerId &&
+      proof?.runnerId === viewer.runnerId && !["cancelled","delivered"].includes(task.status);
+    if (!proof || !(owns || active)) {
       return send(res, 404, envelope("NOT_FOUND", "送达凭证照片不存在", null, requestId));
     }
     res.writeHead(200, {
       "Content-Type": proof.contentType,
       "Content-Length": proof.buffer.length,
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff"
     });
     return res.end(proof.buffer);
@@ -1036,7 +1051,7 @@ async function handle(req, res) {
     if (["cancelled", "delivered"].includes(task.status)) {
       return send(res, 409, envelope("ORDER_STATE_CONFLICT", "当前任务状态不可上传送达凭证", null, requestId));
     }
-    const parsed = validateProofUpload(body);
+    const parsed = await validateProofUpload(body);
     if (parsed.error) return send(res, 400, envelope("VALIDATION_ERROR", parsed.error, null, requestId));
     const photoId = makePhotoId();
     state.deliveryProofs.set(photoId, {
@@ -1146,7 +1161,7 @@ async function handle(req, res) {
       }
       if (proof.photoId) {
         const stored = state.deliveryProofs.get(proof.photoId);
-        if (!stored || stored.orderId !== order.orderId) {
+        if (!stored || stored.orderId !== order.orderId || stored.taskId !== task.taskId || stored.runnerId !== auth.runnerId) {
           return { status: 400, body: envelope("DELIVERY_PROOF_REQUIRED", "送达凭证照片不存在，请重新上传", null, requestId) };
         }
       }
