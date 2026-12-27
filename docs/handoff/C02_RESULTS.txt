@@ -1,0 +1,81 @@
+C02 four-role integrated test raw results
+branch: feat/c02-integrated-test
+merge_commit: af93aec2d99985e04b0dd05e01f60519b201b67e
+baselines: A12 02eafd567cfde5fbd51df1a11bdeaf3012caa7c5 | B b5dea03900a19a321a9c3030b6675059652451d1 | main bdaad7098e0ce679995a76bf1eef4913a427aa5d
+node: v24.24.0
+pg: 8.23.1
+pg_ctl: PostgreSQL 17.12 (Debian 17.12-0+deb13u1)
+isolated_pg: 127.0.0.1:55493 databases h404_pgtest_c02 + h404_pgtest_b031 (SCRAM, non-superuser c02_test)
+H404_LIVE_PAYMENT_ENABLED=0 H404_PAYMENT_PROVIDER=mock
+datetime_zone: Asia/Shanghai (UTC+8)
+
+=== A12 backend/db npm test (H404_PG_TEST_DATABASE_URL -> h404_pgtest_c02) ===
+ℹ tests 281
+ℹ pass 281
+ℹ fail 0
+ℹ skipped 0
+duration_ms 46724.944565
+EXIT 0
+
+=== B03-1 first-order (H404_PG_TEST_DATABASE_URL -> h404_pgtest_b031) ===
+✔ PG hot: two shops, one payment, one trip, one payable
+✔ PG shop: independent pass, noodle benefits, native Page handlers, exception and resume
+✔ PG cancellation before acceptance: refund and no fulfillment
+✔ PG accepted order survives simulated offline printer and unknown receipt
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+ℹ skipped 0
+duration_ms 2983.204042
+EXIT 0
+
+=== workbench (H404_MOCK_SERVER=$PWD/backend/mock/server.js H404_DB_MODE=memory) ===
+ℹ tests 13
+ℹ pass 13
+ℹ fail 0
+ℹ skipped 0
+duration_ms 373.209773
+EXIT 0
+note: first attempt without H404_MOCK_SERVER failed 12/13 as expected by test guard; not counted as product defect.
+
+=== b-notify core (flow,lease,recovery,rules) ===
+ℹ tests 33
+ℹ pass 33
+ℹ fail 0
+ℹ skipped 0
+duration_ms 535.973529
+EXIT 0
+
+=== b-notify printer ===
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+ℹ skipped 0
+duration_ms 852.717326
+EXIT 0
+
+=== mock validate_contracts / contract / membership ===
+openapi yaml parse ok
+contract files ok
+contract tests ok
+PASS independent passes, consent, channels, late and forged receipts, price recheck, unused refund
+PASS combined race, cross-store single payment and delivery, role isolation, event schemas
+PASS atomic reservation, sixth charged, release, refund caps, manual review and replay
+PASS rollback after verified receipt, outbox isolation, single compensation
+PASS consumed services never restored, precise expiry, new cycle, timeout compensation
+membership tests ok
+EXIT 0
+note: validate_contracts required python3-yaml extracted offline for OpenAPI YAML parse (host tool only).
+
+=== C02 integrated (backend/b-integration/c02-integrated.test.js, h404_pgtest_c02) ===
+✔ C02 PROD_LOCKED and simulation flags remain enforced after A12+B merge
+✔ C02 buyPass cross-store hot food: combined pay, two tickets, envelope, privacy, 150 payable
+✔ C02 convenience separated from hot: pass, noodles, channel isolation, 120 payable
+✔ C02 pre-accept refund + post-accept admin review + reverse ledger no runner payable
+✔ C02 admin config/rates readable; merchant/runner forbidden; error body redacted
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ skipped 0
+duration_ms 3028.103126
+EXIT 0
