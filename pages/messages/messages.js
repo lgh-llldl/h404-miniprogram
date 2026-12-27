@@ -41,16 +41,23 @@ Page({
       const unread = items.filter((m) => m.isUnread);
       if (unread.length) {
         let latestUnread = res.unreadCount || 0;
+        const confirmed = new Map();
         for (const msg of unread) {
+          if (this._seq !== seq) return;
           try {
             const r = await messageApi.markMessageRead(msg.messageId);
-            if (r && typeof r.unreadCount === "number") latestUnread = r.unreadCount;
+            if (r && r.messageId === msg.messageId && r.readAt) {
+              confirmed.set(msg.messageId, r.readAt);
+              latestUnread = Number.isInteger(r.unreadCount) && r.unreadCount >= 0
+                ? r.unreadCount : Math.max(0, latestUnread - 1);
+            }
           } catch (e) {}
         }
         if (this._seq === seq) {
           this.setData({
             unreadCount: latestUnread,
-            items: this.data.items.map((m) => Object.assign({}, m, { isUnread: false }))
+            items: this.data.items.map(m => confirmed.has(m.messageId)
+              ? Object.assign({}, m, { isUnread: false, readAt: confirmed.get(m.messageId) }) : m)
           });
         }
       }
