@@ -8,14 +8,22 @@ Page({
   },
   async onShow() {
     if (this.data.paying || this._attempt || this.data.success) return;
+    const seq = this._seq = (this._seq || 0) + 1;
     this.setData({ loading: true, error: "" });
     try {
       const res = await vip.request("/membership/me");
+      if (seq !== this._seq) return;
       const member = res.items.find(m => m.channel === this.data.plan.channel);
+      if (!member || typeof member.active !== "boolean") throw new Error("会员状态未确认，请重试");
       this.setData({ account: res.account, loading: false, active: member.active, expiry: vip.chinaTime(member.expiresAt) });
     } catch (err) {
-      this.setData({ error: err.message, loading: false });
+      if (seq !== this._seq) return;
+      this.setData({ error: err.message || "查询失败", loading: false, active: false, expiry: "", account: "" });
     }
+  },
+  onUnload() { this._seq = -1; },
+  retry() {
+    if (this.data.error && !this.data.loading) return this.onShow();
   },
   toggle() {
     if (!this.data.paying && !this._attempt) this.setData({ agreed: !this.data.agreed });

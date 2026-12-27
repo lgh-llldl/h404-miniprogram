@@ -59,3 +59,60 @@ test('a delayed remark save cannot pop two pages', () => {
   page.save();
   assert.equal(calls, 1);
 });
+
+function openPage(name, query = {}) {
+  let page;
+  global.Page = value => { page = value; };
+  const file = require.resolve('../pages/' + name + '/' + name);
+  delete require.cache[file];
+  require(file);
+  delete global.Page;
+  page.setData = patch => Object.assign(page.data, patch);
+  page.onLoad(query);
+  return page;
+}
+
+test('address save uses one navigation, releases after failure and cancels a hidden delayed return', async () => {
+  const calls = [];
+  let saves = 0;
+  global.wx = { redirectTo(opts) { calls.push(opts); }, navigateBack(opts) { calls.push(opts); }, showToast() {} };
+  global.getApp = () => ({ globalData: {}, saveAddress() { saves++; } });
+  global.getCurrentPages = () => [{route:'pages/cart/cart'}, {}];
+  const page = openPage('address', { next: 'checkout' });
+  page.setData({ room: '318', bed: 'A', phone: '13800000000' });
+  page.save();
+  page.save();
+  assert.equal(saves, 1);
+  assert.equal(calls.length, 1);
+  calls[0].fail();
+  page.save();
+  assert.equal(calls.length, 2);
+  page.onHide();
+  const other = openPage('address');
+  other.setData({ room: '318', bed: 'A', phone: '13800000000' });
+  other.save();
+  other.onHide();
+  await new Promise(resolve => setTimeout(resolve, 440));
+  assert.equal(calls.length, 2);
+});
+
+test('membership confirmation ignores late responses and clears outdated status on failure', async t => {
+  const vip = require('../utils/vip');
+  const original = vip.request;
+  t.after(() => { vip.request = original; });
+  const page = openPage('vip-confirm');
+  let reject;
+  vip.request = () => new Promise((resolve, fail) => { reject = fail; });
+  const old = page.onShow();
+  vip.request = async () => ({ account: 'fixture', items: [{ channel:'hot_food', active:true }] });
+  await page.onShow();
+  reject(Error('timeout'));
+  await old;
+  assert.equal(page.data.error, '');
+  assert.equal(page.data.active, true);
+  vip.request = async () => { throw Error('offline'); };
+  await page.onShow();
+  assert.equal(page.data.error, 'offline');
+  assert.equal(page.data.account, '');
+  assert.equal(page.data.active, false);
+});
