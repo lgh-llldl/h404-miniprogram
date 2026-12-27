@@ -59,7 +59,7 @@ function parseApiResult(res) {
   return { ok: false, error: err };
 }
 
-function request(path, data, idempotencyKey) {
+function request(path, data, idempotencyKey, batch) {
   let envVersion;
   let baseURL;
   try {
@@ -76,7 +76,10 @@ function request(path, data, idempotencyKey) {
   const sessionOpts = { envVersion, overrideBaseUrl: devOverrideBaseUrl };
 
   const handleResponse = async (firstRes) => {
-    if (firstRes && firstRes.statusCode === 401) {
+    if (!batch && firstRes && firstRes.statusCode === 401) {
+      if (cached && auth.getSession()?.token !== cached.token) {
+        throw Object.assign(new Error("会话已变更"), {statusCode:401});
+      }
       auth.clearSession();
       const refreshed = await auth.ensureSession(Object.assign({ forceRefresh: true }, sessionOpts));
       const retryRes = await sendOnce(baseURL + path, method, data, refreshed.token, idemKey, networkMessage);
@@ -90,6 +93,9 @@ function request(path, data, idempotencyKey) {
   };
 
   const cached = auth.getSession();
+  if (batch && (!cached || cached.token !== batch.token || auth.isSessionExpired(cached))) {
+    return Promise.reject(Object.assign(new Error("会话已变更"),{statusCode:401}));
+  }
   if (cached && !auth.isSessionExpired(cached)) {
     return sendOnce(baseURL + path, method, data, cached.token, idemKey, networkMessage).then(handleResponse);
   }

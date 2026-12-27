@@ -60,6 +60,16 @@ function isSessionExpired(session, now) {
   return ts <= current + EXPIRY_SKEW_MS;
 }
 
+const listeners = new Set();
+function onSessionChange(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+function invalidateViews() {
+  for (const listener of [...listeners]) {
+    try { listener(); } catch (_) { /* A disposed page cannot block logout. */ }
+  }
+}
 function saveSession(raw, wxApi) {
   const session = normalizeSession(raw);
   if (!session) throw createAuthError("INVALID_SESSION", "服务端返回的会话信息无效");
@@ -71,10 +81,12 @@ function saveSession(raw, wxApi) {
       // storage write failure should not prevent returning the live session
     }
   }
+  invalidateViews();
   return session;
 }
 
 function clearSession(wxApi) {
+  invalidateViews();
   const api = getWx(wxApi);
   if (!api) return;
   try {
@@ -261,6 +273,7 @@ module.exports = {
   FALLBACK_SESSION_TTL_MS,
   getSession,
   isSessionExpired,
+  onSessionChange,
   saveSession,
   clearSession,
   ensureSession,

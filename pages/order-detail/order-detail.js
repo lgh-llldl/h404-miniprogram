@@ -1,3 +1,4 @@
+const proofBatch = require("../../utils/proofBatch");
 const { isStoreLine } = require("../../utils/cart");
 const { randomTip } = require("../../data/tips");
 const taste = require("../../utils/taste");
@@ -30,10 +31,13 @@ Page({
   onLoad(query) {
     this.orderId = query.id;
   },
+  onUnload() { proofBatch.clear(this); },
   onShow() { this.load(); this.loadUnreadMessages(); },
   async loadUnreadMessages() {
+    const seq = this._seq;
     try {
       const res = await messageApi.fetchMessages();
+      if (seq !== this._seq || !proofBatch.current(this,this._proofBatch)) return;
       this.setData({ unreadMessages: res.unreadCount || 0 });
     } catch (e) {}
   },
@@ -42,11 +46,13 @@ Page({
   },
   previewProof() {
     const url = this.data.order && this.data.order.resolvedProofUrl;
-    if (!url) return;
+    if (!proofBatch.current(this,this._proofBatch) || !url) return;
     wx.previewImage({ current: url, urls: [url] });
   },
   async load() {
-    const seq = this._seq = (this._seq || 0) + 1;
+    const batch = await proofBatch.begin(this);
+    const valid = () => proofBatch.current(this,batch);
+    if (!valid()) return;
     if (!this.orderId) {
       const missing = missingOrderCopy();
       this._order = null;
@@ -55,7 +61,7 @@ Page({
     }
     try {
       const order = await orderApi.fetchOrderDetail(this.orderId);
-      if (this._seq !== seq) return;
+      if (!valid()) return;
       if (!order) {
         this._order = null;
         const missing = missingOrderCopy();
@@ -67,8 +73,8 @@ Page({
         storeSpec: isStoreLine(item) ? (item.packs || []).join(" · ") : "",
         lineKey: (item.cartKey || item.id || "line") + "#" + index
       }));
-      const resolvedProofUrl = await require("../../utils/privateProof")(order.deliveryProofUrl);
-      if (this._seq !== seq) return;
+      const resolvedProofUrl = await require("../../utils/privateProof")(order.deliveryProofUrl,batch);
+      if (!valid()) return;
       this._order = order;
       this.setData({
         order: Object.assign({}, order, { items: items, resolvedProofUrl }),
@@ -82,7 +88,7 @@ Page({
         loadError: ""
       });
     } catch (e) {
-      if (this._seq !== seq) return;
+      if (!valid()) return;
       this._order = null;
       const missing = missingOrderCopy();
       this.setData({

@@ -47,9 +47,9 @@ async function fetchMessages() {
   return { items, unreadCount };
 }
 
-async function markMessageRead(messageId) {
+async function markMessageRead(messageId, batch) {
   if (!messageId) return { messageId: "", readAt: null, unreadCount: 0 };
-  return vip.request("/messages/" + encodeURIComponent(messageId) + "/read", {});
+  return vip.request("/messages/" + encodeURIComponent(messageId) + "/read", {}, undefined, batch);
 }
 
 module.exports = {

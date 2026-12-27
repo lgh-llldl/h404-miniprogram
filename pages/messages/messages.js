@@ -1,3 +1,4 @@
+const proofBatch = require("../../utils/proofBatch");
 const messageApi = require("../../utils/messageApi");
 const { fmtTime } = require("../../utils/format");
 
@@ -8,6 +9,7 @@ Page({
     loading: false,
     loadError: ""
   },
+  onUnload() { proofBatch.clear(this); },
   onShow() {
     this.load();
   },
@@ -19,18 +21,20 @@ Page({
     }
   },
   async load() {
-    const seq = (this._seq = (this._seq || 0) + 1);
+    const batch = await proofBatch.begin(this);
+    const valid = () => proofBatch.current(this,batch);
+    if (!valid()) return;
     this.setData({ loading: true, loadError: "" });
     try {
       const res = await messageApi.fetchMessages();
-      if (this._seq !== seq) return;
+      if (!valid()) return;
       const items = (res.items || []).map((m) => Object.assign({}, m, {
         timeText: fmtTime(m.createdAt)
       }));
       await Promise.all(items.map(async item => {
-        item.resolvedPhotoUrl = await require("../../utils/privateProof")(item.photoUrl);
+        item.resolvedPhotoUrl = await require("../../utils/privateProof")(item.photoUrl,batch);
       }));
-      if (this._seq !== seq) return;
+      if (!valid()) return;
       this.setData({
         items,
         unreadCount: res.unreadCount || 0,
@@ -43,17 +47,22 @@ Page({
         let latestUnread = res.unreadCount || 0;
         const confirmed = new Map();
         for (const msg of unread) {
-          if (this._seq !== seq) return;
+          if (!valid()) return;
           try {
-            const r = await messageApi.markMessageRead(msg.messageId);
+            const r = await messageApi.markMessageRead(msg.messageId, batch);
             if (r && r.messageId === msg.messageId && r.readAt) {
               confirmed.set(msg.messageId, r.readAt);
               latestUnread = Number.isInteger(r.unreadCount) && r.unreadCount >= 0
                 ? r.unreadCount : Math.max(0, latestUnread - 1);
             }
-          } catch (e) {}
+          } catch (e) {
+            if ([401,403].includes(e.statusCode) || e.code === "UNAUTHORIZED") {
+              if (valid()) proofBatch.clear(this);
+              return;
+            }
+          }
         }
-        if (this._seq === seq) {
+        if (valid()) {
           this.setData({
             unreadCount: latestUnread,
             items: this.data.items.map(m => confirmed.has(m.messageId)
@@ -62,7 +71,7 @@ Page({
         }
       }
     } catch (e) {
-      if (this._seq !== seq) return;
+      if (!valid()) return;
       this.setData({
         loading: false,
         loadError: (e && e.message) || "消息加载失败，请下拉重试"
@@ -76,7 +85,8 @@ Page({
   },
   previewPhoto(e) {
     const url = e.currentTarget.dataset.url;
-    if (!url) return;
+    if (!proofBatch.current(this,this._proofBatch) || !url) return;
+    if (!this.data.items.some(item => item.resolvedPhotoUrl === url)) return;
     wx.previewImage({ current: url, urls: [url] });
   },
   goOrders() {
