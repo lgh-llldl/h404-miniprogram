@@ -22,7 +22,10 @@ Page({
   onImgErr() {
     this.setData({ imgErr: true });
   },
+  onHide() { clearTimeout(this._backTimer); },
+  onUnload() { clearTimeout(this._backTimer); },
   onShow() {
+    this._adding = false;
     getApp().selectCart("hot_food");
     const notice = closedNotice();
     this.setData({ shopOpen: notice.open, closedBanner: notice.open ? "" : notice.content });
@@ -106,6 +109,6 @@ Page({
       title: capped ? "最多" + MAX_QTY + "份" : fitToast("已加入", "success"),
       icon: capped ? "none" : "success"
     });
-    setTimeout(() => wx.navigateBack({ fail: () => toMenu() }), 400);
+    this._backTimer = setTimeout(() => wx.navigateBack({ fail: () => toMenu() }), 400);
   }
 });

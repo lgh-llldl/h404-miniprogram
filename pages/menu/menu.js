@@ -19,6 +19,7 @@ Page({
   onShow() {
     getApp().selectCart("hot_food");
     this.setData({ address: placeLine(getApp().globalData.address) || "请选择宿舍床位" });
+    this._detailOpening = false;
     this._opening = false;
     return this.refreshCart();
   },
@@ -30,7 +31,7 @@ Page({
     q.select(".products").boundingClientRect();
     q.selectAll(".section").boundingClientRect();
     q.exec(([box, rows]) => {
-      if (!box || rows.length !== takeoutMenu.length || this.data.query) return;
+      if (!box || !rows || rows.length !== takeoutMenu.length || this.data.query) return;
       this.offsets = rows.map(row => row.top - rows[0].top);
       this.setData({ lastHeight: "min-height:" + box.height + "px" });
     });
@@ -45,21 +46,27 @@ Page({
   },
   search(e) {
     const query = e.detail.value;
+    if (query === this.data.query) return;
+    this._selection = null;
     const term = query.trim().toLowerCase();
     if (!term) return this.select("hot");
     const matches = foods.filter(f => [f.name, f.desc, f.tag].join(" ").toLowerCase().includes(term));
     this.setData({ query, active: matches.length && matches[0].single ? "iced" : "hot",
       sections: [{ id: "results", foods: matches }], anchor: "sec-results", highlight: false });
   },
+  clearSearch() { this.select("hot"); },
   onUnload() {
+    this._selection = null;
     clearTimeout(this.flashTimer);
   },
   select(id, highlight = false) {
     const category = takeoutMenu.find(c => c.id === id) || takeoutMenu[0];
     clearTimeout(this.flashTimer);
+    const selection = this._selection = {};
     const restore = !!this.data.query;
     const patch = restore ? { sections: takeoutMenu, query: "" } : {};
     this.setData({ ...patch, active: category.id, anchor: "", highlight: false }, () => {
+      if (this._selection !== selection) return;
       if (restore) this.measure();
       this.setData({ anchor: "sec-" + category.id, highlight });
       if (highlight) this.flashTimer = setTimeout(() => this.setData({ highlight: false }), 1100);
@@ -72,7 +79,14 @@ Page({
     this.select("hot", true);
   },
   detail(e) {
-    wx.navigateTo({ url: "/pages/goods/goods?id=" + e.currentTarget.dataset.id });
+    if (this._detailOpening || this.data.drawer) return;
+    this._detailOpening = true;
+    wx.navigateTo({ url: "/pages/goods/goods?id=" + encodeURIComponent(e.currentTarget.dataset.id),
+      fail: () => {
+        this._detailOpening = false;
+        wx.showToast({ title: "打开失败，请重试", icon: "none" });
+      }
+    });
   },
   adjust(e) {
     const { id, delta } = e.currentTarget.dataset;

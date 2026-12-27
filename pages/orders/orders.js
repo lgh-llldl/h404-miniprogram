@@ -56,20 +56,21 @@ Page({
     });
   },
   onUnload() { this._seq = -1; },
+  retry() { if (!this.data.loading) return this.onShow(); },
   async onPullDownRefresh() {
     try { await this.onShow(); } finally { wx.stopPullDownRefresh(); }
   },
   async loadGoods() {
     return (await orderApi.fetchMyOrders()).map((o) => ({
-        ...o,
-        art: [...new Set((o.items || []).slice(0, 3).map(orderArt).filter(Boolean))],
-        summary: (o.items || []).map((i) => isStoreLine(i) ? [i.name, ...(i.packs || [])].join(" ") : i.name).slice(0, 3).join(" · "),
-        coupon: o.coupon || "",
-        timeText: fmtTime(o.createdAt),
-        bedText: placeLine(o.address),
-        phrase: statusPhrase(o.status, o.statusText),
-        tagClass: statusTag(o.status)
-      }));
+      ...o,
+      art: [...new Set((o.items || []).slice(0, 3).map(orderArt).filter(Boolean))],
+      summary: (o.items || []).map((i) => isStoreLine(i) ? [i.name, ...(i.packs || [])].join(" ") : i.name).slice(0, 3).join(" · "),
+      coupon: o.coupon || "",
+      timeText: fmtTime(o.createdAt),
+      bedText: placeLine(o.address),
+      phrase: statusPhrase(o.status, o.statusText),
+      tagClass: statusTag(o.status)
+    }));
   },
   async loadPasses(seq) {
     const passes = [];
@@ -100,7 +101,15 @@ Page({
     };
     this.applyFilter(this.data.filter, orders, { ...status, orders, counts, hoursText: statusText() });
   },
-  openVip(e) { wx.navigateTo({ url: "/pages/vip/vip?channel=" + (e.currentTarget.dataset.channel || "hot_food") }); },
+  navigate(url) {
+    if (this._opening) return;
+    this._opening = true;
+    wx.navigateTo({ url, fail: () => {
+      this._opening = false;
+      wx.showToast({ title: "打开失败，请重试", icon: "none" });
+    } });
+  },
+  openVip(e) { this.navigate("/pages/vip/vip?channel=" + (e.currentTarget.dataset.channel || "hot_food")); },
   cancelPass(e) {
     const id = e.currentTarget.dataset.id;
     if (this.data.loading || this.data.cancelling || !this.data.orders.some(o =>
@@ -133,10 +142,13 @@ Page({
     if (f === "active") list = orders.filter(o => o.type !== "membership" && o.status !== "delivered" && o.status !== "cancelled");
     if (f === "done") list = orders.filter((o) => o.status === "delivered");
     const empty = emptyListCopy(f, orders.length);
-    this.setData({ ...patch, filter: f, list, emptyTitle: empty.title, emptySub: empty.sub });
+    const { loadError, vipError } = Object.assign({}, this.data, patch);
+    const filterError = f === "membership" ? vipError : f !== "all" ? loadError :
+      loadError && vipError ? "订单未同步" : loadError || vipError;
+    this.setData({ ...patch, filter: f, filterError, list, emptyTitle: empty.title, emptySub: empty.sub });
   },
   goMessages() {
-    wx.navigateTo({ url: "/pages/messages/messages" });
+    this.navigate("/pages/messages/messages");
   },
   async loadUnreadMessages(seq) {
     try {
@@ -145,16 +157,12 @@ Page({
     } catch (e) {}
   },
   open(e) {
-    if (this._opening) return;
-    this._opening = true;
-    wx.navigateTo({ url: "/pages/order-detail/order-detail?id=" + encodeURIComponent(e.currentTarget.dataset.id),
-      fail: () => { this._opening = false; wx.showToast({ title: "打开失败，请重试", icon: "none" }); }
-    });
+    this.navigate("/pages/order-detail/order-detail?id=" + encodeURIComponent(e.currentTarget.dataset.id));
   },
   reorder(e) {
     const id = e.currentTarget.dataset.id;
     const order = (this.data.orders || []).find((o) => o.id === id);
     startReorder(order);
   },
-  goMenu() { wx.navigateTo({ url: "/pages/menu/menu" }); }
+  goMenu() { this.navigate("/pages/menu/menu"); }
 });
