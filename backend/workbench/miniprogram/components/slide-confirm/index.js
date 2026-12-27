@@ -28,6 +28,7 @@ Component({
       this.measure();
     },
     detached() {
+      this.gesture = null;
       this.hideLoading();
     }
   },
@@ -63,6 +64,9 @@ Component({
       if (this.locked()) return;
       const x = touchX(e);
       if (x === null) return;
+      if (e.touches && e.touches.length > 1) return this.onTouchCancel();
+      this.gesture = {};
+      this.finger = e.touches && e.touches[0] && e.touches[0].identifier;
       this.startX = x;
       this.startThumb = this.data.x || 0;
       this.moved = false;
@@ -73,23 +77,33 @@ Component({
       if (!this.data.dragging || this.locked()) return;
       const x = touchX(e);
       if (x === null) return;
+      if (e.touches && (e.touches.length > 1 ||
+          (this.finger != null && (!e.touches[0] || e.touches[0].identifier !== this.finger)))) return this.onTouchCancel();
       this.moved = true;
       this.setData({ x: logic.clamp(this.startThumb + (x - this.startX), this.maxX || 0) });
     },
     async onTouchEnd(e) {
       if (!this.data.dragging) return;
       const x = touchX(e);
+      const gesture = this.gesture;
+      // Another contact still on the screen is not a single-finger confirmation.
+      if (this.finger != null && ((e.touches && e.touches.length) || !e.changedTouches || !e.changedTouches[0] ||
+          e.changedTouches[0].identifier !== this.finger)) {
+        return this.onTouchCancel();
+      }
       // Use the release position even if no touchmove arrived (e.g. mouse drag).
       if (x !== null && (this.moved || x !== this.startX)) {
         this.setData({ x: logic.clamp(this.startThumb + (x - this.startX), this.maxX || 0) });
       }
       this.setData({ dragging: false });
       if (!this.maxX) await this.measure();
+      if (!gesture || gesture !== this.gesture) return;
       if (this.locked()) return this.springBack();
       if (logic.reached(this.data.x, this.maxX || 0, this.properties.threshold)) return this.fire();
       this.springBack();
     },
     onTouchCancel() {
+      this.gesture = null;
       if (!this.data.dragging) return;
       this.setData({ dragging: false });
       if (!this.data.confirming) this.springBack();
@@ -113,6 +127,7 @@ Component({
       this.reset();
     },
     reset() {
+      this.gesture = null;
       this.hideLoading();
       this.moved = false;
       this.setData({ x: 0, dragging: false, confirming: false });

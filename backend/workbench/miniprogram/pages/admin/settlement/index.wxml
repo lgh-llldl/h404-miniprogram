@@ -2,6 +2,7 @@
   <brand-header title="对账与周结报表" subtitle="每日收支统计、应付核对与周结审批（模拟安全态）" roleText="管理员" />
 
   <view class="notice notice--warn action-notice">PROD_LOCKED 生效中：本页面仅做账务核对与模拟审核，严禁且不会触发任何真实资金打款。</view>
+  <view wx:if="{{loading && !ready}}" class="notice">正在加载…</view>
   <view wx:if="{{loadError}}" class="notice notice--error action-notice">{{loadError}}</view>
   <view wx:if="{{actionError}}" class="notice notice--error action-notice">{{actionError}}</view>
   <view wx:if="{{actionSuccess}}" class="notice notice--success action-notice">{{actionSuccess}}</view>
@@ -11,26 +12,26 @@
       <text class="form-label">日报日期（北京时间 YYYY-MM-DD）</text>
       <input class="form-input" value="{{date}}" data-field="date" bindinput="onFieldInput" />
     </view>
-    <view class="btn btn--secondary btn--small" bindtap="onRefresh">{{loading ? '加载中…' : '查询日报与对账'}}</view>
+    <view class="btn btn--secondary btn--small" aria-role="button" bindtap="onRefresh">{{loading ? '加载中…' : '查询日报与对账'}}</view>
   </view>
 
-  <view class="section">
+  <view class="section" wx:if="{{ready && !loadError}}">
     <view class="section__head"><text class="section__title">对账健康度</text></view>
     <view class="row-card">
       <text class="row-card__sub">台账分录总数：{{reconcile.ledgerCount}} · 缺应付单：{{reconcile.missingPayables}} · 未配协议价：{{reconcile.unconfigured}} · 异常行程：{{reconcile.exceptions}}</text>
     </view>
   </view>
 
-  <view class="section">
-    <view class="section__head"><text class="section__title">当日收支汇总（{{dailyItems.length}}）</text></view>
-    <view wx:if="{{!dailyItems.length}}" class="empty">当日暂无记账分录</view>
+  <view class="section" wx:if="{{ready && !loadError}}">
+    <view class="section__head"><text class="section__title">{{reportDate}} 收支汇总（{{dailyItems.length}}）</text></view>
+    <view wx:if="{{ready && !loadError && !dailyItems.length}}" class="empty">当日暂无记账分录</view>
     <view wx:for="{{dailyItems}}" wx:key="index" class="row-card">
       <text class="row-card__title">{{item.channel}} · {{item.category}}</text>
       <text class="row-card__sub">汇总金额：{{item.amountText}}</text>
     </view>
   </view>
 
-  <view class="section">
+  <view class="section" wx:if="{{ready && !loadError}}">
     <view class="section__head"><text class="section__title">周结单管理（{{sheets.length}}）</text></view>
     <view class="form-field">
       <text class="form-label">周一日期（YYYY-MM-DD）</text>
@@ -40,7 +41,7 @@
       <text class="form-label">操作/审核原因（必填）</text>
       <input class="form-input" value="{{reasonInput}}" placeholder="例如：核对无误，生成周结模拟单" data-field="reasonInput" bindinput="onFieldInput" />
     </view>
-    <view class="btn btn--secondary btn--small" bindtap="onGenerateSheets">生成周结单（模拟）</view>
+    <view class="btn btn--secondary btn--small" aria-role="button" bindtap="onGenerateSheets">生成周结单（模拟）</view>
 
     <view wx:for="{{sheets}}" wx:key="id" class="row-card">
       <view class="row-card__head">
@@ -49,9 +50,9 @@
       </view>
       <text class="row-card__sub">周起日：{{item.week_start}} · 单号：{{item.id}}</text>
       <view class="row-card__actions">
-        <view class="btn btn--primary btn--small" data-sheet-id="{{item.id}}" data-status="approved" bindtap="onReviewSheet">审核通过</view>
-        <view class="btn btn--secondary btn--small" data-sheet-id="{{item.id}}" data-status="rejected" bindtap="onReviewSheet">驳回</view>
-        <view class="btn btn--secondary btn--small" data-sheet-id="{{item.id}}" data-status="settled_mock" bindtap="onReviewSheet">标记模拟已结</view>
+        <view class="btn btn--primary btn--small" data-sheet-id="{{item.id}}" data-status="approved" aria-role="button" bindtap="onReviewSheet">审核通过</view>
+        <view class="btn btn--secondary btn--small" data-sheet-id="{{item.id}}" data-status="rejected" aria-role="button" bindtap="onReviewSheet">驳回</view>
+        <view class="btn btn--secondary btn--small" data-sheet-id="{{item.id}}" data-status="settled_mock" aria-role="button" bindtap="onReviewSheet">标记模拟已结</view>
       </view>
     </view>
   </view>

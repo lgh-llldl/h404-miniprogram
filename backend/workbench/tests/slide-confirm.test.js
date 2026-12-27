@@ -129,3 +129,37 @@ test('unknown track width never confirms by accident', async () => {
   c.detach();
   delete global.wx;
 });
+
+test('a second finger cannot finish the first finger’s partial drag', async () => {
+  const c = mount();
+  c.onTouchStart({ touches: [{identifier: 1, clientX: 0}] });
+  c.onTouchMove({ touches: [{identifier: 1, clientX: 45}] });
+  await c.onTouchEnd({ touches: [{identifier: 2, clientX: 199}], changedTouches: [{identifier: 1, clientX: 45}] });
+  assert.equal(confirms(c), 0);
+  assert.equal(c.data.x, 0);
+});
+
+test('single identified touch still confirms once at the original threshold', async () => {
+  const c = mount();
+  c.onTouchStart({ touches: [{ identifier: 4, clientX: 12 }] });
+  await c.onTouchEnd({ touches: [], changedTouches: [{ identifier: 4, clientX: 182 }] });
+  assert.equal(confirms(c), 1);
+  c.detach();
+});
+
+test('a delayed measurement cannot submit a later gesture', async () => {
+  const c = mount({ travel: 0 });
+  let finish;
+  c.measure = () => new Promise(resolve => { finish = resolve; });
+  c.onTouchStart(touch(0));
+  const release = c.onTouchEnd(touch(30));
+  c.reset();
+  c.setTravel(200);
+  c.onTouchStart(touch(0));
+  c.onTouchMove(touch(190));
+  finish();
+  await release;
+  assert.equal(confirms(c), 0);
+  assert.equal(c.data.dragging, true);
+  c.onTouchCancel();
+});

@@ -5,7 +5,11 @@ const { dorms } = require("../../data/dorms");
 const { BED_PRESETS, previewPlace, missingField, normalizeRoom, normalizePhone } = require("../../utils/place");
 const { addressExit } = require("../../utils/nav");
 Page({
-  onShow(){ this.setData({ hoursText: statusText(), tip: randomTip() }); },
+  onShow() {
+    this.setData({ hoursText: statusText(), tip: randomTip(), returning: false });
+  },
+  onHide() { clearTimeout(this._returnTimer); },
+  onUnload() { clearTimeout(this._returnTimer); },
   data: {
     hoursText: statusText(), tip: randomTip(),
     dorms,
@@ -14,6 +18,7 @@ Page({
     room: "",
     bed: "",
     phone: "",
+    returning: false,
     next: "",
     placePreview: "",
     tasteLine: taste.line
@@ -51,6 +56,7 @@ Page({
     this.setData({ phone: e.detail.value });
   },
   save() {
+    if (this.data.returning) return;
     const { dorms, next } = this.data;
     let dormIndex = Number(this.data.dormIndex);
     if (!dorms[dormIndex]) dormIndex = 0;
@@ -64,18 +70,23 @@ Page({
     }
     const address = { dorm: dorms[dormIndex], room: room, bed: bed, phone: phone };
     getApp().saveAddress(address);
+    this.setData({ returning: true });
+    const fail = () => {
+      this.setData({ returning: false });
+      wx.showToast({ title: "地址已保存，请重试跳转", icon: "none" });
+    };
     const pages = typeof getCurrentPages === "function" ? getCurrentPages() : [];
     const prev = pages.length >= 2 ? pages[pages.length - 2] : null;
     const exit = addressExit(next, prev && prev.route);
     if (exit === "redirect") {
-      wx.redirectTo({ url: "/pages/checkout/checkout" });
+      wx.redirectTo({ url: "/pages/checkout/checkout", fail });
       return;
     }
     if (exit === "back") {
-      wx.navigateBack();
+      wx.navigateBack({ fail });
       return;
     }
     wx.showToast({ title: "已保存 · " + taste.delivery, icon: "none" });
-    setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/profile/profile" }) }), 400);
+    this._returnTimer = setTimeout(() => wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/profile/profile", fail }) }), 400);
   }
 });

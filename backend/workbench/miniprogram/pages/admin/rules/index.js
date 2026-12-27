@@ -1,8 +1,7 @@
 const adminApi = require('../../../api/admin');
-const guard = require('../../../session/guard');
+const panel = require('../panel-state');
 const { createIdempotencyKey } = require('../../../utils/id');
 
-const ROLE = 'admin';
 
 function describeError(error) {
   if (!error) return '未知错误';
@@ -31,6 +30,7 @@ function extractLatestRates(ratesList, channel) {
 Page({
   data: {
     channel: 'hot_food',
+    ready: false,
     loading: false,
     saving: false,
     loadError: '',
@@ -50,8 +50,7 @@ Page({
   },
 
   onLoad: function () {
-    this._loadSeq = 0;
-    this._saving = false;
+    panel.init(this);
   },
 
   onShow: function () {
@@ -59,6 +58,7 @@ Page({
   },
 
   onUnload: function () {
+    this._closed = true;
     this._loadSeq += 1;
   },
 
@@ -71,11 +71,14 @@ Page({
       ? event.currentTarget.dataset.channel
       : 'hot_food';
     if (channel !== 'hot_food' && channel !== 'convenience') return;
-    this.setData({ channel: channel, actionError: '', actionSuccess: '' });
+    if (this._saving || (channel === this.data.channel && !this.data.loadError)) return;
+    // A failed switch must never leave editable values from the previous channel.
+    this.setData({ ...this._initial, channel });
     this.loadData();
   },
 
   onFieldInput: function (event) {
+    if (this.data.loading || this._saving) return;
     const field = event && event.currentTarget && event.currentTarget.dataset
       ? event.currentTarget.dataset.field
       : '';
@@ -86,20 +89,19 @@ Page({
   },
 
   loadData: function () {
-    const access = guard.ensurePageAccess(ROLE);
-    if (!access.allowed) return;
+    if (!panel.canRead(this)) return;
     const seq = (this._loadSeq || 0) + 1;
     this._loadSeq = seq;
     const channel = this.data.channel || 'hot_food';
     this.setData({ loading: true, loadError: '' });
 
-    Promise.all([
+    return Promise.all([
       adminApi.getPricing(channel),
       adminApi.getFinanceLedger(),
       adminApi.getAuditLogs(),
       adminApi.getMultiTripMode()
     ]).then(([pRes, lRes, aRes, mRes]) => {
-      if (seq !== this._loadSeq) return;
+      if (!panel.current(this, seq)) return;
       const current = pRes && pRes.data ? pRes.data.current : null;
       const rateInfo = extractLatestRates(lRes && lRes.data ? lRes.data.rates : [], channel);
       const multi = mRes && mRes.data ? mRes.data : {};
@@ -107,7 +109,7 @@ Page({
         .filter(function (a) { return a.action === 'admin.pricing' || a.action === 'finance.rates' || a.action === 'config.patch'; })
         .slice(0, 10);
       this.setData({
-        loading: false,
+        ready: true, loading: false,
         pricing: current,
         timeoutMinutesInput: current && current.timeoutMinutes != null ? String(current.timeoutMinutes) : '',
         phoneMinutesInput: current && current.phoneMinutes != null ? String(current.phoneMinutes) : '',
@@ -120,18 +122,16 @@ Page({
         auditLogs: audits
       });
     }).catch((error) => {
-      if (seq !== this._loadSeq) return;
+      if (!panel.current(this, seq)) return;
       this.setData({ loading: false });
-      if (!error || error.code !== 'ADMIN_SCOPE_DENIED') {
-        const handled = guard.handleAuthError(error, ROLE);
-        if (handled && handled.handled) return;
-      }
+      if (panel.authHandled(this, error)) return;
       this.setData({ loadError: describeError(error) });
     });
   },
 
   onSavePricing: function (event) {
-    if (this._saving) return Promise.resolve();
+    if (!panel.canWrite(this)) return Promise.resolve();
+    const seq = this._loadSeq;
     const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
     const reason = String(ds.reason !== undefined ? ds.reason : this.data.reasonInput || '').trim();
     if (!reason) {
@@ -159,22 +159,22 @@ Page({
       changes: changes,
       reason: reason
     }, ds.idempotencyKey || createIdempotencyKey()).then((res) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false, actionSuccess: '超时/履约规则已更新并写入审计日志' });
       this.loadData();
       return res;
     }).catch((error) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false });
-      if (!error || error.code !== 'ADMIN_SCOPE_DENIED') {
-        const handled = guard.handleAuthError(error, ROLE);
-        if (handled && handled.handled) return;
-      }
+      if (panel.authHandled(this, error)) return;
       this.setData({ actionError: describeError(error) });
     });
   },
 
   onSelectMultiTripMode: function (event) {
+    if (this.data.loading || this._saving) return;
     const mode = event && event.currentTarget && event.currentTarget.dataset
       ? event.currentTarget.dataset.mode
       : 'single_active_trip';
@@ -183,7 +183,8 @@ Page({
   },
 
   onSaveMultiTripMode: function (event) {
-    if (this._saving) return Promise.resolve();
+    if (!panel.canWrite(this)) return Promise.resolve();
+    const seq = this._loadSeq;
     const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
     const reason = String(ds.reason !== undefined ? ds.reason : this.data.reasonInput || '').trim();
     if (!reason) {
@@ -203,23 +204,23 @@ Page({
       reason: reason,
       expectedRevision: this.data.multiTripRevision
     }, ds.idempotencyKey || createIdempotencyKey()).then((res) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false, actionSuccess: '多行程策略已更新并写入审计日志' });
       this.loadData();
       return res;
     }).catch((error) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false });
-      if (!error || error.code !== 'ADMIN_SCOPE_DENIED') {
-        const handled = guard.handleAuthError(error, ROLE);
-        if (handled && handled.handled) return;
-      }
+      if (panel.authHandled(this, error)) return;
       this.setData({ actionError: describeError(error) });
     });
   },
 
   onSaveRates: function (event) {
-    if (this._saving) return Promise.resolve();
+    if (!panel.canWrite(this)) return Promise.resolve();
+    const seq = this._loadSeq;
     const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
     const reason = String(ds.reason !== undefined ? ds.reason : this.data.reasonInput || '').trim();
     if (!reason) {
@@ -243,17 +244,16 @@ Page({
       rates: rates,
       reason: reason
     }, ds.idempotencyKey || createIdempotencyKey()).then((res) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false, actionSuccess: '跑腿阶梯费率已更新并写入审计日志' });
       this.loadData();
       return res;
     }).catch((error) => {
+      if (!panel.current(this, seq)) return;
       this._saving = false;
       this.setData({ saving: false });
-      if (!error || error.code !== 'ADMIN_SCOPE_DENIED') {
-        const handled = guard.handleAuthError(error, ROLE);
-        if (handled && handled.handled) return;
-      }
+      if (panel.authHandled(this, error)) return;
       this.setData({ actionError: describeError(error) });
     });
   }

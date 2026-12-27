@@ -16,6 +16,11 @@
   justify-content: space-between;
 }
 
+.row-card__title, .row-card__sub {
+  min-width: 0;
+  word-break: break-all;
+}
+
 .row-card__title {
   font-size: 28rpx;
   font-weight: 700;
