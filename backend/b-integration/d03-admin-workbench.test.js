@@ -515,14 +515,14 @@ test('D03-7: non-admin roles (customer, merchant, runner) strictly receive 403 o
 test('D03-8: integrity check (migrations 0001-0023 unchanged, data/menu.js unchanged, PROD_LOCKED active)', async () => {
   const migCheck = assertMigrationIntegrity({
     root: ROOT,
-    baselineRef: 'feat/d02-auth-session-env',
+    baselineRef: '7c03d5c21417811b1105ab6fb8a8a10234109c26',
   });
   assert.equal(migCheck.baselineCount, 23);
   assert.equal(migCheck.baselineMaxNum, 23);
 
   const diffProtected = execFileSync(
     'git',
-    ['diff', 'feat/d02-auth-session-env', '--', 'data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md'],
+    ['diff', '7c03d5c21417811b1105ab6fb8a8a10234109c26', '--', 'data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md'],
     { cwd: ROOT, encoding: 'utf8' }
   );
   assert.equal(diffProtected.trim(), '', 'protected files must not change');
@@ -542,7 +542,7 @@ test('D03-9: migration integrity negative — tampering baseline migration conte
     assert.throws(
       () => assertMigrationIntegrity({
         root: ROOT,
-        baselineRef: 'feat/d02-auth-session-env',
+        baselineRef: '7c03d5c21417811b1105ab6fb8a8a10234109c26',
         targetDir: tmpDir,
       }),
       { code: 'MIGRATION_TAMPERED' }
@@ -556,7 +556,7 @@ test('D03-10: migration integrity negative — deleting baseline migration fails
     assert.throws(
       () => assertMigrationIntegrity({
         root: ROOT,
-        baselineRef: 'feat/d02-auth-session-env',
+        baselineRef: '7c03d5c21417811b1105ab6fb8a8a10234109c26',
         targetDir: tmpDir,
       }),
       { code: 'MIGRATION_DELETED' }
@@ -570,7 +570,7 @@ test('D03-11: migration integrity negative — duplicate migration numbering fai
     assert.throws(
       () => assertMigrationIntegrity({
         root: ROOT,
-        baselineRef: 'feat/d02-auth-session-env',
+        baselineRef: '7c03d5c21417811b1105ab6fb8a8a10234109c26',
         targetDir: tmpDir,
       }),
       { code: 'MIGRATION_DUPLICATE_NUMBER' }
@@ -581,7 +581,7 @@ test('D03-11: migration integrity negative — duplicate migration numbering fai
     assert.throws(
       () => assertMigrationIntegrity({
         root: ROOT,
-        baselineRef: 'feat/d02-auth-session-env',
+        baselineRef: '7c03d5c21417811b1105ab6fb8a8a10234109c26',
         targetDir: tmpDir,
       }),
       { code: 'MIGRATION_DUPLICATE_NUMBER' }

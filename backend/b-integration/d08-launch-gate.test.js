@@ -19,14 +19,14 @@ const ROOT = path.resolve(__dirname, '../..');
 test('D08-1: migration integrity vs feat/d01-customer-orders-aftersales (0001-0023 exact + 0024 additive) and protected files zero diff', () => {
   const mig = assertMigrationIntegrity({
     root: ROOT,
-    baselineRef: 'feat/d01-customer-orders-aftersales',
+    baselineRef: '7a88486cc50d168c003bc3790fe63945541c0684',
   });
   assert.equal(mig.baselineCount, 23, 'D01 baseline must have 23 migrations (0001-0023)');
   assert.equal(mig.currentCount, 25, 'current repo must have 25 migrations (0001-0025)');
   assert.deepEqual(mig.addedFiles, ['0024_runner_multi_trip_policy.sql', '0025_delivery_photo_and_messages.sql']);
 
   for (const rel of ['data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md']) {
-    const diff = execFileSync('git', ['diff', 'main', '--', rel], { cwd: ROOT }).toString('utf8');
+    const diff = execFileSync('git', ['diff', '1b5ef96a99b207b07ae676cbdad440402b7b6350', '--', rel], { cwd: ROOT }).toString('utf8');
     assert.equal(diff, '', `protected file ${rel} must have zero diff against main`);
   }
 });

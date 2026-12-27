@@ -376,14 +376,14 @@ test('D02.6 backend WeChat login gate, PROD_LOCKED, and migration/menu integrity
   // only strictly-numbered unique incremental migrations (> 0023) may be added.
   const migCheck = assertMigrationIntegrity({
     root: ROOT,
-    baselineRef: 'feat/d01-customer-orders-aftersales',
+    baselineRef: '7a88486cc50d168c003bc3790fe63945541c0684',
   });
   assert.equal(migCheck.baselineCount, 23);
   assert.equal(migCheck.baselineMaxNum, 23);
 
   const diffFiles = execFileSync(
     'git',
-    ['diff', '--name-only', 'feat/d01-customer-orders-aftersales', '--', 'data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md'],
+    ['diff', '--name-only', '7a88486cc50d168c003bc3790fe63945541c0684', '--', 'data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md'],
     { cwd: ROOT, encoding: 'utf8' }
   ).trim();
   assert.equal(diffFiles, '', 'data/menu.js, AGENTS.md, DEVELOPMENT_STANDARD.md must remain untouched');
@@ -396,7 +396,7 @@ test('D02.7 migration integrity negative: tampering baseline migration content f
     assert.throws(
       () => assertMigrationIntegrity({
         root: ROOT,
-        baselineRef: 'feat/d01-customer-orders-aftersales',
+        baselineRef: '7a88486cc50d168c003bc3790fe63945541c0684',
         targetDir: tmpDir,
       }),
       { code: 'MIGRATION_TAMPERED' }
@@ -410,7 +410,7 @@ test('D02.8 migration integrity negative: deleting baseline migration fails', ()
     assert.throws(
       () => assertMigrationIntegrity({
         root: ROOT,
-        baselineRef: 'feat/d01-customer-orders-aftersales',
+        baselineRef: '7a88486cc50d168c003bc3790fe63945541c0684',
         targetDir: tmpDir,
       }),
       { code: 'MIGRATION_DELETED' }
@@ -425,7 +425,7 @@ test('D02.9 migration integrity negative: duplicate migration numbering fails', 
     assert.throws(
       () => assertMigrationIntegrity({
         root: ROOT,
-        baselineRef: 'feat/d01-customer-orders-aftersales',
+        baselineRef: '7a88486cc50d168c003bc3790fe63945541c0684',
         targetDir: tmpDir,
       }),
       { code: 'MIGRATION_DUPLICATE_NUMBER' }
@@ -437,7 +437,7 @@ test('D02.9 migration integrity negative: duplicate migration numbering fails', 
     assert.throws(
       () => assertMigrationIntegrity({
         root: ROOT,
-        baselineRef: 'feat/d01-customer-orders-aftersales',
+        baselineRef: '7a88486cc50d168c003bc3790fe63945541c0684',
         targetDir: tmpDir,
       }),
       { code: 'MIGRATION_DUPLICATE_NUMBER' }

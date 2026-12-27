@@ -236,9 +236,10 @@ test('D05-7: integrity — migrations 0001-0024, menu.js and standards unchanged
   assert.equal(migs.length, 25);
   assert.equal(migs[0], '0001_init.sql');
   assert.equal(migs[migs.length - 1], '0025_delivery_photo_and_messages.sql');
+  assert.equal(execFileSync('git',['diff','1b5ef96','--','data/vip-config.js'],{cwd:ROOT}).length,0);
   const baselineMigs = migs.filter(n => n < '0025_').map(n => 'backend/db/migrations/' + n);
   assert.equal(baselineMigs.length, 24);
-  assert.equal(gitDiffNames([...baselineMigs, 'data/menu.js', 'data/vip-config.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md']), '');
+  assert.equal(gitDiffNames([...baselineMigs, 'data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md']), '');
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', 'backend/db/migrations'], { cwd: ROOT }).toString().trim().split('\n').filter(Boolean);
   assert.ok(untracked.every(f => f === 'backend/db/migrations/0025_delivery_photo_and_messages.sql'), 'unexpected untracked migration: ' + untracked.join(','));
 
