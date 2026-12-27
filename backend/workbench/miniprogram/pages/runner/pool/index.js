@@ -125,10 +125,27 @@ Page({
     this.online = e => { if (e.isConnected && this.visible) this.onRefresh(); };
     if (wx.onNetworkStatusChange) wx.onNetworkStatusChange(this.online);
   },
-  onShow() { this.visible = true; return this.onRefresh(); },
-  onHide() { this.visible = false; this.clear(); },
+  onShow() {
+    this.visible = true;
+    this.restoreHiddenView();
+    this.resolveVisibleWaiters();
+    // 送达凭证拍照/选图期间页面会隐藏再显示；此时由凭证流程自己在完成后同步，避免中途刷新打断。
+    if (this.proofFlow) return;
+    return this.onRefresh();
+  },
+  onHide() {
+    this.visible = false;
+    // 页面隐藏（切后台、打开相机/相册、跳转）时仍清空页面数据，避免地址等详情留在后台页面里；
+    // 但先留一份同一会话的快照，回到页面时立即恢复显示，再静默同步，避免先闪一下空列表。
+    this.hiddenView = this.snapshotView();
+    this.clear();
+  },
   onUnload() {
+    this.unloaded = true;
+    this.hiddenView = null;
     this.onHide();
+    this.hiddenView = null;
+    this.resolveVisibleWaiters();
     if (wx.offNetworkStatusChange) wx.offNetworkStatusChange(this.online);
   },
   clear() {
@@ -136,7 +153,43 @@ Page({
     this.revision = null;
     this.setData(cleared());
   },
+  snapshotView() {
+    const revision = manager.sessionRevision();
+    if (!this.revision || this.revision !== revision) return null;
+    const d = this.data;
+    if (!d.trips.length && !d.tasks.length) return null;
+    return {
+      revision,
+      channel: d.channel,
+      view: {
+        tasks: d.tasks, trips: d.trips, selected: d.selected, detail: d.detail,
+        notice: d.notice, error: d.error, actorId: d.actorId, mock: d.mock,
+        expiryText: d.expiryText, expiryNote: d.expiryNote, envLabel: d.envLabel || ''
+      }
+    };
+  },
+  restoreHiddenView() {
+    const snap = this.hiddenView;
+    this.hiddenView = null;
+    if (!snap || snap.revision !== manager.sessionRevision()) return false;
+    const access = guard.ensurePageAccess('runner', wx);
+    if (!access.allowed) return false;
+    this.revision = snap.revision;
+    this.setData({ ...snap.view, busy: !!this.proofFlow, loading: false });
+    return true;
+  },
+  // 拍照/选图会让页面触发 onHide → onShow；等页面重新可见后再继续提交，避免凭证流程被中断。
+  waitUntilVisible() {
+    if (this.visible || this.unloaded) return Promise.resolve();
+    return new Promise(resolve => { (this.visibleWaiters = this.visibleWaiters || []).push(resolve); });
+  },
+  resolveVisibleWaiters() {
+    const waiters = this.visibleWaiters || [];
+    this.visibleWaiters = [];
+    waiters.forEach(resolve => resolve());
+  },
   onLogout() {
+    this.hiddenView = null;
     this.clear();
     manager.logout();
     wx.reLaunch({ url: guard.ENTRY_ROUTE });
@@ -146,6 +199,10 @@ Page({
   },
   current(seq) {
     return this.visible && seq === this.seq && this.revision === manager.sessionRevision();
+  },
+  // 同一会话内的写操作：页面因相机/相册暂时隐藏时不视为失效。
+  sameSession(revision) {
+    return !this.unloaded && revision === manager.sessionRevision();
   },
   available() {
     if (!this.visible || this.data.busy || this.data.loading) return false;
@@ -165,16 +222,19 @@ Page({
     const seq = ++this.seq;
     const session = access.session;
     const channel = this.data.channel;
-    this.setData({ ...cleared(), loading: true, notice, actorId: session.actorId, mock: !!session.mock,
+    // 刷新、切换热食/小卖部、操作后同步时保留当前列表，等新数据到达后整体替换，避免列表先清空闪一下。
+    this.setData({ loading: true, busy: false, error: '', notice, actorId: session.actorId, mock: !!session.mock,
       envLabel: config.getConfig(undefined, wx).envLabel || '',
       expiryText: format.formatDateTime(session.expiresAt), expiryNote: format.expirySourceNote(session.expirySource) });
     try {
       const [pool, mine] = await Promise.all([api.getAvailableTasks({ channel }), api.getTrips()]);
       if (!this.current(seq)) return;
+      // 与原先一致：同步完成后清空已选任务并收起取送详情；列表本身直接整体替换，不会先变空。
       const tasks = pool.data.items.filter(t => t.channel === channel && t.status === 'unassigned')
         .map(t => ({ taskId: t.taskId, campus: t.campusId, count: t.merchantCount,
           quote: format.formatCurrencyFen(t.quotedRewardFen), selected: false }));
-      this.setData({ tasks, trips: mine.data.items.map(mapTrip), loading: false });
+      const trips = mine.data.items.map(mapTrip);
+      this.setData({ tasks, trips, selected: [], detail: null, loading: false });
     } catch (e) {
       if (!this.current(seq)) return;
       if (guard.handleAuthError(e, wx)) return this.clear();
@@ -210,10 +270,13 @@ Page({
     if (!task || !task.active) return;
     if (this.data.detail && this.data.detail.taskId === task.taskId) return this.setData({ detail: null });
     const seq = this.seq;
-    this.setData({ busy: true, detail: null, error: '', notice: '' });
+    // 切换到另一单详情时保留当前已展开的详情，等新详情返回后替换，避免详情区域先收起再展开闪一下。
+    this.setData({ busy: true, error: '', notice: '' });
     try {
       const response = await api.getDetail(task.orderId);
-      if (this.current(seq)) this.setData({ busy: false, detail: detailFor(task, response.data) });
+      if (this.current(seq)) {
+        this.setData({ busy: false, detail: detailFor(task, response.data) });
+      }
     } catch (err) {
       if (this.current(seq)) return this.recover(err, '详情不可用，请核对任务归属和进度');
     }
@@ -289,37 +352,49 @@ Page({
   },
   // 「我已送达」: photo of food + dorm door plate is the delivery proof.
   async completeWithPhoto(task) {
-    const seq = this.seq;
+    const revision = manager.sessionRevision();
+    this.proofFlow = true;
     this.setData({ busy: true, error: '', notice: '' });
     if (!guard.ensurePageAccess('runner', wx).allowed) {
+      this.proofFlow = false;
       this.resetSlides();
       return this.clear();
     }
+    // 打开相机/相册时手机端会触发 onHide（清空页面并作废 seq）再 onShow，
+    // 所以这里按会话而不是 seq 判断是否继续，并等页面重新可见后再上传。
+    const alive = async () => {
+      await this.waitUntilVisible();
+      return this.sameSession(revision) && !!guard.ensurePageAccess('runner', wx).allowed;
+    };
     try {
       const filePath = await chooseProofPhoto();
-      if (!this.current(seq)) return;
+      if (!(await alive())) return;
       const dataBase64 = await readPhotoBase64(filePath);
-      if (!this.current(seq)) return;
+      if (!(await alive())) return;
       const uploaded = await api.uploadDeliveryProof(task.taskId, {
         contentType: guessMimeType(filePath),
         dataBase64
       });
-      if (!this.current(seq)) return;
+      if (!(await alive())) return;
       const proofUrl = uploaded && uploaded.data && uploaded.data.proofPhotoUrl;
       if (!proofUrl) throw new Error('UPLOAD_FAILED');
       const response = await api.act(task, 'complete', proofUrl);
-      if (!this.current(seq)) return;
+      if (!(await alive())) return;
+      this.proofFlow = false;
       this.setData({ busy: false });
       this.resetSlides();
       const delivered = response.data.status === 'delivered' &&
         !!this.data.detail && response.data.taskId === this.data.detail.taskId;
       await this.refresh(delivered ? '已上传送达凭证，订单送达并已通知顾客' : '');
     } catch (err) {
-      if (!this.current(seq)) return;
+      if (!(await alive())) return;
+      this.proofFlow = false;
       this.resetSlides();
       const cancelled = err && ((err.errMsg && /cancel/i.test(err.errMsg)) || err.message === 'NO_PHOTO_SELECTED');
       if (cancelled) return this.setData({ busy: false, notice: '已取消拍照，未确认送达' });
       await this.recover(err, '送达凭证上传失败，请重新拍照重试');
+    } finally {
+      this.proofFlow = false;
     }
   },
   confirm(title, editable, submit, action) {

@@ -26,6 +26,22 @@ function describeError(error) {
   return code + (error.message || '请求失败');
 }
 
+// 从登录页进入角色首页：优先 redirectTo（只替换当前登录页），不可用时退回 reLaunch。
+// 两者都会离开登录页；redirectTo 不会像 reLaunch 那样重建整个页面栈，手机上切换时更不容易闪白。
+function replacePage(url, handlers) {
+  if (typeof wx === 'undefined') return false;
+  const options = Object.assign({ url: url }, handlers || {});
+  if (typeof wx.redirectTo === 'function') {
+    wx.redirectTo(options);
+    return true;
+  }
+  if (typeof wx.reLaunch === 'function') {
+    wx.reLaunch(options);
+    return true;
+  }
+  return false;
+}
+
 Page({
   data: {
     envVersion: 'develop',
@@ -47,6 +63,12 @@ Page({
     restoring: false
   },
 
+  // 本地存在有效的 30 天记住登录会话时，首屏就不渲染登录表单，避免自动跳转前闪一下登录页。
+  hasRestorableSession: function () {
+    const current = sessionStore.getSession();
+    return !!current && !sessionStore.isSessionExpired(current) && !!guard.routeForRole(current.role);
+  },
+
   onLoad: function (options) {
     const runtime = config.getConfig(undefined, typeof wx !== 'undefined' ? wx : null);
     const isDev = runtime.allowMockIdentityPicker === true;
@@ -59,7 +81,8 @@ Page({
       isDev: isDev,
       identities: isDev ? identities.listDevIdentities() : [],
       noticeText: reasonNotice ? reasonNotice.text : '',
-      noticeType: reasonNotice ? reasonNotice.type : 'info'
+      noticeType: reasonNotice ? reasonNotice.type : 'info',
+      restoring: this.hasRestorableSession()
     });
   },
 
@@ -68,7 +91,7 @@ Page({
     // 校验通过（或服务端暂时不可达但本地会话未过期）即按服务端会话角色直接进入对应首页。
     const current = sessionStore.getSession();
     if (!current) {
-      this.setData({ restoring: false });
+      if (this.data.restoring) this.setData({ restoring: false });
       return;
     }
     if (sessionStore.isSessionExpired(current)) {
@@ -82,6 +105,7 @@ Page({
     }
     if (!guard.routeForRole(current.role)) {
       manager.clearLocalSession();
+      this.setData({ restoring: false });
       return;
     }
     const self = this;
@@ -103,7 +127,7 @@ Page({
         });
         return;
       }
-      self.setData({ restoring: false });
+      // 保持 restoring，登录表单不会在跳转前重新出现闪一下。
       self.enterRole(current);
     }).catch(function (error) {
       if (self._unloaded || seq !== self._restoreSeq) return;
@@ -121,7 +145,7 @@ Page({
       }
       // 网络不可达：本地会话仍在有效期内则按“记住登录”直接进入，接口鉴权仍由服务端负责。
       if (!stillCurrent()) return;
-      self.setData({ restoring: false });
+      // 保持 restoring，登录表单不会在跳转前重新出现闪一下。
       self.enterRole(current);
     });
   },
@@ -130,9 +154,14 @@ Page({
     const target = guard.routeForRole(session.role);
     if (!target) return;
     manager.syncAppGlobalData(session);
-    if (typeof wx !== 'undefined' && typeof wx.reLaunch === 'function') {
-      wx.reLaunch({ url: target });
-    }
+    const self = this;
+    const navigated = replacePage(target, {
+      fail: function () {
+        // 跳转失败时恢复显示登录表单，避免停在只有“正在恢复上次登录”的空白页。
+        self.setData({ restoring: false, noticeText: '自动进入工作台失败，请重新登录。', noticeType: 'error' });
+      }
+    });
+    if (!navigated) this.setData({ restoring: false });
   },
 
   onInputUsername: function (event) {
@@ -189,12 +218,7 @@ Page({
       }
       // 登录成功：会话令牌、角色、actorId、显示名与有效期已持久化到本地存储，密码不保存。
       self.setData({ passwordSubmitting: false, password: '' });
-      if (typeof wx === 'undefined' || typeof wx.reLaunch !== 'function') {
-        self.setData({ noticeText: '当前运行环境不支持页面跳转。', noticeType: 'error' });
-        return;
-      }
-      wx.reLaunch({
-        url: target,
+      const navigated = replacePage(target, {
         fail: function (error) {
           self.setData({
             noticeText: '登录成功，但跳转角色首页失败：' + describeError(error),
@@ -202,6 +226,9 @@ Page({
           });
         }
       });
+      if (!navigated) {
+        self.setData({ noticeText: '当前运行环境不支持页面跳转。', noticeType: 'error' });
+      }
     }).catch(function (error) {
       if (self._unloaded) return;
       const status = error && error.statusCode;
@@ -299,12 +326,7 @@ Page({
       }
 
       self.setData({ submitting: false, activeIdentityId: '' });
-      if (typeof wx === 'undefined' || typeof wx.reLaunch !== 'function') {
-        self.setData({ noticeText: '当前运行环境不支持页面跳转。', noticeType: 'error' });
-        return;
-      }
-      wx.reLaunch({
-        url: target,
+      const navigated = replacePage(target, {
         fail: function (error) {
           self.setData({
             noticeText: '认证成功，但跳转角色首页失败：' + describeError(error),
@@ -312,6 +334,9 @@ Page({
           });
         }
       });
+      if (!navigated) {
+        self.setData({ noticeText: '当前运行环境不支持页面跳转。', noticeType: 'error' });
+      }
     }).catch(function (error) {
       if (self._unloaded) return;
       self.setData({ submitting: false, activeIdentityId: '' });

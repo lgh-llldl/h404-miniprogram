@@ -51,7 +51,7 @@
           label="已支付订单"
           value="{{summary.paid}}"
           unit="单"
-          loading="{{loading}}"
+          loading="{{loading && !loadedOnce}}"
         />
       </view>
       <view class="metric-grid__item">
@@ -59,7 +59,7 @@
           label="待接单订单"
           value="{{summary.pending}}"
           unit="单"
-          loading="{{loading}}"
+          loading="{{loading && !loadedOnce}}"
         />
       </view>
       <view class="metric-grid__item">
@@ -67,7 +67,7 @@
           label="配送中订单"
           value="{{summary.delivering}}"
           unit="单"
-          loading="{{loading}}"
+          loading="{{loading && !loadedOnce}}"
         />
       </view>
       <view class="metric-grid__item">
@@ -76,7 +76,7 @@
           value="{{ops.openAfterSales}}"
           unit="单"
           placeholder="{{!ops.loaded}}"
-          loading="{{loading}}"
+          loading="{{loading && !loadedOnce}}"
         />
       </view>
       <view class="metric-grid__item">
@@ -85,7 +85,7 @@
           value="{{ops.pendingRefunds}}"
           unit="笔"
           placeholder="{{!ops.loaded}}"
-          loading="{{loading}}"
+          loading="{{loading && !loadedOnce}}"
         />
       </view>
       <view class="metric-grid__item">
@@ -94,7 +94,7 @@
           value="{{ops.openExceptions}}"
           unit="单"
           placeholder="{{!ops.loaded}}"
-          loading="{{loading}}"
+          loading="{{loading && !loadedOnce}}"
         />
       </view>
       <view class="metric-grid__item">
@@ -103,7 +103,7 @@
           value="{{ops.activeMerchants}}"
           unit="家"
           placeholder="{{!ops.loaded}}"
-          loading="{{loading}}"
+          loading="{{loading && !loadedOnce}}"
         />
       </view>
       <view class="metric-grid__item">
@@ -112,7 +112,7 @@
           value="{{ops.activeRunners}}"
           unit="人"
           placeholder="{{!ops.loaded}}"
-          loading="{{loading}}"
+          loading="{{loading && !loadedOnce}}"
         />
       </view>
     </view>

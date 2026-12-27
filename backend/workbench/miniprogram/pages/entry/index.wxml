@@ -8,7 +8,7 @@
 
   <view wx:if="{{restoring}}" class="notice notice--info">正在恢复上次登录…</view>
 
-  <view class="section login-card">
+  <view wx:if="{{!restoring}}" class="section login-card">
     <view class="section__head">
       <view class="section__head-main">
         <text class="section__title">账号登录</text>

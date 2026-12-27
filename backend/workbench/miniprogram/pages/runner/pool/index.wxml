@@ -29,32 +29,32 @@
         <view>订单号 {{task.orderNo || task.orderId}} · {{task.label}}</view>
         <view wx:for="{{task.pickedStores}}" wx:key="itemId" class="done">已取 · {{item.name}}</view>
         <view wx:for="{{task.pendingStores}}" wx:key="itemId">待取 · {{item.name}}</view>
-        <button wx:if="{{task.active}}" size="mini" disabled="{{busy}}" data-id="{{task.taskId}}" bindtap="onDetail">{{detail && detail.taskId === task.taskId ? '收起详情' : '查看取送详情'}}</button>
+        <button hover-class="none" wx:if="{{task.active}}" size="mini" data-id="{{task.taskId}}" bindtap="onDetail">{{detail && detail.taskId === task.taskId ? '收起详情' : '查看取送详情'}}</button>
         <view wx:if="{{detail && detail.taskId === task.taskId}}" class="detail">
           <view>送至 {{detail.destination || '服务端未提供，请核实'}}</view>
           <view wx:for="{{detail.pending}}" wx:key="itemId">
             {{item.name}} · {{item.ready ? '已出餐' : '待出餐'}}
-            <slide-confirm wx:if="{{item.ready && task.status === 'assigned'}}" text="我已取餐" disabled="{{busy || loading}}" reset-key="{{slideReset}}" data-action="pickup" data-sub="{{item.merchantOrderId}}" bind:confirm="onSlideConfirm" />
+            <slide-confirm wx:if="{{item.ready && task.status === 'assigned'}}" text="我已取餐" reset-key="{{slideReset}}" data-action="pickup" data-sub="{{item.merchantOrderId}}" bind:confirm="onSlideConfirm" />
           </view>
-          <button wx:if="{{detail.pgActions && task.status === 'picked_up'}}" size="mini" disabled="{{busy}}" data-action="depart" bindtap="onAction">出发配送</button>
-          <slide-confirm wx:if="{{detail.canComplete}}" text="我已送达" disabled="{{busy || loading}}" reset-key="{{slideReset}}" data-action="complete" bind:confirm="onSlideConfirm" />
-          <button wx:if="{{detail.pgActions}}" size="mini" disabled="{{busy}}" data-action="exception" bindtap="onAction">上报异常</button>
+          <button hover-class="none" wx:if="{{detail.pgActions && task.status === 'picked_up'}}" size="mini" data-action="depart" bindtap="onAction">出发配送</button>
+          <slide-confirm wx:if="{{detail.canComplete}}" text="我已送达" reset-key="{{slideReset}}" data-action="complete" bind:confirm="onSlideConfirm" />
+          <button hover-class="none" wx:if="{{detail.pgActions}}" size="mini" data-action="exception" bindtap="onAction">上报异常</button>
           <view wx:else class="meta">内存模拟暂不支持出发与异常上报，异常请联系管理员。</view>
         </view>
       </view>
-      <button wx:if="{{trip.status === 'open' && trip.channel === channel && trip.count < 5 && selected.length}}" disabled="{{busy}}" data-trip="{{trip.tripId}}" bindtap="onClaim">将所选 {{selected.length}} 单追加至本趟</button>
+      <button hover-class="none" wx:if="{{trip.status === 'open' && trip.channel === channel && trip.count < 5 && selected.length}}" data-trip="{{trip.tripId}}" bindtap="onClaim">将所选 {{selected.length}} 单追加至本趟</button>
     </view>
   </view>
   <view class="section">
     <view class="section__title">待领取 · {{tasks.length}}</view>
     <view class="tabs">
-      <button class="{{channel === 'hot_food' ? 'primary' : ''}}" data-channel="hot_food" bindtap="onChannel">热食</button>
-      <button class="{{channel === 'convenience' ? 'primary' : ''}}" data-channel="convenience" bindtap="onChannel">小卖部</button>
+      <button hover-class="none" class="{{channel === 'hot_food' ? 'primary' : ''}}" data-channel="hot_food" bindtap="onChannel">热食</button>
+      <button hover-class="none" class="{{channel === 'convenience' ? 'primary' : ''}}" data-channel="convenience" bindtap="onChannel">小卖部</button>
     </view>
     <view wx:for="{{tasks}}" wx:key="taskId" class="task {{item.selected ? 'selected' : ''}}" data-id="{{item.taskId}}" bindtap="onToggle">
       <view>{{item.selected ? '✓ 已选' : '○ 选择'}} · {{item.count}} 家门店 · 单单报价 {{item.quote}}</view>
       <view class="meta">{{item.campus}} · {{item.taskId}}</view>
     </view>
-    <button class="primary" disabled="{{busy || loading || !selected.length}}" bindtap="onClaim">新建行程 · 领取 {{selected.length}} 单</button>
+    <button hover-class="none" class="primary" disabled="{{!selected.length}}" bindtap="onClaim">新建行程 · 领取 {{selected.length}} 单</button>
   </view>
 </view>

@@ -29,12 +29,12 @@
     </view>
     <view class="segmented">
       <view
-        class="segmented__item {{acceptMode === 'auto' ? 'segmented__item--active' : ''}} {{acceptModeSaving ? 'segmented__item--disabled' : ''}}"
+        class="segmented__item {{acceptMode === 'auto' ? 'segmented__item--active' : ''}}"
         bindtap="onSelectAcceptMode"
         data-mode="auto"
       >自动接单</view>
       <view
-        class="segmented__item {{acceptMode === 'manual' ? 'segmented__item--active' : ''}} {{acceptModeSaving ? 'segmented__item--disabled' : ''}}"
+        class="segmented__item {{acceptMode === 'manual' ? 'segmented__item--active' : ''}}"
         bindtap="onSelectAcceptMode"
         data-mode="manual"
       >手动接单</view>
@@ -69,8 +69,8 @@
       <view class="order-card__foot">
         <status-tag text="接单方式：{{item.acceptModeLabel}}" type="muted" outline="{{true}}" />
         <view class="actions">
-          <button wx:if="{{item.canAccept}}" size="mini" disabled="{{busy || loading || acceptModeSaving}}" bindtap="onOrderAction" data-id="{{item.merchantOrderId}}" data-action="reject">拒单</button>
-          <button wx:if="{{item.canAccept || item.canReady}}" class="primary" size="mini" disabled="{{busy || loading || acceptModeSaving}}" bindtap="onOrderAction" data-id="{{item.merchantOrderId}}" data-action="{{item.canAccept ? 'accept' : 'ready'}}">{{item.canAccept ? '接单制作' : '确认出餐'}}</button>
+          <button hover-class="none" wx:if="{{item.canAccept}}" size="mini" bindtap="onOrderAction" data-id="{{item.merchantOrderId}}" data-action="reject">拒单</button>
+          <button hover-class="none" wx:if="{{item.canAccept || item.canReady}}" class="primary" size="mini" bindtap="onOrderAction" data-id="{{item.merchantOrderId}}" data-action="{{item.canAccept ? 'accept' : 'ready'}}">{{item.canAccept ? '接单制作' : '确认出餐'}}</button>
         </view>
       </view>
     </view>

@@ -129,6 +129,8 @@ Page({
 
     panels: ADMIN_PANELS,
     loading: false,
+    // 首次成功加载后，再次刷新或从子页面返回时指标卡保留上次数值，不再先变成“…”闪一下。
+    loadedOnce: false,
     loadError: '',
     lastLoadedAt: '',
     orders: [],
@@ -197,6 +199,7 @@ Page({
       orders: [],
       loadError: '',
       loading: false,
+      loadedOnce: false,
       summary: { total: 0, paid: 0, pending: 0, delivering: 0, closedOrCancelled: 0 },
       ops: { loaded: false, openAfterSales: 0, pendingRefunds: 0, openExceptions: 0, activeMerchants: 0, activeRunners: 0 }
     });
@@ -223,6 +226,7 @@ Page({
     };
     if (changed) {
       patch.orders = [];
+      patch.loadedOnce = false;
       patch.loadError = '';
       patch.summary = { total: 0, paid: 0, pending: 0, delivering: 0, closedOrCancelled: 0 };
     }
@@ -279,6 +283,7 @@ Page({
       };
       this.setData({
         loading: false,
+        loadedOnce: true,
         orders: rawOrders.map(mapOrder),
         summary: summary,
         ops: ops,

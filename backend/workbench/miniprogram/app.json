@@ -15,7 +15,9 @@
     "navigationBarBackgroundColor": "#e10613",
     "navigationBarTitleText": "H404 工作台",
     "navigationBarTextStyle": "white",
-    "backgroundColor": "#f6f3f3"
+    "backgroundColor": "#f6f3f3",
+    "backgroundColorTop": "#f6f3f3",
+    "backgroundColorBottom": "#f6f3f3"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json",

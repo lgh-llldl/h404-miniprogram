@@ -4,6 +4,17 @@ page {
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   font-size: 28rpx;
   line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 原生 button 默认按压态 button-hover 会在手机上闪一下灰/白；页面按钮统一 hover-class="none"，
+   这里再兜底去掉默认按压态与点击高亮，保留按钮本身的颜色。 */
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.button-hover {
+  opacity: 1;
 }
 
 .page {
