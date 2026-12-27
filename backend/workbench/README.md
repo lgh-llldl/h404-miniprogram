@@ -33,3 +33,27 @@ Get-ChildItem miniprogram,tests -Recurse -Filter *.js | ForEach-Object { node --
 ```
 
 前端测试覆盖角色路由、过期、会话清理及旧请求回写。HTTP 测试验证服务端角色权限并生成两笔仅存在于内存 Mock 的订单，以验证非空跨店隔离。
+
+## 账号名称 + 密码登录（记住登录）
+
+工作台入口页 `pages/entry/index` 提供「账号名称 + 密码」登录表单（密码可显示/隐藏，含校验、错误提示与登录中状态）。
+接口：`POST /api/v1/auth/workbench/login`，请求体 `{ username, password }`，角色由服务端按账号返回。
+原 `POST /api/v1/auth/workbench`（`{ role, actorId }`）开发态 Mock 身份选择保持兼容。
+
+登录成功后，服务端签发 30 天会话（`sessionExpiresAt` / `expiresIn`），客户端用 `wx.setStorageSync` 保存令牌、角色、actorId、账号名称、显示名与有效期，不保存密码。
+下次打开工作台时，入口页读取本地会话并向 `GET /api/v1/auth/me` 校验：有效则直接进入对应角色首页；会话缺失、过期、被撤销或角色变化则清除本地会话并显示登录页。服务端暂时不可达但本地会话未过期时，按记住登录直接进入，接口鉴权仍由服务端负责。
+商家、跑腿、管理员首页的「退出登录 / 切换账号」会清除本地会话并尽力吊销服务端会话（PG 分支），回到登录页。
+
+密码只以 scrypt 加盐哈希（每账号独立随机盐）保存在服务端进程内存中，使用 `timingSafeEqual` 校验，不落库、不记录、不回显。因此不需要新增数据库迁移。
+演示账号仅在 Mock 模式且启用测试夹具（内存 Mock 的 `allowFixtures`，PG 的 `H404_MOCK_FIXTURES=1`）时可用。
+
+本地模拟测试账号（仅用于本地模拟 / 隔离测试，不是生产凭证）：
+
+| 账号名称 | 初始密码 | 角色 | actorId |
+| --- | --- | --- | --- |
+| merchant | H404-Merchant-2026 | merchant | mer_hot_a |
+| merchant_b | H404-MerchantB-2026 | merchant | mer_hot_b |
+| merchant_conv | H404-Conv-2026 | merchant | mer_conv |
+| runner | H404-Runner-2026 | runner | run_demo_001 |
+| runner2 | H404-Runner2-2026 | runner | run_demo_002 |
+| admin | H404-Admin-2026 | admin | adm_demo |

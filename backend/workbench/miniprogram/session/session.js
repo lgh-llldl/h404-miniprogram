@@ -84,6 +84,8 @@ function createSession(input, options) {
     merchantId: data.role === 'merchant' ? data.merchantId || data.actorId : '',
     token: data.token,
     mock: data.mock === true,
+    username: typeof data.username === 'string' ? data.username : '',
+    displayName: typeof data.displayName === 'string' ? data.displayName : '',
     createdAt: now,
     expiresAt: expiry.expiresAt,
     expirySource: expiry.expirySource
@@ -145,6 +147,8 @@ function getSession() {
     merchantId: session.role === 'merchant' ? session.merchantId || session.actorId : '',
     token: session.token,
     mock: session.mock === true,
+    username: typeof session.username === 'string' ? session.username : '',
+    displayName: typeof session.displayName === 'string' ? session.displayName : '',
     createdAt: session.createdAt,
     expiresAt: session.expiresAt,
     expirySource: session.expirySource || 'local_fallback'
@@ -170,6 +174,8 @@ function saveSession(session) {
     merchantId: session.role === 'merchant' ? session.merchantId || session.actorId : '',
     token: session.token,
     mock: session.mock === true,
+    username: typeof session.username === 'string' ? session.username : '',
+    displayName: typeof session.displayName === 'string' ? session.displayName : '',
     createdAt: session.createdAt,
     expiresAt: session.expiresAt,
     expirySource: session.expirySource || 'local_fallback'

@@ -104,6 +104,44 @@ paths:
           $ref: "#/components/responses/Ok"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /api/v1/auth/workbench/login:
+    post:
+      tags: [Auth]
+      summary: 工作台账号名称 + 密码登录（记住登录 30 天）
+      description: >-
+        使用账号名称和密码登录工作台。密码仅与服务端保存的 scrypt 加盐哈希比对，
+        不保存、不记录、不回显明文密码。角色由服务端按账号返回（merchant / runner / admin）。
+        成功后签发服务端会话，有效期 30 天（sessionExpiresAt / expiresIn），客户端持久化后下次打开免登录；
+        退出登录会吊销服务端会话（PG 分支）。演示账号仅在 Mock 模式且启用测试夹具时可用。
+        原 POST /api/v1/auth/workbench（role + actorId）保持兼容。
+      operationId: authWorkbenchPasswordLogin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, maxLength: 64 }
+                password: { type: string, format: password, maxLength: 128, writeOnly: true }
+            examples:
+              merchant:
+                value: { username: merchant, password: H404-Merchant-2026 }
+              runner:
+                value: { username: runner, password: H404-Runner-2026 }
+              admin:
+                value: { username: admin, password: H404-Admin-2026 }
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/v1/auth/me:
     get:
       tags: [Auth]

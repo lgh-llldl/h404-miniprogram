@@ -34,6 +34,46 @@ function workbenchLogin(identity) {
 }
 
 /**
+ * 工作台账号名称 + 密码登录：POST /api/v1/auth/workbench/login
+ * 请求体 { username, password }；角色由服务端根据账号返回。所有环境均可用（不依赖开发态身份选择开关）。
+ * 成功响应包含 30 天的 sessionExpiresAt，用于“一次登录，下次免登录”。
+ */
+function passwordLogin(credentials) {
+  const data = credentials || {};
+  const username = typeof data.username === 'string' ? data.username.trim() : '';
+  const password = typeof data.password === 'string' ? data.password : '';
+  if (!username) {
+    const error = new Error('请输入账号名称');
+    error.code = 'VALIDATION_ERROR';
+    return Promise.reject(error);
+  }
+  if (!password) {
+    const error = new Error('请输入密码');
+    error.code = 'VALIDATION_ERROR';
+    return Promise.reject(error);
+  }
+  return request({
+    method: 'POST',
+    url: '/auth/workbench/login',
+    data: { username: username, password: password },
+    auth: false
+  });
+}
+
+/**
+ * 重新打开工作台时向服务端校验已保存的会话：GET /api/v1/auth/me。
+ */
+function currentSession(token) {
+  return request({
+    method: 'GET',
+    url: '/auth/me',
+    token: token,
+    auth: true,
+    timeout: 5000
+  });
+}
+
+/**
  * 服务端登出：POST /api/v1/auth/logout（PG/持久化分支提供，内存 Mock 返回 404）。
  * 调用方先清本地会话，这里通过显式 token 尽力通知服务端撤销会话。
  */
@@ -50,5 +90,7 @@ function logout(token) {
 
 module.exports = {
   workbenchLogin: workbenchLogin,
+  passwordLogin: passwordLogin,
+  currentSession: currentSession,
   logout: logout
 };

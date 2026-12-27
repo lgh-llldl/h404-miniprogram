@@ -100,3 +100,35 @@
   color: #9a8f8f;
   text-align: center;
 }
+
+.password-row {
+  display: flex;
+  align-items: center;
+}
+
+.password-row__input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.password-row__toggle {
+  flex-shrink: 0;
+  margin-left: 16rpx;
+  padding: 12rpx 20rpx;
+  border-radius: 28rpx;
+  border: 2rpx solid #e10613;
+  color: #b70510;
+  font-size: 24rpx;
+}
+
+.login-submit {
+  margin-top: 28rpx;
+}
+
+.login-demo {
+  margin-top: 14rpx;
+  font-size: 21rpx;
+  line-height: 1.6;
+  color: #9a8f8f;
+}

@@ -8,10 +8,65 @@
 
   <view wx:if="{{noticeText}}" class="notice notice--{{noticeType}}">{{noticeText}}</view>
 
+  <view wx:if="{{restoring}}" class="notice notice--info">正在恢复上次登录…</view>
+
+  <view class="section login-card">
+    <view class="section__head">
+      <view class="section__head-main">
+        <text class="section__title">账号登录</text>
+        <text class="section__sub">输入账号名称和密码登录。登录一次后，本机会保存登录状态 30 天，下次打开直接进入对应工作台。</text>
+      </view>
+    </view>
+
+    <view class="field">
+      <text class="field__label">账号名称</text>
+      <input
+        class="field__input"
+        placeholder="请输入账号名称"
+        placeholder-class="field__placeholder"
+        value="{{username}}"
+        maxlength="64"
+        disabled="{{passwordSubmitting}}"
+        bindinput="onInputUsername"
+        confirm-type="next"
+      />
+    </view>
+
+    <view class="field manual-field">
+      <text class="field__label">密码</text>
+      <view class="password-row">
+        <input
+          class="field__input password-row__input"
+          placeholder="请输入密码"
+          placeholder-class="field__placeholder"
+          value="{{password}}"
+          password="{{!passwordVisible}}"
+          maxlength="128"
+          disabled="{{passwordSubmitting}}"
+          bindinput="onInputPassword"
+          confirm-type="done"
+          bindconfirm="onPasswordLogin"
+        />
+        <view class="password-row__toggle" bindtap="onTogglePassword">{{passwordVisible ? '隐藏' : '显示'}}</view>
+      </view>
+    </view>
+
+    <view class="btn btn--primary login-submit {{passwordSubmitting ? 'btn--disabled' : ''}}" bindtap="onPasswordLogin">
+      {{passwordSubmitting ? '登录中…' : '登录'}}
+    </view>
+
+    <view class="notice notice--info manual-note">
+      登录状态保存在本机，密码不会保存。需要切换商家 / 跑腿员 / 管理员账号时，在工作台点击“退出登录 / 切换账号”。
+    </view>
+    <view wx:if="{{isDev}}" class="login-demo">
+      本地模拟测试账号：merchant / runner / admin（初始密码见工作台 README，仅用于本地模拟）。
+    </view>
+  </view>
+
   <view wx:if="{{!isDev}}" class="section">
     <view class="section__head">
       <view class="section__head-main">
-        <text class="section__title">{{envLabel}}未开放身份选择</text>
+        <text class="section__title">{{envLabel}}仅支持账号密码登录</text>
         <text class="section__sub">Mock 身份选择与手动身份测试仅在开发环境可用，当前已隐藏并禁用。</text>
       </view>
     </view>

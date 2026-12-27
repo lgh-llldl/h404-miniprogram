@@ -685,6 +685,39 @@ async function handle(req, res) {
   }
 
 
+  if (!persistence && method === "POST" && path === "/api/v1/auth/workbench/login") {
+    // 账号名称 + 密码登录。密码只与内存中的 scrypt 加盐哈希比对，响应不包含密码。
+    const passwords = require("../db/workbench_password");
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return send(res, 400, envelope("VALIDATION_ERROR", "需要 JSON 对象", null, requestId));
+    }
+    if (typeof body.username !== "string" || typeof body.password !== "string" || !body.username.trim() || !body.password) {
+      return send(res, 400, envelope("VALIDATION_ERROR", "请输入账号名称和密码", null, requestId));
+    }
+    const account = req.socket.server.allowFixtures ? passwords.verifyCredentials(body.username, body.password) : null;
+    if (!account) {
+      return send(res, 401, envelope("UNAUTHORIZED", "账号名称或密码错误", null, requestId));
+    }
+    const { role, actorId } = account;
+    const known = role === "merchant" ? !!state.merchants[actorId]
+      : role === "runner" ? (actorId === "run_demo_001" || actorId === "run_demo_002")
+      : role === "admin" && actorId === "adm_demo";
+    if (!known) return send(res, 403, envelope("FORBIDDEN", "工作台身份未授权", null, requestId));
+    const expiresAt = new Date(Date.now() + passwords.REMEMBERED_SESSION_SECONDS * 1000).toISOString();
+    return send(res, 200, envelope("OK", "成功", {
+      token: "mock-" + role + "-" + actorId,
+      role,
+      actorId,
+      merchantId: role === "merchant" ? actorId : undefined,
+      username: account.username,
+      displayName: account.displayName,
+      sessionExpiresAt: expiresAt,
+      expiresIn: passwords.REMEMBERED_SESSION_SECONDS,
+      remembered: true,
+      mock: true
+    }, requestId));
+  }
+
   if (!persistence && method === "POST" && path === "/api/v1/auth/workbench") {
     const role = body.role;
     const actorId = body.actorId;

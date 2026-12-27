@@ -183,6 +183,36 @@ async function login(db, path, b, auth, sourceToken, loginTransport) {
   });
 }
 
+async function passwordLogin(db, b) {
+  const passwords = require("./workbench_password");
+  if (!b || typeof b !== "object" || Array.isArray(b)) invalid();
+  if (typeof b.username !== "string" || typeof b.password !== "string" || !b.username.trim() || !b.password) invalid();
+  // 演示账号只在隔离测试开关（mock 模式 + H404_MOCK_FIXTURES=1）下可用。
+  const account = fixtures() ? passwords.verifyCredentials(b.username, b.password) : null;
+  if (!account) fail("UNAUTHORIZED", "账号名称或密码错误", 401);
+  return db.withTransaction(async (tx) => {
+    const user = ["merchant", "runner"].includes(account.role) ? "usr_" + account.actorId : account.actorId;
+    const a = await tx.one(subject + " AND r.user_id=$1 AND r.role=$2", [user, account.role]);
+    if (!a || ![user, a.actorId].includes(account.actorId)) denied();
+    const issued = (mock() ? "test." : "wx.") + randomBytes(32).toString("hex");
+    const sess = await tx.one(
+      "INSERT INTO sessions(token_hash,role_id,auth_mode,app_id,fixture,expires_at) VALUES($1,$2,$3,$4,true,now()+interval '30 days') RETURNING expires_at",
+      [hash(issued), a.roleId, ...environment()],
+    );
+    const sessionExpiresAt = new Date(sess.expires_at).toISOString();
+    return {
+      ...a,
+      token: issued,
+      username: account.username,
+      displayName: account.displayName,
+      sessionExpiresAt,
+      expiresIn: passwords.REMEMBERED_SESSION_SECONDS,
+      remembered: true,
+      mock: mock(),
+    };
+  });
+}
+
 async function review(tx, a, match, b, requestId) {
   const [, kind, id, action] = match;
   const reason = required(b.reason);
@@ -369,6 +399,7 @@ async function delivery(db, a, taskId, orderId, channel) {
 async function route(db, method, path, b, a, token, requestId, authorizedWrite, channel, loginTransport) {
   const post = method === "POST",
     read = method === "GET";
+  if (post && path === "/auth/workbench/login") return passwordLogin(db, b);
   if (post && ["/auth/wechat", "/auth/workbench"].includes(path)) return login(db, path, b, a, token, loginTransport);
   if (read && path === "/deliveries/trips") {
     if (!a) fail("UNAUTHORIZED", "未登录", 401);

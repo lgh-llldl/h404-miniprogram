@@ -12,7 +12,7 @@
     expiryText="{{expiryText}}"
     expiryNote="{{expiryNote}}"
     mock="{{mock}}"
-    actionText="退出登录"
+    actionText="退出登录 / 切换账号"
     bind:action="onLogout"
   />
 

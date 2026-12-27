@@ -73,6 +73,32 @@ function validateLoginPayload(payload, requestIdentity) {
 }
 
 /**
+ * 账号名称 + 密码登录：角色与 actorId 完全由服务端响应决定，前端不提交也不猜测角色。
+ */
+function validatePasswordLoginPayload(payload) {
+  if (!payload || typeof payload !== 'object') {
+    throw makeError('INVALID_RESPONSE', '服务端登录响应为空或格式错误');
+  }
+  if (typeof payload.token !== 'string' || payload.token.trim() === '') {
+    throw makeError('INVALID_TOKEN', '服务端未返回有效令牌，拒绝进入工作台');
+  }
+  if (!sessionStore.isWorkbenchRole(payload.role)) {
+    throw makeError('INVALID_ROLE', '服务端返回的角色不在工作台授权范围内：' + (payload.role || '空'));
+  }
+  if (payload.active === false) {
+    throw makeError('ACCOUNT_DISABLED', '该工作台角色已停用');
+  }
+  if (typeof payload.actorId !== 'string' || payload.actorId.trim() === '') {
+    throw makeError('INVALID_ACTOR', '服务端登录响应缺少 actorId');
+  }
+}
+
+function establishPasswordSession(payload, options) {
+  validatePasswordLoginPayload(payload);
+  return establishSession(payload, { role: payload.role, actorId: payload.actorId }, options);
+}
+
+/**
  * 只有真实 /auth/workbench 成功响应且字段校验通过才建立会话。
  * 切换账号时无论旧缓存是否存在，都先清空所有账号业务缓存。
  */
@@ -195,7 +221,9 @@ module.exports = {
   sessionRevision,
   syncAppGlobalData,
   validateLoginPayload,
+  validatePasswordLoginPayload,
   establishSession,
+  establishPasswordSession,
   clearLocalSession,
   logout
 };

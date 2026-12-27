@@ -22,7 +22,7 @@ Component({
     },
     actionText: {
       type: String,
-      value: '退出登录'
+      value: '退出登录 / 切换账号'
     }
   },
   methods: {
