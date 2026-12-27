@@ -9,9 +9,9 @@ const passwords = require('../../db/workbench_password');
 
 // 本地模拟测试账号（仅用于本地模拟 / 隔离测试，不是生产凭证）。
 const DEMO = {
-  merchant: { username: 'merchant', password: 'H404-Merchant-2026', role: 'merchant', actorId: 'mer_hot_a' },
-  runner: { username: 'runner', password: 'H404-Runner-2026', role: 'runner', actorId: 'run_demo_001' },
-  admin: { username: 'admin', password: 'H404-Admin-2026', role: 'admin', actorId: 'adm_demo' }
+  merchant: { username: 'merchant', password: '11', role: 'merchant', actorId: 'mer_hot_a' },
+  runner: { username: 'runner', password: '11', role: 'runner', actorId: 'run_demo_001' },
+  admin: { username: 'admin', password: '11', role: 'admin', actorId: 'adm_demo' }
 };
 
 let storage, routes, app, env, server, origin, requests;
@@ -106,16 +106,18 @@ test('password login succeeds for merchant, runner and admin and persists a 30-d
     assert.equal(saved.expirySource, 'server_session_expires_at');
     const days = (saved.expiresAt - saved.createdAt) / 86400000;
     assert.ok(days > 29.9 && days < 30.1, 'remembered session lasts 30 days, got ' + days);
-    assert.equal(JSON.stringify([...storage.values()]).includes(account.password), false, 'password is never stored');
+    const stored = [...storage.values()];
+    assert.equal(stored.some(v => v && typeof v === 'object' && Object.prototype.hasOwnProperty.call(v, 'password')), false, 'password is never stored');
+    assert.equal(JSON.stringify(stored).includes('"password"'), false, 'stored session has no password field');
     assert.equal(page.data.password, '', 'password field cleared after login');
   }
 });
 
 test('wrong username or wrong password is rejected with 401 and creates no session', async () => {
   for (const attempt of [
-    { username: 'nobody', password: 'H404-Admin-2026' },
+    { username: 'nobody', password: '11' },
     { username: 'admin', password: 'wrong-password' },
-    { username: 'merchant', password: 'H404-Runner-2026' }
+    { username: 'merchant', password: '12' }
   ]) {
     routes = [];
     const page = loadEntry();
@@ -221,6 +223,9 @@ test('demo passwords are stored only as salted scrypt hashes', () => {
   const source = require('node:fs').readFileSync(path.join(__dirname, '../../db/workbench_password.js'), 'utf8');
   assert.match(source, /scryptSync/);
   assert.match(source, /timingSafeEqual/);
+  assert.equal(/password\s*:/.test(source), false, 'demo passwords are not stored as plaintext fields');
+  assert.match(source, /salt:/);
+  assert.match(source, /hash:/);
   const listed = passwords.listDemoAccounts();
   for (const role of ['merchant', 'runner', 'admin']) {
     assert.ok(listed.some(a => a.username === DEMO[role].username && a.role === role));

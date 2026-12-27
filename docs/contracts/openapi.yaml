@@ -128,11 +128,11 @@ paths:
                 password: { type: string, format: password, maxLength: 128, writeOnly: true }
             examples:
               merchant:
-                value: { username: merchant, password: H404-Merchant-2026 }
+                value: { username: merchant, password: 11 }
               runner:
-                value: { username: runner, password: H404-Runner-2026 }
+                value: { username: runner, password: 11 }
               admin:
-                value: { username: admin, password: H404-Admin-2026 }
+                value: { username: admin, password: 11 }
       responses:
         "200":
           $ref: "#/components/responses/Ok"

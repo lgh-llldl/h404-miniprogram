@@ -51,9 +51,9 @@ Get-ChildItem miniprogram,tests -Recurse -Filter *.js | ForEach-Object { node --
 
 | 账号名称 | 初始密码 | 角色 | actorId |
 | --- | --- | --- | --- |
-| merchant | H404-Merchant-2026 | merchant | mer_hot_a |
-| merchant_b | H404-MerchantB-2026 | merchant | mer_hot_b |
-| merchant_conv | H404-Conv-2026 | merchant | mer_conv |
-| runner | H404-Runner-2026 | runner | run_demo_001 |
-| runner2 | H404-Runner2-2026 | runner | run_demo_002 |
-| admin | H404-Admin-2026 | admin | adm_demo |
+| merchant | 11 | merchant | mer_hot_a |
+| merchant_b | 11 | merchant | mer_hot_b |
+| merchant_conv | 11 | merchant | mer_conv |
+| runner | 11 | runner | run_demo_001 |
+| runner2 | 11 | runner | run_demo_002 |
+| admin | 11 | admin | adm_demo |

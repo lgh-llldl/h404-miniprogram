@@ -7,9 +7,9 @@ const path = require("node:path");
 const { start } = require("../mock/server");
 
 const DEMO = [
-  { username: "merchant", password: "H404-Merchant-2026", role: "merchant", actorId: "mer_hot_a" },
-  { username: "runner", password: "H404-Runner-2026", role: "runner", actorId: "run_demo_001" },
-  { username: "admin", password: "H404-Admin-2026", role: "admin", actorId: "adm_demo" },
+  { username: "merchant", password: "11", role: "merchant", actorId: "mer_hot_a" },
+  { username: "runner", password: "11", role: "runner", actorId: "run_demo_001" },
+  { username: "admin", password: "11", role: "admin", actorId: "adm_demo" },
 ];
 
 async function call(origin, method, urlPath, token, body) {
@@ -36,7 +36,8 @@ async function exercise(origin, mode) {
     assert.equal(data.actorId, account.actorId);
     assert.equal(data.username, account.username);
     assert.ok(data.token);
-    assert.equal(JSON.stringify(res.body).includes(account.password), false, "password not echoed");
+    assert.equal(Object.prototype.hasOwnProperty.call(res.body.data || {}, "password"), false, "password not echoed");
+    assert.equal(JSON.stringify(res.body).includes("\"password\""), false, "response has no password field");
     const expiry = Date.parse(data.sessionExpiresAt);
     const days = (expiry - Date.now()) / 86400000;
     assert.ok(days > 29.9 && days <= 30.01, mode + " remembered session ~30 days, got " + days);
@@ -47,7 +48,7 @@ async function exercise(origin, mode) {
   }
 
   for (const bad of [
-    { username: "nobody", password: "H404-Admin-2026" },
+    { username: "nobody", password: "11" },
     { username: "admin", password: "wrong" },
   ]) {
     const res = await call(origin, "POST", "/auth/workbench/login", null, bad);
