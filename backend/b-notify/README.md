@@ -47,3 +47,11 @@ node --test --test-reporter=spec backend/b-notify/tests/flow.test.js backend/b-n
 - 仅在观察到门店子单 preparing 时生成制作提醒。发现开放任务的门店数与订单不一致时，阻止在 B 组列表展示并模拟告警。消费侧不会改写上游任务。送达明细不单独触发整单订阅，需 delivery.completed 与主单配送状态共同确认。
 
 本地日志为小规模单写模拟，完整快照不适合生产并发。后续的共享去重约束、收件授权数据源、正式迁移及厂商接入均需单独评审。回滚时停用此模块，保留审计证据，仅移走本次新建的 backend/b-notify 目录即可。
+
+## B04-1 本地模拟厨房票
+
+仅 mode=mock。B02 的 sync() 或 watch() 消费 merchant.accepted 时按子单原子入队，print.requested 留痕，不重复出纸。每轮 sync() 结束后处理队列一次，下一轮核查 unknown 或重试明确未出纸的 retryable。无定时器，watch 无新帧时需另行串行调用 sync()。模拟器只接收过滤后的票面和任务标识，返回 printed、not_printed，其他结果视为未知。默认模拟提交成功，未知回执无证据时保持未知。使用同一 file 的单写实例，重启延用原文件。
+
+- w.printStatus(handle) 查看本店或具 audit 权限的管理员可见的状态、批次、操作人和 history。w.preview(handle, jobId) 从当前可履约订单重建已模拟打印的票面，不存取餐码或原始备注。
+- await w.reprint(handle, jobId, {confirm:true, reason:"卡纸", requestId:"copy_01"}) 仅显式 canReprint 授权的本店商家或审计管理员可用。模拟原因可选卡纸、字迹不清、小票遗失。相同操作人和请求号重放同一补打任务。不得补打副本或未知结果原单。
+- node backend/b-notify/tests/preview.js > docs/handoff/B04-1_PREVIEW.html 在仓库根目录生成离线样张。仅模拟，不连接设备。

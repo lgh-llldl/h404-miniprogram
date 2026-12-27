@@ -10,7 +10,7 @@ const hash = value => createHash("sha256").update(value).digest("hex");
 
 // One writer per local simulation. A single atomic rename commits projection, messages,
 // idempotency evidence and GET cursor. Nothing in this file is an A-side business write.
-function openJournal({ file, consumer, directory, simulateFailure = () => false }) {
+function openJournal({ file, consumer, directory, mockPrint, simulateFailure = () => false }) {
   check(file && consumer && directory?.sessions instanceof Map && directory.customers instanceof Map &&
     directory.grants instanceof Map, "CONFIG_REQUIRED");
   let state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {
@@ -81,6 +81,7 @@ function openJournal({ file, consumer, directory, simulateFailure = () => false 
         row.merchantId = e.merchantId;
         row.merchantOrderId = e.merchantOrderId;
         if (order) next.orders[index === -1 ? next.orders.length : index] = order;
+        if (mockPrint) require("./printer").enqueue(next, row);
         for (const plan of plans) attempt(next, row, plan);
       } else {
         // Replays never broaden recipients. Recheck bindings before a failed-only retry.
@@ -141,7 +142,15 @@ function openJournal({ file, consumer, directory, simulateFailure = () => false 
     return state.events.some(e => e.eventId === eventId) &&
       !state.messages.some(m => m.eventId === eventId && m.status === "failed_retryable");
   }
-  return { ingest, issue, trace, inbox, available, processed, cursor: () => state.cursor };
+  function printJobs() { return structuredClone(state.printJobs || []); }
+  function savePrint(job) {
+    const next = structuredClone(state);
+    const jobs = next.printJobs;
+    const index = jobs.findIndex(x => x.jobId === job.jobId);
+    jobs[index < 0 ? jobs.length : index] = structuredClone(job);
+    commit(next);
+  }
+  return { printJobs, savePrint, ingest, issue, trace, inbox, available, processed, cursor: () => state.cursor };
 }
 
 module.exports = { openJournal };

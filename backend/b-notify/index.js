@@ -5,7 +5,7 @@ const { openJournal } = require("./journal");
 const { check, id } = require("./facts");
 
 const outbox = "/events/outbox";
-function createConsumer({ origin, mode, actorId, token, file, directory, simulateFailure, pageSize = 20 }) {
+function createConsumer({ origin, mode, actorId, token, file, directory, simulateFailure, simulatePrint, pageSize = 20 }) {
   check(/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(origin) && new URL(origin).port !== "7897", "LOOPBACK_ONLY");
   check(mode === "mock" || mode === "lease", "UNSUPPORTED_MODE");
   check(Number.isInteger(pageSize) && pageSize >= 1 && pageSize <= 50, "INVALID_PAGE_SIZE");
@@ -15,7 +15,7 @@ function createConsumer({ origin, mode, actorId, token, file, directory, simulat
     check(actorId === "adm_demo" && token === "mock-admin-adm_demo", "FORBIDDEN");
   }
   const consumer = [origin, mode, "admin", id(actorId)].join("|");
-  const journal = openJournal({ file, consumer, directory, simulateFailure });
+  const journal = openJournal({ file, consumer, directory, mockPrint: mode === "mock", simulateFailure });
   const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
   const base = origin + "/api/v1";
   async function api(path, body) {
@@ -67,13 +67,19 @@ function createConsumer({ origin, mode, actorId, token, file, directory, simulat
       return journal.ingest({ ...raw, parentOrderId: matches[0].orderId }, readOrder, true);
     }
   }
+  const printer = mode === "mock" && require("./printer").createPrinter({
+    directory, journal, readOrder, simulate: simulatePrint
+  });
   let busy = false;
   async function sync() {
     check(!busy, "SYNC_IN_PROGRESS");
     busy = true;
     try {
       await authorize();
-      return mode === "lease" ? await claimBatch() : await pull();
+      if (!printer) return await claimBatch();
+      const result = await pull();
+      await printer.drain();
+      return result;
     } finally {
       busy = false;
     }
@@ -174,7 +180,19 @@ function createConsumer({ origin, mode, actorId, token, file, directory, simulat
     }
   }
 
-  return Object.freeze({ sync, watch, trace: journal.trace, inbox: journal.inbox, available: journal.available });
+  async function reprint(...args) {
+    check(!busy, "SYNC_IN_PROGRESS");
+    busy = true;
+    try {
+      await authorize();
+      return await printer.reprint(...args);
+    } finally {
+      busy = false;
+    }
+  }
+  const printing = printer ? { printStatus: printer.list, reprint,
+    async preview(...args) { await authorize(); return printer.preview(...args); } } : {};
+  return Object.freeze({ ...printing, sync, watch, trace: journal.trace, inbox: journal.inbox, available: journal.available });
 }
 
 module.exports = { createConsumer };
