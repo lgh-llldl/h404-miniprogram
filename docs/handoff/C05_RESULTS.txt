@@ -1,0 +1,73 @@
+C05 capacity verification raw results
+branch: feat/c05-capacity-verification
+baseline: feat/c04-notification-readiness 4df4c608c8d098a869e06576fbda2203e482d8d1
+node: v24.24.0
+pg: 8.23.1
+postgres: PostgreSQL 17.12 (Debian 17.12-0+deb13u1)
+isolated_pg: 127.0.0.1:55496, SCRAM-SHA-256, role c05_test (rolsuper=f, rolcreatedb=f)
+host: 8 vCPU, 16 GB
+migrations: 0001..0022 unchanged, no 0023
+
+=== commands ===
+node checks/c05_load.js --out /workspace/h404/c05-logs/load-pool5-spread.json --duration 30 --levels daily,peak,burst,stress800,stress1200 --pgdata /tmp/h404-c05-pg/data --label pool5-spread
+PG_POOL_MAX=20 node checks/c05_load.js --out /workspace/h404/c05-logs/load-pool20.json --duration 30 --levels peak,burst,stress800,stress1200 --pgdata /tmp/h404-c05-pg/data --label pool20
+node checks/c05_consistency.js /workspace/h404/c05-logs/consistency.json
+
+=== traffic model (assumption) ===
+daily 500 online / 10 s = 50 RPS; peak 2000 / 10 s = 200 RPS; burst 2000 / 4 s = 500 RPS; stress 800 and 1200 RPS
+mix per 100 calls: login 6, browse 28, quote-only 6, customer status 4, runner trips 4, 4 journeys x 13 calls = 52
+2000 concurrent users is not 2000 TPS
+
+=== pool 5 (spread mix) ===
+level      target actual  requests errRate  p50    p95    p99    max      dropped timeouts readsP95 writesP95 connPeak lockWaitPeak nodeCPU pgCPU  nodeRSS pgRSS  hostBusy
+daily      50     50.00   1500     0        3.20   9.02   12.68  3010.97  0       0        3.54     10.50     3        0            34.7%   95.3%  108.8   415.1  17.8%
+peak       200    199.96  6000     0        2.88   8.26   10.61  3236.96  0       0        3.35     9.75      4        0            34.7%   137.7% 151.2   614.9  23.7%
+burst      500    499.26  15000    0        2.89   10.07  14.60  3850.87  0       0        3.58     12.15     6        1            58.8%   287.8% 213.3   1070.1 50.0%
+stress800  800    798.20  24000    0        3.63   12.51  17.20  8414.27  0       0        6.49     14.59     5        2            66.8%   335.2% 229.5   1053.4 53.1%
+stress1200 1200   857.30  26262    0.00008  124.56 299.57 324.68 15001.03 5058    2        310.24   247.28    6        4            52.9%   333.6% 232.3   1277.1 51.1%
+
+=== pool 20 ===
+level      target actual  requests errRate  p50    p95    p99    dropped timeouts readsP95 writesP95 connPeak lockWaitPeak pgCPU
+peak       200    199.97  6000     0        3.10   8.48   10.87  0       0        3.68     9.91      5        0            139.7%
+burst      500    499.16  15000    0        3.04   10.33  13.88  0       0        3.59     12.19     10       1            231.0%
+stress800  800    797.99  24000    0.00008  12.64  76.38  155.50 0       2        105.15   69.74     21       19           375.9%
+stress1200 1200   801.43  24622    0.00008  131.42 285.34 305.58 6098    2        291.00   269.16    22       18           323.2%
+
+latency ms. CPU 100% per core. PG RSS sums shared pages.
+
+=== slow queries ===
+pool5 burst: users FOR UPDATE 3300 calls mean 1.49 ms max 66.99 ms
+pool5 stress1200: users FOR UPDATE mean 5.80 ms max 52.16 ms
+pool20 stress800: users FOR UPDATE mean 40.81 ms max 99.06 ms; login pg_advisory_xact_lock mean 77.97 ms max 218.95 ms
+pg log >= 50 ms entries: 7059 (users FOR UPDATE 2757, advisory lock 2130, delivery customer KEY SHARE 1103); longest statement 959.615 ms
+
+=== consistency ===
+after load: orders 8696 paid 8696 delivered 8696; payment amount mismatch 0; duplicate succeeded payments 0; negative stock 0
+runner_payable 8696 rows 1304400 fen; delivered tasks 8696; duplicate runner payable 0; duplicate settlement_key 0
+duplicate callbacks: 20 orders x 8 concurrent = 160 responses, all 200 OK; first success 20; duplicated flag 140; succeeded payments 20
+concurrent claims: 20 tasks, 20 x 200/409, 20 single owner; winners run_demo_001 7, run_demo_002 13
+inventory race: sku_hot_b_800 stock 10, 40 concurrent orders qty 2 -> 5 x 200 OK, 35 x 400 OUT_OF_STOCK, stock 0, reserved 10; cancelled 5 -> stock 10
+runner cap observation: run_demo_001 held 25 unfinished tasks / 25 open trips, run_demo_002 held 21, order_cap 5 -> rule deviation, not fixed
+
+=== regression ===
+backend/db: tests 289 pass 289 fail 0 skipped 0
+B03-1: tests 4 pass 4 fail 0 skipped 0
+C02: tests 5 pass 5 fail 0 skipped 0
+C04 PG: on h404_pgtest_c05 0/5 (db name guard expects h404_pgtest_c04)
+C04 PG on h404_pgtest_c04: 4/5, rerun 4/5, 5/5, 4/5; failure is privacy regex '312' matching random UUID fragment
+workbench: 13/13
+b-notify core: 33/33
+printer: 9/9
+C04 mock: 11/11
+mock validate_contracts / contract / membership: ok
+B04-1 preview cmp: identical
+
+=== environment distinction ===
+mock payment/notify/print: yes
+real local isolated PG 17.12: yes
+real cloud: 未验证
+real device: 未验证
+20-minute 200 RPS soak: 未验证
+PROD_LOCKED: intact
+GitHub: not pushed
+public/cloud/production load: none
