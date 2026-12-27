@@ -376,7 +376,7 @@ async function advance(tx, a, taskId, action, itemId, b, requestId) {
     };
   if (
     typeof b.deliveryCode !== "string" ||
-    !/^\d{6}$/.test(b.deliveryCode) ||
+    !/^\d{4}$/.test(b.deliveryCode) ||
     createHash("sha256")
       .update(b.deliveryCode + ":" + o.id)
       .digest("hex") !== o.delivery_code_hash
@@ -414,7 +414,7 @@ async function rotate(tx,a,id,requestId) {
     fail("DELIVERY_CODE_LOCKED","送达码尝试次数耗尽",409);
   let deliveryCode,hash;
   do {
-    deliveryCode=String(randomInt(100000,1000000));
+    deliveryCode=String(randomInt(1000,10000));
     hash=createHash("sha256").update(deliveryCode+":"+id).digest("hex");
   } while(hash===o.delivery_code_hash);
   await tx.query(`UPDATE orders SET delivery_code_hash=$2,${bump} WHERE id=$1`,[id,hash]);

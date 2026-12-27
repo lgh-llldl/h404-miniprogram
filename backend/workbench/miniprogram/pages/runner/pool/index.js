@@ -9,7 +9,7 @@ const labels = {
   open: '可追加', locked: '已锁价', exception: '异常审核中', assigned: '待取齐',
   picked_up: '已取齐', delivering: '配送中', delivered: '已送达', cancelled: '已取消'
 };
-const titles = { pickup: '输入门店取餐码', complete: '输入顾客六位送达码',
+const titles = { pickup: '输入门店取餐码', complete: '输入顾客四位送达码',
   depart: '确认出发配送', exception: '上报异常原因' };
 const errors = {
   DELIVERY_ALREADY_CLAIMED: '任务已被领取，请重新选择',
@@ -192,7 +192,7 @@ Page({
         if (!this.current(seq)) return;
         if (!result.confirm) return this.setData({ busy: false });
         const value = (result.content || '').trim();
-        if ((editable && !value) || (action === 'complete' && !/^\d{6}$/.test(value)) ||
+        if ((editable && !value) || (action === 'complete' && !/^\d{4}$/.test(value)) ||
             (action === 'exception' && value.length > 300)) {
           return this.setData({ busy: false, error: '输入不符合要求，请重新填写' });
         }

@@ -192,7 +192,7 @@ test("A06-2 wrong attempts survive restart, exception is audited", async (t) => 
   const { api, db, picked, restart } = await setup(t);
   const { path, finish, deliveryCode } = await picked();
   for (const key of ["a", "a", "b", "c", "d", "e"])
-    await api(runner, finish, { deliveryCode: "000000" }, 400, "POST", key);
+    await api(runner, finish, { deliveryCode: "0000" }, 400, "POST", key);
   await restart();
   await api(runner, finish, { deliveryCode }, 409);
   await api(runner, path + "/exception", { reason: "无人接收" });
@@ -428,11 +428,11 @@ test("M02 lost response, retry and owner rotation after API restart",async t=>{
  for(const actor of [runner,admin,"mock-merchant-mer_hot_a",(await login("another")).token]) await api(actor,path,{},403);
  const rotate=()=>api(buyer,path,{},200,"POST","rotate");
  const fresh=await rotate();
- assert.match(fresh.deliveryCode,/^\d{6}$/);
+ assert.match(fresh.deliveryCode,/^\d{4}$/);
  assert.notEqual(fresh.deliveryCode,original.deliveryCode);
  assert.equal((await rotate()).deliveryCode,undefined);
  const o=await picked();
- await api(runner,o.finish,{deliveryCode:"000000"},400);
+ await api(runner,o.finish,{deliveryCode:"0000"},400);
  const next=await api(buyer,"/orders/"+o.id+"/delivery-code/rotate",{});
  await api(runner,o.finish,{deliveryCode:o.deliveryCode},400);
  await restart();
@@ -494,7 +494,7 @@ test("M04 locked delivery code recovers through audited resume",async t=>{
  const {api,db,picked}=await setup(t);
  const o=await picked();
  for(const key of ["x1","x2","x3","x4","x5"])
- await api(runner,o.finish,{deliveryCode:"000000"},400,"POST",key);
+ await api(runner,o.finish,{deliveryCode:"0000"},400,"POST",key);
  await api(runner,o.finish,{deliveryCode:o.deliveryCode},409);
  await api(runner,o.path+"/exception",{reason:"联系中断"});
  await api(admin,"/admin"+o.path+"/resume",{reason:"已重新联系顾客"});

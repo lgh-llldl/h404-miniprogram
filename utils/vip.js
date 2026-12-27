@@ -158,6 +158,9 @@ async function pay(page, input, expectedFen) {
         result.amountFen !== attempt.expectedFen || (result.orderId || result.membershipPurchaseId) !== target)) {
       throw new Error("付款信息不符，请核对订单");
     }
+    if (result && !result.deliveryCode && attempt.created && attempt.created.deliveryCode) {
+      return { ...result, deliveryCode: attempt.created.deliveryCode };
+    }
     return result;
   } catch (err) {
     if (err.code) page._attempt = null;

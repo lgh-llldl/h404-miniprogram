@@ -25,6 +25,21 @@ function mapStudentStatus(api) {
   return { status: ful || "paid", statusText: "处理中" };
 }
 
+// 顾客送达码（4 位）：接口返回 deliveryCode 时直接使用；PostgreSQL 只保存哈希，
+// GET /orders/:id 不再回显明文，此时回退到本机下单时缓存的 cred（按订单 id 匹配）。
+function cachedCred(orderId) {
+  if (typeof wx === "undefined" || !wx || typeof wx.getStorageSync !== "function") return "";
+  try {
+    const cached = wx.getStorageSync("h404_orders");
+    if (!Array.isArray(cached)) return "";
+    const hit = cached.find((o) => o && o.id === orderId);
+    const cred = hit && (hit.cred || hit.deliveryCode);
+    return typeof cred === "string" || typeof cred === "number" ? String(cred) : "";
+  } catch (e) {
+    return "";
+  }
+}
+
 function toPageOrder(api) {
   if (!api || !api.orderId) return null;
   const st = mapStudentStatus(api);
@@ -47,6 +62,8 @@ function toPageOrder(api) {
   } : null;
   return {
     id: api.orderId,
+    cred: api.deliveryCode ? String(api.deliveryCode) : cachedCred(api.orderId),
+    deliveryCode: api.deliveryCode ? String(api.deliveryCode) : cachedCred(api.orderId),
     orderNo: api.orderNo,
     channel: api.channel,
     items,

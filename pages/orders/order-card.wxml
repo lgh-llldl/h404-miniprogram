@@ -9,7 +9,7 @@
     </view>
     <view class="ob">
       <view class="meta">
-        <text class="cred">{{order.cred || order.id}}</text>
+        <text class="cred">{{order.cred || '----'}}</text>
         <text class="time">{{order.timeText}}</text>
       </view>
       <view wx:if="{{order.bedText}}">送到 {{order.bedText}} · 当面交</view>

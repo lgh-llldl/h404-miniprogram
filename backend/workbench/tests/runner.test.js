@@ -117,7 +117,7 @@ test('entry → cross-store pickup → clear storage and re-login → one handof
   }
   assert.equal(task().status, 'picked_up');
   await p.onDetail(tap({ id }));
-  await f.submit({ action: 'complete' }, '000000');
+  await f.submit({ action: 'complete' }, '0000');
   assert.match(p.data.notice, /送达码错误/);
   const { deliveryCode } = await f.api('customer', '/orders/' + orderId);
   await p.onDetail(tap({ id }));

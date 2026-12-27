@@ -372,7 +372,7 @@ function releasePaidOrder(order, payment, requestId) {
   order.paymentStatus = "paid";
   order.fulfillmentStatus = "paid";
   order.paidAt = payment.paidAt;
-  order.deliveryCode = String(crypto.randomInt(100000, 1000000));
+  order.deliveryCode = String(crypto.randomInt(1000, 10000));
   order.version += 1;
 
   const byMerchant = new Map();

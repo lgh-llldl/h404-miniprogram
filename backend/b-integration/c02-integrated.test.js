@@ -205,7 +205,7 @@ test('C02 buyPass cross-store hot food: combined pay, two tickets, envelope, pri
   assert.equal(task.status, 'picked_up');
   await api(token, path + '/depart', {});
   const finish = path + '/items/' + task.items[0].itemId + '/complete';
-  await api(token, finish, { deliveryCode: '000000' }, 400);
+  await api(token, finish, { deliveryCode: '0000' }, 400);
   for (let i = 0; i < 2; i++) await api(token, finish, { deliveryCode }, 200, 'POST', 'c02_finish');
   await api(token, finish, { deliveryCode }, 409);
   await sync();

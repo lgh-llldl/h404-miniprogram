@@ -207,7 +207,7 @@ Page({
         coupon: coupon ? coupon.title : "", couponOff: quote.discountFen / 100,
         total: yuan(quote.goodsTotalFen), paidTotal: yuan(quote.totalFen), bill: vip.bill(quote),
         passName: quote.buyPass ? this.data.plan.name : "", noodleQty: quote.noodleQty,
-        status: "paid", statusText: "已支付", createdAt: Date.now(), cred: result.deliveryCode
+        status: "paid", statusText: "已支付", createdAt: Date.now(), cred: result.deliveryCode ? String(result.deliveryCode) : ""
       };
       const orders = wx.getStorageSync("h404_orders") || [];
       wx.setStorageSync("h404_orders", [order, ...orders.filter(o => o.id !== order.id)]);

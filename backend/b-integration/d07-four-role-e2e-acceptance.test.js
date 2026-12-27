@@ -230,11 +230,11 @@ test('D07-1: Hot Food 4-role full lifecycle (opt-in pass, cross-store, auto/manu
   const badCode = await f.raw(
     f.runner,
     '/deliveries/' + taskId + '/items/' + taskDetail.items[0].itemId + '/complete',
-    { deliveryCode: '000000' },
+    { deliveryCode: '0000' },
   );
   assert.equal(badCode.status, 400);
 
-  // Correct 6-digit delivery code succeeds
+  // Correct 4-digit delivery code succeeds
   await f.api(
     f.runner,
     '/deliveries/' + taskId + '/items/' + taskDetail.items[0].itemId + '/complete',

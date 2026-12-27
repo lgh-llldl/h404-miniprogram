@@ -37,7 +37,7 @@ Page({
       sub: view.sub,
       phoneText: view.phoneText,
       steps: view.steps,
-      lastCred: orders[0] ? (orders[0].cred || orders[0].id) : ""
+      lastCred: orders[0] ? (orders[0].cred || '') : ""
     });
     this.paintQr();
   },

@@ -383,14 +383,14 @@ paths:
             example: { quoteId: q_test, remark: 当面交 }
       responses:
         "200":
-          description: 商品主订单与可选月卡共享一次支付；首次成功响应含六位 deliveryCode，之后不再回显
+          description: 商品主订单与可选月卡共享一次支付；首次成功响应含四位 deliveryCode，之后不再回显
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Envelope" }
               example:
                 code: OK
                 message: 成功
-                data: { orderId: ord_demo, membershipPurchaseId: mp_demo, paymentStatus: unpaid, goodsTotalFen: 800, passFen: 399, totalFen: 1199, deliveryCode: "123456" }
+                data: { orderId: ord_demo, membershipPurchaseId: mp_demo, paymentStatus: unpaid, goodsTotalFen: 800, passFen: 399, totalFen: 1199, deliveryCode: "1234" }
                 requestId: req_demo
         "409":
           $ref: "#/components/responses/Conflict"
@@ -474,7 +474,7 @@ paths:
               example:
                 code: OK
                 message: 成功
-                data: { orderId: ord_demo, rotated: true, deliveryCode: "654321" }
+                data: { orderId: ord_demo, rotated: true, deliveryCode: "6543" }
                 requestId: req_demo
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -912,7 +912,7 @@ paths:
               type: object
               required: [deliveryCode]
               properties:
-                deliveryCode: { type: string, pattern: '^[0-9]{6}$' }
+                deliveryCode: { type: string, pattern: '^[0-9]{4}$' }
       responses:
         "200":
           description: 一次正确送达码完成同一主订单全部明细；跨店只做一次顾客交付

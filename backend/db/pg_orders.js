@@ -570,7 +570,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
       if (couponFen !== q.pricing_snapshot.couponFen || !isDeepStrictEqual(comparable, pricing)) fail("QUOTE_CHANGED", "报价变化，请重新确认");
       if (!fresh.eligible) fail("MIN_SUBTOTAL_NOT_MET", "未达起送金额", 400);
       const orderId = id("ord");
-      const deliveryCode = String(crypto.randomInt(100000, 1000000));
+      const deliveryCode = String(crypto.randomInt(1000, 10000));
       const expiresAt = q.expires_at;
 
       const membershipId = fresh.membershipId;
