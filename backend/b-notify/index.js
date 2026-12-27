@@ -77,7 +77,7 @@ function createConsumer({ origin, mode, actorId, token, file, directory, simulat
     busy = true;
     try {
       await authorize();
-      const result = mode === "lease" ? await claimBatch() : await pull();
+      const result = mode === "lease" ? await claimBatch({api,pageSize,journal,readOrder}) : await pull();
       if (printer) await printer.drain();
       return result;
     } finally {
@@ -107,43 +107,6 @@ function createConsumer({ origin, mode, actorId, token, file, directory, simulat
       }
       if (items.length < pageSize) return { count, failed: 0 };
     }
-  }
-
-  // A09 owns the lease, backoff and dead-letter policy. One batch per explicit call.
-  // An uncertain ack is never followed by a blind nack or a second simulated send.
-  async function claimBatch() {
-    const { items } = await api(outbox + "/claim", { pageSize });
-    check(Array.isArray(items) && items.length <= pageSize, "BAD_BATCH");
-    const result = { acked: 0, retry: 0, dead: 0, conflict: 0 };
-    for (const item of items) {
-      const { event, leaseToken } = item;
-      check(typeof leaseToken === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(leaseToken),
-        "BAD_LEASE");
-      const eventId = id(event.eventId);
-      let success;
-      try {
-        check(["businessType", "parentOrderId", "subOrderId", "status"].every(k => Object.hasOwn(event, k))
-          && item.attempts >= 1 && item.attempts <= 5 && Number.isFinite(Date.parse(item.leaseUntil)), "BAD_LEASE");
-        success = (await journal.ingest(event, readOrder)) !== "failed";
-      } catch {
-        journal.issue(eventId, "READ_OR_DISPATCH_FAILED");
-        success = false;
-      }
-      try {
-        const receipt = await api(outbox + (success ? "/ack" : "/nack"), { eventId, leaseToken });
-        check(success ? receipt.state === "acked" : ["retry", "dead"].includes(receipt.state), "BAD_RECEIPT");
-        result[receipt.state]++;
-        if (receipt.state === "dead") journal.issue(eventId, "SOURCE_DEAD");
-      } catch (err) {
-        if (err.status !== 409) {
-          journal.issue(eventId, "RECEIPT_UNKNOWN");
-          throw err;
-        }
-        journal.issue(eventId, "LEASE_CONFLICT");
-        result.conflict++;
-      }
-    }
-    return result;
   }
 
   // SSE is a wake-up only. Memory Mock replays history even with Last-Event-ID.
@@ -195,4 +158,41 @@ function createConsumer({ origin, mode, actorId, token, file, directory, simulat
   return Object.freeze({ ...printing, sync, watch, trace: journal.trace, inbox: journal.inbox, available: journal.available });
 }
 
-module.exports = { createConsumer };
+  // A09 owns the lease, backoff and dead-letter policy. One batch per explicit call.
+  // An uncertain ack is never followed by a blind nack or a second simulated send.
+  async function claimBatch({api,pageSize,journal,readOrder}) {
+    const { items } = await api(outbox + "/claim", { pageSize });
+    check(Array.isArray(items) && items.length <= pageSize, "BAD_BATCH");
+    const result = { acked: 0, retry: 0, dead: 0, conflict: 0 };
+    for (const item of items) {
+      const { event, leaseToken } = item;
+      check(typeof leaseToken === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(leaseToken),
+        "BAD_LEASE");
+      const eventId = id(event.eventId);
+      let success;
+      try {
+        check(["businessType", "parentOrderId", "subOrderId", "status"].every(k => Object.hasOwn(event, k))
+          && item.attempts >= 1 && item.attempts <= 5 && Number.isFinite(Date.parse(item.leaseUntil)), "BAD_LEASE");
+        success = (await journal.ingest(event, readOrder)) !== "failed";
+      } catch {
+        journal.issue(eventId, "READ_OR_DISPATCH_FAILED");
+        success = false;
+      }
+      try {
+        const receipt = await api(outbox + (success ? "/ack" : "/nack"), { eventId, leaseToken });
+        check(success ? receipt.state === "acked" : ["retry", "dead"].includes(receipt.state), "BAD_RECEIPT");
+        result[receipt.state]++;
+        if (receipt.state === "dead") journal.issue(eventId, "SOURCE_DEAD");
+      } catch (err) {
+        if (err.status !== 409) {
+          journal.issue(eventId, "RECEIPT_UNKNOWN");
+          throw err;
+        }
+        journal.issue(eventId, "LEASE_CONFLICT");
+        result.conflict++;
+      }
+    }
+    return result;
+  }
+
+module.exports = { createConsumer, claimBatch };

@@ -74,11 +74,12 @@ test("D09 customer miniprogram modules & app.json registration", () => {
 });
 
 async function runFulfillmentFlow(t, mode) {
-  let origin;
+  let origin, workerDb;
   if (mode === "postgres") {
     assert.ok(process.env.H404_PG_TEST_DATABASE_URL, "H404_PG_TEST_DATABASE_URL required");
     const { setup } = require("../db/tests/workbench_server");
     const s = await setup(t);
+    workerDb = s.db;
     origin = s.url().replace(/\/api\/v1$/, "");
   } else {
     // The in-memory Mock path must not inherit an ambient H404_DB_MODE=postgres.
@@ -154,6 +155,15 @@ async function runFulfillmentFlow(t, mode) {
     customers: new Map([[orderId, "usr_customer_demo"]]),
     grants: new Map(),
   };
+  if (workerDb) {
+    const create = () => require("../b-notify/worker").createWorker({
+      db:workerDb, directory, file:path.join(dir,"service.json")
+    });
+    const first = await create().sync();
+    assert.ok(first.acked > 0);
+    assert.equal(first.retry,0);
+    assert.equal((await create().sync()).acked,0);
+  }
   const consumer = createConsumer({
     file: path.join(dir, "journal.json"),
     directory,
