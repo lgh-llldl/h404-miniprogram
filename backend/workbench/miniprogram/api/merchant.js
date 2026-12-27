@@ -48,3 +48,16 @@ module.exports = {
   getOrders: getOrders,
   updateAcceptMode: updateAcceptMode
 };
+
+module.exports.submitOrder = function (id, action, reason, key) {
+  if (!id || !['accept', 'reject', 'ready'].includes(action) ||
+      (action === 'reject' && !reason.trim())) {
+    return Promise.reject(new Error('无效操作'));
+  }
+  return request({
+    method: 'POST',
+    url: '/merchant/orders/' + encodeURIComponent(id) + '/' + action,
+    data: action === 'reject' ? { reason: reason.trim() } : {},
+    headers: { 'Idempotency-Key': key }
+  });
+};

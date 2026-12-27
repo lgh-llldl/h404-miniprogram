@@ -11,6 +11,7 @@ const PLACEHOLDER_TEXT = '测试占位';
 const WAITING_A_TEXT = '待 A 组联调';
 
 const DEV_IDENTITIES = [
+  { group: 'merchant', id: 'mer_conv', role: 'merchant', roleLabel: '商家', actorId: 'mer_conv', name: '小卖部', desc: '独立拣货与冲泡测试', expected: 'allowed', negative: false },
   {
     group: 'merchant',
     id: 'mer_hot_a',

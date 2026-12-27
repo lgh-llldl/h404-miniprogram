@@ -113,3 +113,19 @@
   margin-top: 10rpx;
   padding: 0 8rpx;
 }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.actions button {
+  margin: 8rpx 0 0 10rpx;
+}
+.actions .primary {
+  background: #bd1624;
+  color: white;
+}
+.actions button[disabled] {
+  opacity: .48;
+}
