@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { setup } = require('../db/tests/workbench_server');
+const { assertMigrationIntegrity, withTempMigrationsCopy } = require('./migration_integrity');
 
 const ROOT = path.resolve(__dirname, '../..');
 
@@ -371,11 +372,75 @@ test('D02.6 backend WeChat login gate, PROD_LOCKED, and migration/menu integrity
   await assert.rejects(pgAuth.route({}, 'POST', '/auth/wechat', { code: 'live-code' }), { code: 'LOGIN_DISABLED' });
   assert.equal(network.mock.callCount(), 0);
 
-  // Integrity: migrations 0001-0023 and data/menu.js untouched since D01 base commit
+  // Integrity: historical migrations 0001-0023 (filenames + SHA-256 hashes) untouched since D01 base commit;
+  // only strictly-numbered unique incremental migrations (> 0023) may be added.
+  const migCheck = assertMigrationIntegrity({
+    root: ROOT,
+    baselineRef: 'feat/d01-customer-orders-aftersales',
+  });
+  assert.equal(migCheck.baselineCount, 23);
+  assert.equal(migCheck.baselineMaxNum, 23);
+
   const diffFiles = execFileSync(
     'git',
-    ['diff', '--name-only', 'feat/d01-customer-orders-aftersales', '--', 'backend/db/migrations', 'data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md'],
+    ['diff', '--name-only', 'feat/d01-customer-orders-aftersales', '--', 'data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md'],
     { cwd: ROOT, encoding: 'utf8' }
   ).trim();
-  assert.equal(diffFiles, '', 'existing migrations 0001-0023, data/menu.js, AGENTS.md, DEVELOPMENT_STANDARD.md must remain untouched');
+  assert.equal(diffFiles, '', 'data/menu.js, AGENTS.md, DEVELOPMENT_STANDARD.md must remain untouched');
+});
+
+test('D02.7 migration integrity negative: tampering baseline migration content fails', () => {
+  withTempMigrationsCopy(ROOT, tmpDir => {
+    const target = path.join(tmpDir, '0023_customer_after_sales.sql');
+    fs.appendFileSync(target, '\n-- tampered\n', 'utf8');
+    assert.throws(
+      () => assertMigrationIntegrity({
+        root: ROOT,
+        baselineRef: 'feat/d01-customer-orders-aftersales',
+        targetDir: tmpDir,
+      }),
+      { code: 'MIGRATION_TAMPERED' }
+    );
+  });
+});
+
+test('D02.8 migration integrity negative: deleting baseline migration fails', () => {
+  withTempMigrationsCopy(ROOT, tmpDir => {
+    fs.unlinkSync(path.join(tmpDir, '0023_customer_after_sales.sql'));
+    assert.throws(
+      () => assertMigrationIntegrity({
+        root: ROOT,
+        baselineRef: 'feat/d01-customer-orders-aftersales',
+        targetDir: tmpDir,
+      }),
+      { code: 'MIGRATION_DELETED' }
+    );
+  });
+});
+
+test('D02.9 migration integrity negative: duplicate migration numbering fails', () => {
+  // Duplicate against baseline number (0023)
+  withTempMigrationsCopy(ROOT, tmpDir => {
+    fs.writeFileSync(path.join(tmpDir, '0023_duplicate_baseline.sql'), '-- dup\n', 'utf8');
+    assert.throws(
+      () => assertMigrationIntegrity({
+        root: ROOT,
+        baselineRef: 'feat/d01-customer-orders-aftersales',
+        targetDir: tmpDir,
+      }),
+      { code: 'MIGRATION_DUPLICATE_NUMBER' }
+    );
+  });
+  // Duplicate against incremental migration number (0024)
+  withTempMigrationsCopy(ROOT, tmpDir => {
+    fs.writeFileSync(path.join(tmpDir, '0024_duplicate_incremental.sql'), '-- dup\n', 'utf8');
+    assert.throws(
+      () => assertMigrationIntegrity({
+        root: ROOT,
+        baselineRef: 'feat/d01-customer-orders-aftersales',
+        targetDir: tmpDir,
+      }),
+      { code: 'MIGRATION_DUPLICATE_NUMBER' }
+    );
+  });
 });

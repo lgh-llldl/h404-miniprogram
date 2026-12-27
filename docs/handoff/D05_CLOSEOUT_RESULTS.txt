@@ -1,0 +1,56 @@
+H404 D05 CLOSE-OUT VERIFICATION RESULTS
+Date: 2026-12-27 (UTC+8)
+Branch: feat/d05-closeout
+Base: feat/d05-compliance-review-pages (bb7000dd4191418113c599fbf3c25c76d1e740fc)
+main: bdaad7098e0ce679995a76bf1eef4913a427aa5d (UNTOUCHED)
+PROD_LOCKED: ACTIVE
+D06-D08: NOT STARTED
+Migrations 0001-0024: UNMODIFIED
+Protected files (data/menu.js, AGENTS.md, docs/DEVELOPMENT_STANDARD.md): UNMODIFIED
+
+1. MIGRATION INTEGRITY FIX:
+- Added backend/b-integration/migration_integrity.js
+- Updated D02.6 (baseline: feat/d01-customer-orders-aftersales, 23 migrations 0001-0023)
+- Updated D03-8 (baseline: feat/d02-auth-session-env, 23 migrations 0001-0023)
+- Added 6 explicit negative tests (temp copy, never modifying committed migrations):
+  - D02.7 / D03-9: baseline content tamper -> FAIL (MIGRATION_TAMPERED) [PASS]
+  - D02.8 / D03-10: baseline file delete -> FAIL (MIGRATION_DELETED) [PASS]
+  - D02.9 / D03-11: duplicate numbering (baseline 0023 & incremental 0024) -> FAIL (MIGRATION_DUPLICATE_NUMBER) [PASS]
+
+2. FULL REGRESSION (isolated local PostgreSQL 17.12, loopback only, cleaned up afterwards):
+- check:sql: PASS
+- check:contracts: PASS
+- backend/db npm test: 294/294 PASS (0 fail, 0 skip)
+- backend/mock contract + membership: PASS
+- backend/workbench/tests/*.test.js: 15/15 PASS (0 fail, 0 skip)
+- backend/b-notify/tests/*.test.js: 53/53 PASS (0 fail, 0 skip)
+- d05-compliance-review-pages.test.js: 7/7 PASS (0 fail, 0 skip)
+- d04-runner-cap-payout.test.js: 8/8 PASS (0 fail, 0 skip)
+- d03-admin-workbench.test.js: 11/11 PASS (orig 8 + 3 negative, 0 fail, 0 skip)
+- d02-auth-session-env.test.js: 9/9 PASS (orig 6 + 3 negative, 0 fail, 0 skip)
+- d01-customer-orders.test.js: 5/5 PASS (0 fail, 0 skip)
+- c07-ux-ops.test.js: 11/11 PASS (0 fail, 0 skip)
+- c04-notify.test.js: 5/5 PASS (0 fail, 0 skip)
+- c02-integrated.test.js: 5/5 PASS (0 fail, 0 skip)
+- first-order.test.js: 4/4 PASS (0 fail, 0 skip)
+- scripts/vip.js, scripts/cart-checkout.js: PASS
+NODE:TEST TOTAL: 427/427 PASS, 0 FAIL, 0 SKIPPED (Original 421/421 PASS + 6/6 new negative tests)
+Postgres cleanup: NO_POSTGRES
+
+3. INDEPENDENT D04 AUDIT:
+- 5-order cap (cross-trip COUNT(DISTINCT order_id) + advisory lock): MATCHES confirmed rule (A-group review still pending)
+- Cross-store child orders count as 1 parent order: MATCHES confirmed rule
+- Channel separation (hot_food vs convenience): MATCHES confirmed rule
+- Tier amounts (hot_food 150/260/330/400/450; convenience 120/200/270/320/350 fen): MATCHES confirmed rule
+- Locked settlement snapshot immutability (price_trip() trigger): MATCHES confirmed rule
+- BLOCKER (UNCONFIRMED RULE ACTIVE): runner_multi_trip_mode='single_active_trip' default in 0024_runner_multi_trip_policy.sql, auto-merge without tripId into open same-channel trip, and forceNewTrip 409 ACTIVE_TRIP_EXISTS were NOT confirmed by the owner. Code left unchanged (funds rule requires owner authorization); D04 cannot be treated as accepted until owner decides.
+
+4. SECRET SCAN & GITHUB PUSH/PR:
+- Secret scan (main..HEAD): PASS (0 real secrets/tokens/keys/PII; only synthetic test fixtures in c03/c06/d05 tests)
+- Push/PR: BLOCKED by missing GitHub credentials (gh not logged in; git push --dry-run failed with "could not read Username for 'https://github.com': terminal prompts disabled"). Branches remain local only.
+
+5. UNVERIFIED:
+- WeChat DevTools, iOS/Android real devices, real WeChat jscode2session
+- Cloud test env, production TLS, off-site backups, RBAC human assignment (D06)
+- Real payment, settlement, WeCom, printer, voice hardware (D07/D08)
+- Entity qualifications, miniprogram review, A-group independent PR review

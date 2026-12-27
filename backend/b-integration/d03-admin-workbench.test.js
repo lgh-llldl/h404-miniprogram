@@ -12,6 +12,7 @@ const { execFileSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { setup } = require('../db/tests/workbench_server');
 const { tokens } = require('../b-notify/tests/helpers');
+const { assertMigrationIntegrity, withTempMigrationsCopy } = require('./migration_integrity');
 
 const ROOT = path.resolve(__dirname, '../..');
 const WB_ROOT = path.join(ROOT, 'backend/workbench/miniprogram');
@@ -512,12 +513,19 @@ test('D03-7: non-admin roles (customer, merchant, runner) strictly receive 403 o
 });
 
 test('D03-8: integrity check (migrations 0001-0023 unchanged, data/menu.js unchanged, PROD_LOCKED active)', async () => {
+  const migCheck = assertMigrationIntegrity({
+    root: ROOT,
+    baselineRef: 'feat/d02-auth-session-env',
+  });
+  assert.equal(migCheck.baselineCount, 23);
+  assert.equal(migCheck.baselineMaxNum, 23);
+
   const diffProtected = execFileSync(
     'git',
-    ['diff', 'feat/d02-auth-session-env', '--', 'backend/db/migrations/', 'data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md'],
+    ['diff', 'feat/d02-auth-session-env', '--', 'data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md'],
     { cwd: ROOT, encoding: 'utf8' }
   );
-  assert.equal(diffProtected.trim(), '', 'protected files/migrations must not change');
+  assert.equal(diffProtected.trim(), '', 'protected files must not change');
 
   const envSample = fs.readFileSync(path.join(ROOT, 'backend/deploy/env/prod.env.example'), 'utf8');
   assert.match(envSample, /H404_PAYMENT_PROVIDER=DISABLED/);
@@ -525,4 +533,58 @@ test('D03-8: integrity check (migrations 0001-0023 unchanged, data/menu.js uncha
   assert.match(envSample, /H404_LIVE_SETTLEMENT=0/);
   const deployCfg = fs.readFileSync(path.join(ROOT, 'backend/deploy/config.js'), 'utf8');
   assert.match(deployCfg, /PROD_LOCKED/);
+});
+
+test('D03-9: migration integrity negative — tampering baseline migration content fails', () => {
+  withTempMigrationsCopy(ROOT, tmpDir => {
+    const target = path.join(tmpDir, '0001_init.sql');
+    fs.appendFileSync(target, '\n-- tampered\n', 'utf8');
+    assert.throws(
+      () => assertMigrationIntegrity({
+        root: ROOT,
+        baselineRef: 'feat/d02-auth-session-env',
+        targetDir: tmpDir,
+      }),
+      { code: 'MIGRATION_TAMPERED' }
+    );
+  });
+});
+
+test('D03-10: migration integrity negative — deleting baseline migration fails', () => {
+  withTempMigrationsCopy(ROOT, tmpDir => {
+    fs.unlinkSync(path.join(tmpDir, '0022_payment_callback_audit.sql'));
+    assert.throws(
+      () => assertMigrationIntegrity({
+        root: ROOT,
+        baselineRef: 'feat/d02-auth-session-env',
+        targetDir: tmpDir,
+      }),
+      { code: 'MIGRATION_DELETED' }
+    );
+  });
+});
+
+test('D03-11: migration integrity negative — duplicate migration numbering fails', () => {
+  withTempMigrationsCopy(ROOT, tmpDir => {
+    fs.writeFileSync(path.join(tmpDir, '0023_duplicate_baseline.sql'), '-- dup\n', 'utf8');
+    assert.throws(
+      () => assertMigrationIntegrity({
+        root: ROOT,
+        baselineRef: 'feat/d02-auth-session-env',
+        targetDir: tmpDir,
+      }),
+      { code: 'MIGRATION_DUPLICATE_NUMBER' }
+    );
+  });
+  withTempMigrationsCopy(ROOT, tmpDir => {
+    fs.writeFileSync(path.join(tmpDir, '0024_duplicate_incremental.sql'), '-- dup\n', 'utf8');
+    assert.throws(
+      () => assertMigrationIntegrity({
+        root: ROOT,
+        baselineRef: 'feat/d02-auth-session-env',
+        targetDir: tmpDir,
+      }),
+      { code: 'MIGRATION_DUPLICATE_NUMBER' }
+    );
+  });
 });
