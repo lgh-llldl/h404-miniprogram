@@ -59,6 +59,7 @@ async function monitor(pool, port, log, sink) {
       } catch {
         continue;
       }
+      if (!r || typeof r !== "object" || Array.isArray(r)) continue;
       if ((r.event === "started" && r.port === port) || r.requestId)
         pid = r.pid;
       if (
@@ -92,6 +93,25 @@ async function monitor(pool, port, log, sink) {
     if (result.pool.active >= pool.options.max * 0.8) alerts.push("pool");
   } catch {
     alerts.push("postgres");
+  }
+  // 仅回传固定告警类别，禁止输出事件载荷和业务标识。
+  try {
+    const { rows: [signals] } = await pool.query(`
+      SELECT EXISTS (SELECT FROM skus WHERE inventory_mode='tracked' AND stock_qty IS NULL) AS stock,
+        EXISTS (SELECT FROM outbox_deliveries WHERE state='dead') AS dead,
+        EXISTS (SELECT FROM outbox_deliveries WHERE state='leased' AND lease_until<now()) AS expired,
+        EXISTS (SELECT FROM outbox_deliveries WHERE state='retry' AND next_attempt_at<=now()) AS retry,
+        EXISTS (SELECT FROM notification_jobs WHERE status='failed_final') AS notification_failed,
+        EXISTS (SELECT FROM outbox_events WHERE status='failed') AS publish_failed,
+        ARRAY(SELECT DISTINCT event_type FROM outbox_events
+          WHERE created_at>=now()-interval '1 minute' AND event_type IN
+          ('payment.exception','refund.exception','merchant.timeout','delivery.timeout',
+           'print.failed','voice.failed','notification.failed')) AS events`);
+    for (const key of ["stock", "dead", "expired", "retry", "notification_failed", "publish_failed"])
+      if (signals[key]) alerts.push(key);
+    alerts.push(...signals.events);
+  } catch {
+    alerts.push("business_metrics_unavailable");
   }
   const disk = fs.statfsSync(".");
   result.disk = {

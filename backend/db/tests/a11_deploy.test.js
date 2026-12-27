@@ -113,7 +113,15 @@ test("A11 断连、缺迁移和告警", async (t) => {
     log,
     event + "\n" + "x".repeat(5 * 1024 * 1024) + "\n" + event + "\n",
   );
-  const large = await monitor(pool, +new URL(down).port, log, sink);
+  const previous = process.env.A11_LOG_TAIL_BYTES;
+  let large;
+  try {
+    process.env.A11_LOG_TAIL_BYTES = "4194304";
+    large = await monitor(pool, +new URL(down).port, log, sink);
+  } finally {
+    if (previous === undefined) delete process.env.A11_LOG_TAIL_BYTES;
+    else process.env.A11_LOG_TAIL_BYTES = previous;
+  }
   assert.equal(large.exceptions, 1);
   assert.ok(large.alerts.includes("exceptions"));
   assert.deepEqual(

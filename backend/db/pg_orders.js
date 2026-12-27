@@ -66,7 +66,7 @@ function allocateDiscountFen(items, discountFen) {
   return allocations;
 }
 
-function createOrderPersistence({ db, adapter = serverAdapter() }) {
+function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport }) {
   if (!db || typeof db.withTransaction !== "function") {
     throw new Error("PG_ORDER_DB_REQUIRED");
   }
@@ -1258,7 +1258,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
         const cached = path.endsWith("/delivery-code/rotate") ? {orderId:data.orderId,rotated:true} : data;
         await finishIdempotency(tx,a.userId,key,200,envelope("OK","成功",cached,requestId));
         return data;
-      }), channel),
+      }), channel, loginTransport),
     ...lifecycle(db, adapter, applyReceipt),
     syncRefund: passes.syncRefund,
     retryExceptionRefund: passes.retryExceptionRefund,

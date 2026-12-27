@@ -47,7 +47,7 @@ function clone(value) {
 
 function createState() {
   const catalog = loadCatalog();
-  const merchants = {};
+  const merchants = Object.create(null);
   Object.keys(catalog.merchants).forEach((merchantId) => {
     merchants[merchantId] = Object.assign({
       businessStatus: "open",
@@ -630,7 +630,7 @@ async function handle(req, res) {
   if (!persistence && method === "POST" && path === "/api/v1/auth/workbench") {
     const role = body.role;
     const actorId = body.actorId;
-    if (role === "merchant" && state.merchants[actorId]) {
+    if (role === "merchant" && typeof actorId === "string" && state.merchants[actorId]) {
       return send(res, 200, envelope("OK", "成功", { token: "mock-merchant-" + actorId, role, actorId, mock: true }, requestId));
     }
     if (role === "runner" && (actorId === "run_demo_001" || actorId === "run_demo_002")) {
@@ -1274,14 +1274,19 @@ async function persistenceRoute(req, res, requestId, url, body) {
 }
 async function start(port, options = {}) {
   require("../db/payment").serverAdapter();
-  if (process.env.H404_DB_MODE === "postgres" && !["127.0.0.1", "localhost", "::1"].includes(HOST))
-    throw new Error("PostgreSQL mock requires loopback H404_MOCK_HOST");
+  if (!["127.0.0.1", "localhost", "::1"].includes(HOST))
+    throw new Error("Mock requires loopback H404_MOCK_HOST");
+  if (process.env.APP_ENV && !options.testSchema)
+    require("../deploy/config").validate();
   let persistence = options.persistence || null;
   let pool;
   if (!persistence && process.env.H404_DB_MODE === "postgres") {
     pool = require("../db/pool").createPool(options.testSchema
       ? { test: true, schema: options.testSchema } : {});
-    persistence = require("../db/pg_orders").createOrderPersistence({ db: require("../db/dal").createDal(pool) });
+    persistence = require("../db/pg_orders").createOrderPersistence({
+      db: require("../db/dal").createDal(pool),
+      loginTransport: options.testSchema ? options.loginTransport : undefined,
+    });
   }
   if (port === 0) state = createState();
   if (!options.lazyInit && persistence && typeof persistence.init === "function") await persistence.init();
@@ -1327,7 +1332,7 @@ async function start(port, options = {}) {
         send(res, 503, envelope("DB_UNAVAILABLE", "数据库暂不可用", null, requestIdOf(req)));
       else send(res, 500, envelope("INTERNAL", "服务异常", null, requestIdOf(req)));
       if (persistence) console.error(JSON.stringify({ event: "PG_REQUEST_FAILED" }));
-      else console.error(err);
+      else console.error(JSON.stringify({ event: "MOCK_REQUEST_FAILED" }));
     });
   });
   if (pool) server.once("close", () => { server.drained = pool.end(); });
@@ -1344,6 +1349,10 @@ if (require.main === module) {
   start(PORT).then(() => {
     console.log("H404 mock listening on http://" + HOST + ":" + PORT);
     console.log("Mock only: live payment / membership billing / settlement / voice / publish are closed.");
+  }).catch((error) => {
+    console.error(error.message === "Mock requires loopback H404_MOCK_HOST"
+      ? "Mock requires loopback H404_MOCK_HOST" : "MOCK_START_FAILED");
+    process.exitCode = 1;
   });
 }
 

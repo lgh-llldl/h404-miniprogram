@@ -34,6 +34,7 @@ function disabled() {
   fail("LIVE_PAYMENT_DISABLED", "正式支付关闭", 503);
 }
 function createAdapter({ env = process.env, db, transport } = {}) {
+  require("../runtime").localOnly(env);
   const provider = providerName(env);
   const enabled = env.H404_LIVE_PAYMENT_ENABLED === "1";
   const common = {
@@ -117,6 +118,7 @@ function createAdapter({ env = process.env, db, transport } = {}) {
   return { ...common, refundLeaseMs, ...wechat(env, send) };
 }
 function serverAdapter() {
+  require("../runtime").simulationOnly();
   const adapter = createAdapter();
   if (adapter.provider !== "mock") disabled();
   return adapter;

@@ -19,20 +19,16 @@ const missing = () => fail("NOT_FOUND", "记录不存在", 404);
 const required = (v) =>
   typeof v === "string" && v.trim() && v.length <= 128 && !v.includes("\0") ? v.trim() : invalid();
 
-async function identity(code) {
+async function identity(code, loginTransport) {
   if (mock()) return [mockAppId(), code];
   const {
     H404_WECHAT_LOGIN_MODE: mode,
     H404_WECHAT_APP_ID: appid,
-    H404_WECHAT_APP_SECRET: secret,
   } = process.env;
-  if (mode !== "wechat" || !appid || !secret || appid === "mock" || appid.startsWith("mock:"))
+  if (mode !== "wechat" || !appid || !loginTransport || appid === "mock" || appid.startsWith("mock:"))
     fail("LOGIN_DISABLED", "微信登录未配置", 503);
-  const query = new URLSearchParams({ appid, secret, js_code: code, grant_type: "authorization_code" });
-  const res = await fetch("https://api.weixin.qq.com/sns/jscode2session?" + query, {
-    signal: AbortSignal.timeout(5000),
-    redirect: "error",
-  });
+  // 仅供隔离测试注入身份响应，不向测试适配器传入任何应用密钥。
+  const res = await loginTransport({ appid, code });
   const data = await res.json();
   if (!res.ok || data.errcode || !data.openid) fail("UNAUTHORIZED", "微信登录失败", 401);
   return [appid, data.openid];
@@ -136,8 +132,8 @@ async function lockMerchantActor(tx, auth, token) {
   return current;
 }
 
-async function login(db, path, b, auth, sourceToken) {
-  const wx = path === "/auth/wechat" ? await identity(required(b.code)) : null;
+async function login(db, path, b, auth, sourceToken, loginTransport) {
+  const wx = path === "/auth/wechat" ? await identity(required(b.code), loginTransport) : null;
   return db.withTransaction(async (tx) => {
     let user = auth?.userId,
       role = b.role;
@@ -369,10 +365,10 @@ async function delivery(db, a, taskId, orderId, channel) {
   return taskId || orderId ? rows[0] || denied() : { items: rows };
 }
 
-async function route(db, method, path, b, a, token, requestId, authorizedWrite, channel) {
+async function route(db, method, path, b, a, token, requestId, authorizedWrite, channel, loginTransport) {
   const post = method === "POST",
     read = method === "GET";
-  if (post && ["/auth/wechat", "/auth/workbench"].includes(path)) return login(db, path, b, a, token);
+  if (post && ["/auth/wechat", "/auth/workbench"].includes(path)) return login(db, path, b, a, token, loginTransport);
   if (read && path === "/deliveries/trips") {
     if (!a) fail("UNAUTHORIZED", "未登录", 401);
     if (a.role !== "runner") denied();

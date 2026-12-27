@@ -1,11 +1,10 @@
 "use strict";
-const { target, pg, totals, checksums } = require("./backup");
+const { target, pg, totals, verifySource } = require("./backup");
 const { admin } = require("./deploy");
 const fs = require("node:fs");
 function drill(file, schema) {
   const c = target(schema);
-  if (fs.readFileSync(file + ".sha256", "utf8") !== checksums(file))
-    throw Error("CHECKSUM");
+  verifySource(file, c);
   const source = JSON.parse(fs.readFileSync(file + ".manifest.json", "utf8"));
   const name =
     "h404_drill_" + require("node:crypto").randomUUID().replaceAll("-", "");

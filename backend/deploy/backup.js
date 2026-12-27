@@ -87,17 +87,35 @@ function checksums(file, data = file) {
     .map((ext) => digest(data + ext) + "  " + path.basename(file) + ext + "\n")
     .join("");
 }
-async function backup(directory, keep = 7, schema) {
-  const c = target(schema),
-    dir = fs.realpathSync(directory),
+function privateDirectory(directory) {
+  const dir = fs.realpathSync(directory),
+    stat = fs.statSync(dir),
     root = fs.realpathSync(path.resolve(__dirname, "../.."));
   if (
     dir === root ||
     dir.startsWith(root + "/") ||
-    !Number.isSafeInteger(keep) ||
-    keep < 1
+    !stat.isDirectory() || stat.uid !== process.getuid() || (stat.mode & 0o077)
   )
     throw Error("UNSAFE_BACKUP");
+  return dir;
+}
+function verifySource(file, c) {
+  const dir = privateDirectory(path.dirname(file));
+  const name = path.basename(file);
+  const prefix = c.database + "_" + c.schema + "_";
+  if (!name.startsWith(prefix) || !/^\d{17}_[a-f0-9-]{36}\.dump$/.test(name.slice(prefix.length)))
+    throw Error("BACKUP_SOURCE");
+  for (const ext of ["", ".manifest.json", ".sha256"]) {
+    const stat = fs.lstatSync(path.join(dir, name + ext));
+    if (!stat.isFile() || stat.uid !== process.getuid() || stat.nlink !== 1 || (stat.mode & 0o077))
+      throw Error("UNSAFE_BACKUP");
+  }
+  if (fs.readFileSync(file + ".sha256", "utf8") !== checksums(file))
+    throw Error("CHECKSUM");
+}
+async function backup(directory, keep = 7, schema) {
+  const c = target(schema), dir = privateDirectory(directory);
+  if (!Number.isSafeInteger(keep) || keep < 1) throw Error("UNSAFE_BACKUP");
   const prefix = c.database + "_" + c.schema + "_";
   const file = path.join(
     dir,
@@ -162,7 +180,7 @@ async function backup(directory, keep = 7, schema) {
   }
   return file;
 }
-module.exports = { backup, target, pg, totals, checksums };
+module.exports = { backup, target, pg, totals, checksums, verifySource };
 if (require.main === module)
   backup(process.argv[2], Number(process.argv[3] ?? 7))
     .then(console.log)

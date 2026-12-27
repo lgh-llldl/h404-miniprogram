@@ -1,6 +1,7 @@
 "use strict";
 const { poolOptions } = require("../db/pool");
 function validate(e = process.env) {
+  require("../db/runtime").simulationOnly(e);
   const fail = () => {
     throw Error("INVALID_DEPLOY_CONFIG");
   };
@@ -21,22 +22,6 @@ function validate(e = process.env) {
     u.hash
   )
     fail();
-  if (e.APP_ENV === "prod") {
-    if (
-      e.PGSSLMODE !== "verify-full" ||
-      !e.PGSSLROOTCERT?.startsWith("/") ||
-      e.H404_PAYMENT_PROVIDER !== "wechatpay" ||
-      [password, e.H404_SESSION_SECRET, e.H404_PROD_UNLOCK].some(
-        (v) =>
-          !v ||
-          v.length < 32 ||
-          /mock|test|default|replace|placeholder/i.test(v),
-      )
-    )
-      fail();
-    // A11 无生产解锁值，即使任意设置环境变量也不可放行。
-    throw Error("PROD_LOCKED");
-  }
   const database = { dev: "h404_pgtest_dev", test: "h404_test_a11" }[e.APP_ENV];
   if (
     !["dev", "test"].includes(e.APP_ENV) ||
@@ -61,10 +46,27 @@ function validate(e = process.env) {
   };
   for (const [k, v] of Object.entries(required)) if (e[k] !== v) fail();
   poolOptions(e);
-  return { database, password, port: Number(e.H404_MOCK_PORT) };
+  return { database, port: Number(e.H404_MOCK_PORT) };
 }
 function testConfig(e = process.env) {
+  require("../db/runtime").localOnly(e);
   if (e.APP_ENV !== "test") throw Error("TEST_ONLY");
   return validate(e);
 }
-module.exports = { validate, testConfig };
+// 仅离线审查 TLS 参数，永远不生成可连接的生产池。
+function checkTlsProfile(e) {
+  if (e.PGSSLMODE !== "verify-full" || e.NODE_TLS_REJECT_UNAUTHORIZED === "0" ||
+      !/^\/[^\0\r\n]+$/.test(e.PGSSLROOTCERT || "") ||
+      /replace|placeholder|\.\./i.test(e.PGSSLROOTCERT))
+    throw Error("INVALID_TLS_PROFILE");
+}
+module.exports = { validate, testConfig, checkTlsProfile };
+if (require.main === module) {
+  try {
+    checkTlsProfile(process.env);
+    console.log("TLS_PROFILE_ONLY PROD_LOCKED");
+  } catch {
+    console.error("INVALID_TLS_PROFILE PROD_LOCKED");
+    process.exitCode = 1;
+  }
+}
