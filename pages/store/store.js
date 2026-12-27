@@ -18,10 +18,13 @@ Page({
     wx.navigateTo({ url: "/pages/address/address" });
   },
   jump(index, query = "") {
+    const jump = this._jump = {};
     const term = query.trim().toLowerCase().replace(/泡面/g, "方便面");
     const rows = foods.filter(f => (!index || f.category === index) &&
       [f.name, f.desc, f.tag, ...f.flavors, tabs[f.category]].join(" ").toLowerCase().includes(term));
-    this.setData({ query, active: index, rows, anchor: "" }, () => {
+    const patch = query === this.data.query && index === this.data.active ? {} : { query, active: index, rows };
+    this.setData({ ...patch, anchor: "" }, () => {
+      if (jump !== this._jump || !rows.length) return;
       this.setData({ anchor: "productsTop" });
     });
   },
