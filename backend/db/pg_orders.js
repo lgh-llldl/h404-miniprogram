@@ -313,11 +313,19 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
 
   async function operation({ userId, key, hash, requestId, refundFen, auth, token }, action, ...args) {
     require("./payment/shared").requireOutsideTransaction(db, adapter);
-    const response = await withExpiryCleanup(requestId, async (tx, lock) => {
+    let response;
+    try {
+      response = await withExpiryCleanup(requestId, async (tx, lock) => {
       const authorize = action === "approve" ? async () => {
         if (auth?.role !== "admin" || auth.userId !== userId || args[2] !== userId)
           fail("FORBIDDEN", "无审批权限", 403);
         await authService.lockMerchantActor(tx, auth, token);
+        require("./admin_rbac").enforceAdminSeparation({
+          auth,
+          actionKey: "refund:approve",
+          businessId: args[0],
+          requestId,
+        });
       } : null;
       if (key) {
         const replay = await beginIdempotency(tx, userId, key, hash, false, authorize);
@@ -340,7 +348,11 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
       const body = envelope("OK", "成功", data, requestId);
       if (key) await finishIdempotency(tx, userId, key, 200, body);
       return outcome.dispatch ? { dispatch: outcome.dispatch } : { status: 200, body };
-    });
+      });
+    } catch (err) {
+      await require("./admin_rbac").recordDeniedAudit(db, err);
+      throw err;
+    }
     if (!response.dispatch) return response;
     const data = await passes.dispatchRefund(response.dispatch, requestId);
     return { status: 200, body: envelope("OK", "成功", data, requestId) };

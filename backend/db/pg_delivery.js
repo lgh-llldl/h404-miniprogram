@@ -111,12 +111,24 @@ async function claim(tx, a, ids, tripId) {
     (tripId != null && (typeof tripId !== "string" || !tripId))
   )
     invalid();
+  // Serialize concurrent claims by the same runner so cross-trip unfinished order cap cannot race.
+  await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+    "runner_claim:" + a.runnerId,
+  ]);
   const { order_cap: cap } = await tx.one(
     "SELECT order_cap FROM runners WHERE id=$1",
     [a.runnerId],
   );
   if (ids.length > cap) capacity();
   const orders = await parents(tx, ids, a);
+  const { n: held } = await tx.one(
+    `SELECT count(DISTINCT order_id)::int n
+       FROM delivery_tasks
+      WHERE runner_id=$1 AND status IN ('assigned','picked_up','delivering','exception')`,
+    [a.runnerId],
+  );
+  const distinctNewOrders = new Set(orders.map((o) => o.id)).size;
+  if (held + distinctNewOrders > cap) capacity();
   const channel = orders[0].channel;
   if (orders.some((o) => o.channel !== channel)) mismatch();
   let orderCount = ids.length;
