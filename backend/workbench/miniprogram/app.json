@@ -23,6 +23,7 @@
     "brand-header": "/components/brand-header/index",
     "metric-card": "/components/metric-card/index",
     "status-tag": "/components/status-tag/index",
-    "session-bar": "/components/session-bar/index"
+    "session-bar": "/components/session-bar/index",
+    "slide-confirm": "/components/slide-confirm/index"
   }
 }

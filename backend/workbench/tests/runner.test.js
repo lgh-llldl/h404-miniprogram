@@ -30,7 +30,7 @@ async function fixture(t) {
       pending++;
       try {
         if (method === 'POST' && path.startsWith('/deliveries/')) {
-          writes.push({ path, key: header['Idempotency-Key'] });
+          writes.push({ path, key: header['Idempotency-Key'], body: data });
           if (ctx.offline) return fail({});
         }
         const injected = ctx.inject && ctx.inject(path, data);
@@ -73,13 +73,26 @@ async function fixture(t) {
     assert.equal(writes.length, before + 1);
     assert.ok(writes.at(-1).key);
   }
+  // Slide 「我已取餐」 / 「我已送达」 to the right edge: no modal, no pickup code.
+  async function slide(dataset, { writesExpected = 1 } = {}) {
+    assert.equal(typeof page.onSlideConfirm, 'function');
+    const before = writes.length;
+    modal = null;
+    const first = page.onSlideConfirm(tap(dataset));
+    const second = page.onSlideConfirm(tap(dataset));
+    await Promise.all([first, second]);
+    await until(() => !pending && !page.data.busy && !page.data.loading);
+    assert.equal(modal, null, 'slide must not open a confirmation modal');
+    assert.equal(writes.length, before + writesExpected);
+    if (writesExpected) assert.ok(writes.at(-1).key);
+  }
   async function refund(order) {
     const body = { reason: '测试' };
     const { refundId } = await ctx.api('customer', '/orders/' + order.orderId + '/cancel', body);
     await ctx.api('admin', '/admin/refunds/' + refundId + '/approve', body);
     await page.onRefresh();
   }
-  return Object.assign(ctx, { storage, writes, login, submit, refund });
+  return Object.assign(ctx, { storage, writes, login, submit, slide, refund });
 }
 
 test('entry → cross-store pickup → clear storage and re-login → one handoff', async t => {
@@ -112,7 +125,10 @@ test('entry → cross-store pickup → clear storage and re-login → one handof
       assert.equal(await f.api('r1', '/deliveries/' + id + '/pickup', { merchantOrderId: sub, orderNo: 'WRONG' }, 400), 'VALIDATION_ERROR');
       assert.equal(task().pickedStores.length, 0);
     }
-    await f.submit({ action: 'pickup', sub });
+    await f.slide({ action: 'pickup', sub });
+    assert.equal(f.writes.at(-1).body.orderNo, orderNo);
+    assert.equal(f.writes.at(-1).body.merchantOrderId, sub);
+    assert.equal(f.writes.at(-1).body.pickupCode, undefined);
     if (role === 'a') {
       p = await f.login();
       assert.equal(task().status, 'assigned');
@@ -125,7 +141,7 @@ test('entry → cross-store pickup → clear storage and re-login → one handof
   await p.onDetail(tap({ id }));
   const itemId = task().pickedStores[0].itemId;
   assert.equal(await f.api('r1', '/deliveries/' + id + '/items/' + itemId + '/complete', {}, 400), 'DELIVERY_PROOF_REQUIRED');
-  await f.submit({ action: 'complete' });
+  await f.slide({ action: 'complete' });
   assert.match(p.data.notice, /送达凭证/);
   assert.deepEqual(p.data.trips, []);
   assert.doesNotMatch(JSON.stringify([...f.storage]), /312号|上铺|roomNo|deliveryCode|pickupCode/);
@@ -195,7 +211,7 @@ test('two runners compete, locked cancellation is recovered as exception', async
   const sub = order.shops.mer_hot_a;
   await f.api('a', '/merchant/orders/' + sub + '/ready', {});
   await page.onDetail(tap({ id }));
-  await f.submit({ action: 'pickup', sub });
+  await f.slide({ action: 'pickup', sub });
   await f.refund(order);
   assert.equal(page.data.trips[0].status, 'exception');
   assert.deepEqual(page.data.trips[0].tasks, []);
@@ -253,4 +269,54 @@ test('claim response lost: refresh restores one task, no automatic repeat or add
   await pending;
   assert.equal(p.data.detail, null);
   assert.deepEqual(p.data.trips, []);
+});
+
+test('slide 「我已送达」: cancelling the photo picker resets the slider and completes nothing', async t => {
+  const f = await fixture(t);
+  await f.paid(single);
+  const p = await f.login();
+  const id = p.data.tasks[0].taskId;
+  p.onToggle(tap({ id }));
+  await f.submit({});
+  const task = () => p.data.trips[0].tasks[0];
+  const sub = task().pendingStores[0].merchantOrderId;
+  await f.api('a', '/merchant/orders/' + sub + '/ready', {});
+  await p.onDetail(tap({ id }));
+  await f.slide({ action: 'pickup', sub });
+  assert.equal(task().status, 'picked_up');
+  await p.onDetail(tap({ id }));
+  assert.equal(p.data.detail.canComplete, true);
+  const resetBefore = p.data.slideReset;
+  f.cancelPhoto = true;
+  await f.slide({ action: 'complete' }, { writesExpected: 0 });
+  assert.ok(p.data.slideReset > resetBefore, 'slider reset after cancelled photo');
+  assert.equal(p.data.busy, false);
+  assert.equal(p.data.trips.length, 1);
+  assert.equal(task().status, 'picked_up');
+  f.cancelPhoto = false;
+  if (!p.data.detail) await p.onDetail(tap({ id }));
+  assert.equal(p.data.detail.canComplete, true);
+  await f.slide({ action: 'complete' });
+  assert.deepEqual(p.data.trips, []);
+  assert.match(f.writes.at(-1).path, /\/complete$/);
+  assert.ok(f.writes.at(-1).body.proofPhotoUrl);
+});
+
+test('runner wxml uses slide-confirm for pickup and delivery instead of buttons', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '../miniprogram');
+  const wxml = fs.readFileSync(path.join(root, 'pages/runner/pool/index.wxml'), 'utf8');
+  assert.match(wxml, /<slide-confirm[^>]*text="我已取餐"[^>]*bind:confirm="onSlideConfirm"/);
+  assert.match(wxml, /<slide-confirm[^>]*text="我已送达"[^>]*bind:confirm="onSlideConfirm"/);
+  assert.doesNotMatch(wxml, /按订单号取餐|拍照上传送达凭证/);
+  const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
+  assert.equal(app.usingComponents['slide-confirm'], '/components/slide-confirm/index');
+  for (const f of ['index.js', 'index.wxml', 'index.wxss', 'index.json']) {
+    assert.ok(fs.existsSync(path.join(root, 'components/slide-confirm', f)), f);
+  }
+  const wxss = fs.readFileSync(path.join(root, 'components/slide-confirm/index.wxss'), 'utf8');
+  assert.match(wxss, /border-radius:\s*999rpx/);
+  assert.match(wxss, /#e10613/i);
+  assert.match(wxss, /@keyframes slide-sweep/);
 });

@@ -9,8 +9,7 @@ const labels = {
   open: '可追加', locked: '已锁价', exception: '异常审核中', assigned: '待取齐',
   picked_up: '已取齐', delivering: '配送中', delivered: '已送达', cancelled: '已取消'
 };
-const titles = { pickup: '确认按订单号取餐', complete: '拍照上传送达凭证',
-  depart: '确认出发配送', exception: '上报异常原因' };
+const titles = { depart: '确认出发配送', exception: '上报异常原因' };
 const errors = {
   DELIVERY_ALREADY_CLAIMED: '任务已被领取，请重新选择',
   DELIVERY_CAPACITY_EXCEEDED: '已达服务端限制，请减少单数',
@@ -116,9 +115,11 @@ function detailFor(task, data) {
 
 const cleared = () => ({ tasks: [], trips: [], selected: [], detail: null, busy: false,
   loading: false, error: '', notice: '', actorId: '', expiryText: '', mock: false });
+// slideReset is intentionally kept out of cleared(): bumping it tells every
+// <slide-confirm> on the page to spring back to the left.
 
 Page({
-  data: { ...cleared(), channel: 'hot_food' },
+  data: { ...cleared(), channel: 'hot_food', slideReset: 0 },
   onLoad() {
     this.seq = 0;
     this.online = e => { if (e.isConnected && this.visible) this.onRefresh(); };
@@ -194,6 +195,9 @@ Page({
     if (selected.length > 5) return this.setData({ error: '每趟最多 5 单' });
     this.setData({ tasks, selected, error: '', notice: '' });
   },
+  resetSlides() {
+    this.setData({ slideReset: (this.data.slideReset || 0) + 1 });
+  },
   find(id) {
     for (const trip of this.data.trips) {
       const task = trip.tasks.find(t => t.taskId === id);
@@ -235,57 +239,88 @@ Page({
     const allowed = { pickup: task.status === 'assigned' && !!shop, complete: d.canComplete,
       depart: d.pgActions && task.status === 'picked_up', exception: d.pgActions };
     if (allowed[action] !== true) return;
-    if (action === 'complete') {
-      return this.completeWithPhoto(task);
-    }
-    if (action === 'pickup') {
-      const ono = d.orderNo || task.orderNo || '';
-      if (ono) {
-        return this.confirm('确认按订单号取餐：' + ono, false, () => api.act(task, 'pickup', ono, shop), 'pickup');
-      }
-    }
+    if (action === 'complete') return this.completeWithPhoto(task);
+    if (action === 'pickup') return this.pickupByOrderNo(task, shop, d);
     this.confirm(titles[action], action !== 'depart', value => api.act(task, action, value, shop), action);
   },
-  completeWithPhoto(task) {
+  // Fired by <slide-confirm> once the thumb reaches the right edge.
+  onSlideConfirm(e) {
+    if (!this.available()) {
+      // A duplicate confirm while a request is in flight must not unlock the slider.
+      if (!this.data.busy) this.resetSlides();
+      return;
+    }
+    const { action, sub } = e.currentTarget.dataset;
+    const d = this.data.detail;
+    const task = d && this.find(d.taskId);
+    const shop = d && d.pending.find(s => s.merchantOrderId === sub && s.ready);
+    if (!task || !task.active) {
+      this.resetSlides();
+      return;
+    }
+    if (action === 'pickup' && task.status === 'assigned' && shop) return this.pickupByOrderNo(task, shop, d);
+    if (action === 'complete' && d.canComplete) return this.completeWithPhoto(task);
+    this.resetSlides();
+  },
+  // 「我已取餐」: confirm pickup straight away with the order number, no modal.
+  async pickupByOrderNo(task, shop, d) {
+    const ono = d.orderNo || task.orderNo || '';
+    if (!ono) {
+      this.resetSlides();
+      return this.setData({ error: '订单号不可用，请刷新后重试' });
+    }
     const seq = this.seq;
     this.setData({ busy: true, error: '', notice: '' });
-    wx.showModal({
-      title: '拍摄送达凭证',
-      content: '请拍摄食物+寝室门牌号作为送达凭证，上传后将自动通知顾客并完成商家订单',
-      confirmText: '去拍照',
-      fail: () => { if (this.current(seq)) this.setData({ busy: false, error: '请重新操作' }); },
-      success: async result => {
-        if (!this.current(seq)) return;
-        if (!result.confirm) return this.setData({ busy: false });
-        if (!guard.ensurePageAccess('runner', wx).allowed) return this.clear();
-        try {
-          const filePath = await chooseProofPhoto();
-          if (!this.current(seq)) return;
-          const dataBase64 = await readPhotoBase64(filePath);
-          if (!this.current(seq)) return;
-          const uploaded = await api.uploadDeliveryProof(task.taskId, {
-            contentType: guessMimeType(filePath),
-            dataBase64
-          });
-          if (!this.current(seq)) return;
-          const proofUrl = uploaded && uploaded.data && uploaded.data.proofPhotoUrl;
-          if (!proofUrl) throw new Error('UPLOAD_FAILED');
-          const response = await api.act(task, 'complete', proofUrl);
-          if (!this.current(seq)) return;
-          this.setData({ busy: false });
-          const delivered = response.data.status === 'delivered' &&
-            response.data.taskId === this.data.detail.taskId;
-          await this.refresh(delivered ? '已上传送达凭证，订单送达并已通知顾客' : '');
-        } catch (err) {
-          if (this.current(seq)) {
-            if (err && err.errMsg && /cancel/i.test(err.errMsg)) {
-              return this.setData({ busy: false });
-            }
-            await this.recover(err, '送达凭证上传失败，请重新拍照重试');
-          }
-        }
-      }
-    });
+    if (!guard.ensurePageAccess('runner', wx).allowed) {
+      this.resetSlides();
+      return this.clear();
+    }
+    try {
+      await api.act(task, 'pickup', ono, shop);
+      if (!this.current(seq)) return;
+      this.setData({ busy: false });
+      this.resetSlides();
+      await this.refresh('已按订单号 ' + ono + ' 确认取餐');
+    } catch (err) {
+      if (!this.current(seq)) return;
+      this.resetSlides();
+      await this.recover(err, '结果未确认，请核对最新行程后重试');
+    }
+  },
+  // 「我已送达」: photo of food + dorm door plate is the delivery proof.
+  async completeWithPhoto(task) {
+    const seq = this.seq;
+    this.setData({ busy: true, error: '', notice: '' });
+    if (!guard.ensurePageAccess('runner', wx).allowed) {
+      this.resetSlides();
+      return this.clear();
+    }
+    try {
+      const filePath = await chooseProofPhoto();
+      if (!this.current(seq)) return;
+      const dataBase64 = await readPhotoBase64(filePath);
+      if (!this.current(seq)) return;
+      const uploaded = await api.uploadDeliveryProof(task.taskId, {
+        contentType: guessMimeType(filePath),
+        dataBase64
+      });
+      if (!this.current(seq)) return;
+      const proofUrl = uploaded && uploaded.data && uploaded.data.proofPhotoUrl;
+      if (!proofUrl) throw new Error('UPLOAD_FAILED');
+      const response = await api.act(task, 'complete', proofUrl);
+      if (!this.current(seq)) return;
+      this.setData({ busy: false });
+      this.resetSlides();
+      const delivered = response.data.status === 'delivered' &&
+        !!this.data.detail && response.data.taskId === this.data.detail.taskId;
+      await this.refresh(delivered ? '已上传送达凭证，订单送达并已通知顾客' : '');
+    } catch (err) {
+      if (!this.current(seq)) return;
+      this.resetSlides();
+      const cancelled = err && ((err.errMsg && /cancel/i.test(err.errMsg)) || err.message === 'NO_PHOTO_SELECTED');
+      if (cancelled) return this.setData({ busy: false, notice: '已取消拍照，未确认送达' });
+      await this.recover(err, '送达凭证上传失败，请重新拍照重试');
+    }
   },
   confirm(title, editable, submit, action) {
     const seq = this.seq;

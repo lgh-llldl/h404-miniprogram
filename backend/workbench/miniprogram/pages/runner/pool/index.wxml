@@ -36,10 +36,10 @@
           <view>送至 {{detail.destination || '服务端未提供，请核实'}}</view>
           <view wx:for="{{detail.pending}}" wx:key="itemId">
             {{item.name}} · {{item.ready ? '已出餐' : '待出餐'}}
-            <button wx:if="{{item.ready && task.status === 'assigned'}}" size="mini" class="primary" disabled="{{busy}}" data-action="pickup" data-sub="{{item.merchantOrderId}}" bindtap="onAction">按订单号取餐</button>
+            <slide-confirm wx:if="{{item.ready && task.status === 'assigned'}}" text="我已取餐" disabled="{{busy || loading}}" reset-key="{{slideReset}}" data-action="pickup" data-sub="{{item.merchantOrderId}}" bind:confirm="onSlideConfirm" />
           </view>
           <button wx:if="{{detail.pgActions && task.status === 'picked_up'}}" size="mini" disabled="{{busy}}" data-action="depart" bindtap="onAction">出发配送</button>
-          <button wx:if="{{detail.canComplete}}" size="mini" class="primary" disabled="{{busy}}" data-action="complete" bindtap="onAction">拍照上传送达凭证</button>
+          <slide-confirm wx:if="{{detail.canComplete}}" text="我已送达" disabled="{{busy || loading}}" reset-key="{{slideReset}}" data-action="complete" bind:confirm="onSlideConfirm" />
           <button wx:if="{{detail.pgActions}}" size="mini" disabled="{{busy}}" data-action="exception" bindtap="onAction">上报异常</button>
           <view wx:else class="meta">内存模拟暂不支持出发与异常上报，异常请联系管理员。</view>
         </view>

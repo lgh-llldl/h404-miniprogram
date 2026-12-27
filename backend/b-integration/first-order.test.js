@@ -189,12 +189,19 @@ function pages(t, url) {
     await until(() => !pending && !page.data.busy && !page.data.loading);
     assert.ok(!page.data.error && !page.data.loadError, page.data.error || page.data.loadError);
   }
-  return { enter, tap, confirm };
+  async function slide(target, data) {
+    modal = null;
+    await target.onSlideConfirm(tap(data));
+    await until(() => !pending && !target.data.busy && !target.data.loading);
+    assert.equal(modal, null, 'slide must not open a modal');
+    assert.ok(!target.data.error && !target.data.loadError, target.data.error || target.data.loadError);
+  }
+  return { enter, tap, confirm, slide };
 }
 
 test('PG shop: independent pass, noodle benefits, native Page handlers, exception and resume', async t => {
   const { api, url, store, admin, tickets, sync, pay, order, box, trace } = await fixture(t);
-  const { enter, tap, confirm } = pages(t, url);
+  const { enter, tap, confirm, slide } = pages(t, url);
   const channel = 'convenience';
   const pass = await api(buyer, '/membership/purchases', { channel, agreed: true });
   await pay('/membership/purchases/' + pass.purchaseId);
@@ -234,7 +241,7 @@ test('PG shop: independent pass, noodle benefits, native Page handlers, exceptio
   assert.equal(p.data.trips[0].reward, '¥1.20');
   await p.onDetail(tap({ id }));
   assert.ok(p.data.detail.pending[0].ready);
-  await confirm('onAction', { action: 'pickup', sub: row.merchantOrderId });
+  await slide(p, { action: 'pickup', sub: row.merchantOrderId });
   assert.equal(p.data.trips[0].tasks[0].status, 'picked_up');
   p = await enter('run_demo_001', 'runner/pool');
   assert.equal(p.data.trips[0].tasks[0].pickedStores.length, 1);
@@ -248,7 +255,7 @@ test('PG shop: independent pass, noodle benefits, native Page handlers, exceptio
   await confirm('onAction', { action: 'depart' });
   assert.equal(p.data.trips[0].tasks[0].status, 'delivering');
   await p.onDetail(tap({ id }));
-  await confirm('onAction', { action: 'complete' });
+  await slide(p, { action: 'complete' });
   assert.equal(p.data.trips.length, 0);
   await sync();
   assert.equal((await api(buyer, '/orders/' + orderId)).deliveryStatus, 'delivered');
