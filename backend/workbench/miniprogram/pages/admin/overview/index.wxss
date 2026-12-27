@@ -1,0 +1,118 @@
+.retry-btn {
+  margin-bottom: 20rpx;
+}
+
+.overview-meta {
+  margin-top: 20rpx;
+}
+
+.admin-order {
+  border: 2rpx solid #f0e4e4;
+  border-radius: 16rpx;
+  padding: 22rpx;
+  margin-bottom: 18rpx;
+  background-color: #fffafa;
+}
+
+.admin-order:last-of-type {
+  margin-bottom: 0;
+}
+
+.admin-order__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.admin-order__ids {
+  flex: 1;
+  min-width: 0;
+  margin-right: 16rpx;
+}
+
+.admin-order__no {
+  display: block;
+  font-size: 29rpx;
+  font-weight: 700;
+  color: #211c1c;
+}
+
+.admin-order__id {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 21rpx;
+  color: #8f8383;
+}
+
+.admin-order__facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 14rpx;
+}
+
+.admin-order__fact {
+  margin: 0 18rpx 8rpx 0;
+  font-size: 24rpx;
+  color: #3a3232;
+}
+
+.admin-order__address {
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  color: #6f6464;
+}
+
+.admin-order__merchants {
+  margin-top: 14rpx;
+  border-top: 2rpx solid #f5eded;
+  padding-top: 12rpx;
+}
+
+.merchant-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8rpx 0;
+}
+
+.merchant-row__main {
+  flex: 1;
+  min-width: 0;
+  margin-right: 12rpx;
+}
+
+.merchant-row__store {
+  display: block;
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #211c1c;
+}
+
+.merchant-row__sub {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 21rpx;
+  color: #8f8383;
+}
+
+.admin-order__empty {
+  margin-top: 14rpx;
+  border-top: 2rpx solid #f5eded;
+  padding-top: 12rpx;
+  font-size: 23rpx;
+  color: #9a8f8f;
+}
+
+.admin-order__flag {
+  margin-top: 10rpx;
+  padding: 8rpx 14rpx;
+  border-radius: 10rpx;
+  background-color: #fff1f1;
+  font-size: 22rpx;
+  color: #e10613;
+}
+
+.foot-note {
+  margin-top: 10rpx;
+  padding: 0 8rpx;
+}

@@ -1,0 +1,218 @@
+const api = require('../../../api/runner');
+const guard = require('../../../session/guard');
+const manager = require('../../../session/manager');
+const format = require('../../../utils/format');
+const config = require('../../../config/index');
+
+const channels = ['hot_food', 'convenience'];
+const labels = {
+  open: '可追加', locked: '已锁价', exception: '异常审核中', assigned: '待取齐',
+  picked_up: '已取齐', delivering: '配送中', delivered: '已送达', cancelled: '已取消'
+};
+const titles = { pickup: '输入门店取餐码', complete: '输入顾客六位送达码',
+  depart: '确认出发配送', exception: '上报异常原因' };
+const errors = {
+  DELIVERY_ALREADY_CLAIMED: '任务已被领取，请重新选择',
+  DELIVERY_CAPACITY_EXCEEDED: '已达服务端限制，请减少单数',
+  DELIVERY_CHANNEL_MISMATCH: '热食和小卖部请分趟领取',
+  DELIVERY_CODE_INVALID: '送达码错误，请与顾客核对',
+  DELIVERY_CODE_LOCKED: '送达码已锁定，请上报异常',
+  ORDER_STATE_CONFLICT: '状态已变化，请核对最新进度',
+  VALIDATION_ERROR: '请核对输入内容后重试'
+};
+
+function store(row) {
+  return { itemId: row.itemId, merchantOrderId: row.merchantOrderId,
+    name: row.merchantName || row.merchantId };
+}
+
+function mapTrip(row) {
+  if (!channels.includes(row.channel) || !row.tripId) throw new Error('INVALID_TRIP');
+  return {
+    tripId: row.tripId, channel: row.channel, label: format.channelLabel(row.channel),
+    status: row.status, statusLabel: labels[row.status] || '待核实',
+    count: row.orderCount, reward: format.formatCurrencyFen(row.rewardFen),
+    tasks: row.tasks.map(t => ({
+      taskId: t.taskId, orderId: t.orderId, tripId: row.tripId,
+      status: t.status, label: labels[t.status] || '待核实',
+      active: ['assigned', 'picked_up', 'delivering'].includes(t.status),
+      pickedStores: t.pickedStores.map(store), pendingStores: t.pendingStores.map(store)
+    }))
+  };
+}
+
+function detailFor(task, data) {
+  const row = data.task || data;
+  if (row.taskId !== task.taskId || row.tripId !== task.tripId || row.orderId !== task.orderId ||
+      row.status !== task.status || !task.active) throw new Error('STALE_TASK');
+  const ready = data.readyMerchantOrderIds ||
+    (data.merchantOrders || []).filter(x => x.kitchenStatus === 'ready').map(x => x.merchantOrderId);
+  const a = data.address || {};
+  return {
+    taskId: task.taskId,
+    destination: [a.buildingHint || a.buildingName, a.roomNo, a.bedLabel].filter(Boolean).join(' · '),
+    pending: task.pendingStores.map(s => ({ ...s, ready: ready.includes(s.merchantOrderId) })),
+    canComplete: ['picked_up', 'delivering'].includes(task.status) &&
+      !task.pendingStores.length && task.pickedStores.length > 0,
+    pgActions: !data.task
+  };
+}
+
+const cleared = () => ({ tasks: [], trips: [], selected: [], detail: null, busy: false,
+  loading: false, error: '', notice: '', actorId: '', expiryText: '', mock: false });
+
+Page({
+  data: { ...cleared(), channel: 'hot_food' },
+  onLoad() {
+    this.seq = 0;
+    this.online = e => { if (e.isConnected && this.visible) this.onRefresh(); };
+    if (wx.onNetworkStatusChange) wx.onNetworkStatusChange(this.online);
+  },
+  onShow() { this.visible = true; return this.onRefresh(); },
+  onHide() { this.visible = false; this.clear(); },
+  onUnload() {
+    this.onHide();
+    if (wx.offNetworkStatusChange) wx.offNetworkStatusChange(this.online);
+  },
+  clear() {
+    this.seq++;
+    this.revision = null;
+    this.setData(cleared());
+  },
+  onLogout() {
+    this.clear();
+    manager.logout();
+    wx.reLaunch({ url: guard.ENTRY_ROUTE });
+  },
+  async onPullDownRefresh() {
+    try { await this.onRefresh(); } finally { wx.stopPullDownRefresh(); }
+  },
+  current(seq) {
+    return this.visible && seq === this.seq && this.revision === manager.sessionRevision();
+  },
+  available() {
+    if (!this.visible || this.data.busy || this.data.loading) return false;
+    if (!this.current(this.seq) || !guard.ensurePageAccess('runner', wx).allowed) {
+      this.clear();
+      return false;
+    }
+    return true;
+  },
+  onRefresh() { return this.refresh(''); },
+  async refresh(notice) {
+    if (!this.visible || this.data.busy) return;
+    const access = guard.ensurePageAccess('runner', wx);
+    if (!access.allowed) return this.clear();
+    if (this.revision !== manager.sessionRevision()) this.clear();
+    this.revision = manager.sessionRevision();
+    const seq = ++this.seq;
+    const session = access.session;
+    const channel = this.data.channel;
+    this.setData({ ...cleared(), loading: true, notice, actorId: session.actorId, mock: !!session.mock,
+      envLabel: config.getConfig(undefined, wx).envLabel || '',
+      expiryText: format.formatDateTime(session.expiresAt), expiryNote: format.expirySourceNote(session.expirySource) });
+    try {
+      const [pool, mine] = await Promise.all([api.getAvailableTasks({ channel }), api.getTrips()]);
+      if (!this.current(seq)) return;
+      const tasks = pool.data.items.filter(t => t.channel === channel && t.status === 'unassigned')
+        .map(t => ({ taskId: t.taskId, campus: t.campusId, count: t.merchantCount,
+          quote: format.formatCurrencyFen(t.quotedRewardFen), selected: false }));
+      this.setData({ tasks, trips: mine.data.items.map(mapTrip), loading: false });
+    } catch (e) {
+      if (!this.current(seq)) return;
+      if (guard.handleAuthError(e, wx)) return this.clear();
+      this.setData({ loading: false, error: '同步失败，请刷新后再操作' });
+    }
+  },
+  onChannel(e) {
+    const { channel } = e.currentTarget.dataset;
+    if (!channels.includes(channel) || !this.available()) return;
+    this.setData({ channel });
+    return this.onRefresh();
+  },
+  onToggle(e) {
+    if (!this.available()) return;
+    const { id } = e.currentTarget.dataset;
+    const tasks = this.data.tasks.map(t => t.taskId === id ? { ...t, selected: !t.selected } : t);
+    const selected = tasks.filter(t => t.selected).map(t => t.taskId);
+    if (selected.length > 5) return this.setData({ error: '每趟最多 5 单' });
+    this.setData({ tasks, selected, error: '', notice: '' });
+  },
+  find(id) {
+    for (const trip of this.data.trips) {
+      const task = trip.tasks.find(t => t.taskId === id);
+      if (task) return task;
+    }
+  },
+  async onDetail(e) {
+    if (!this.available()) return;
+    const task = this.find(e.currentTarget.dataset.id);
+    if (!task || !task.active) return;
+    if (this.data.detail && this.data.detail.taskId === task.taskId) return this.setData({ detail: null });
+    const seq = this.seq;
+    this.setData({ busy: true, detail: null, error: '', notice: '' });
+    try {
+      const response = await api.getDetail(task.orderId);
+      if (this.current(seq)) this.setData({ busy: false, detail: detailFor(task, response.data) });
+    } catch (err) {
+      if (this.current(seq)) return this.recover(err, '详情不可用，请核对任务归属和进度');
+    }
+  },
+  onClaim(e) {
+    const { trip } = e.currentTarget.dataset;
+    const { selected, trips, channel } = this.data;
+    if (!this.available() || !selected.length) return;
+    const target = trips.find(t => t.tripId === trip);
+    if (trip && (!target || target.channel !== channel || target.status !== 'open')) return;
+    if (selected.length + (target ? target.count : 0) > 5) return this.setData({ error: '每趟最多 5 单' });
+    this.confirm((trip ? '追加' : '领取') + format.channelLabel(channel) + ' ' + selected.length + ' 单',
+      false, () => api.claim(selected, trip));
+  },
+  onAction(e) {
+    if (!this.available()) return;
+    const { action, sub } = e.currentTarget.dataset;
+    const d = this.data.detail;
+    if (!d) return;
+    const task = this.find(d.taskId);
+    const shop = d.pending.find(s => s.merchantOrderId === sub && s.ready);
+    if (!task || !task.active) return;
+    const allowed = { pickup: task.status === 'assigned' && !!shop, complete: d.canComplete,
+      depart: d.pgActions && task.status === 'picked_up', exception: d.pgActions };
+    if (allowed[action] !== true) return;
+    this.confirm(titles[action], action !== 'depart', value => api.act(task, action, value, shop), action);
+  },
+  confirm(title, editable, submit, action) {
+    const seq = this.seq;
+    this.setData({ busy: true, error: '', notice: '' });
+    wx.showModal({
+      title, editable, content: editable ? '' : '提交后将重新同步行程与服务端报价',
+      placeholderText: action === 'exception' ? '1–300 字，请勿填写个人信息' : '请现场核验',
+      fail: () => { if (this.current(seq)) this.setData({ busy: false, error: '请重新操作' }); },
+      success: async result => {
+        if (!this.current(seq)) return;
+        if (!result.confirm) return this.setData({ busy: false });
+        const value = (result.content || '').trim();
+        if ((editable && !value) || (action === 'complete' && !/^\d{6}$/.test(value)) ||
+            (action === 'exception' && value.length > 300)) {
+          return this.setData({ busy: false, error: '输入不符合要求，请重新填写' });
+        }
+        if (!guard.ensurePageAccess('runner', wx).allowed) return this.clear();
+        try {
+          const response = await submit(value);
+          if (!this.current(seq)) return;
+          this.setData({ busy: false });
+          const delivered = action === 'complete' && response.data.status === 'delivered' &&
+            response.data.taskId === this.data.detail.taskId;
+          await this.refresh(delivered ? '服务端已确认该主单送达' : '');
+        } catch (err) {
+          if (this.current(seq)) await this.recover(err, '结果未确认，请核对最新行程后重试');
+        }
+      }
+    });
+  },
+  recover(err, fallback) {
+    if (guard.handleAuthError(err, wx)) return this.clear();
+    this.setData({ busy: false });
+    return this.refresh(errors[err.code] || fallback);
+  }
+});
