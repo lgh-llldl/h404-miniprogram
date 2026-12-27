@@ -2,8 +2,6 @@
   <brand-header
     title="H404 工作台"
     subtitle="商家 · 跑腿员 · 管理员统一入口"
-    roleText="独立工作台"
-    envText="{{envLabel}}"
   />
 
   <view wx:if="{{noticeText}}" class="notice notice--{{noticeType}}">{{noticeText}}</view>
@@ -14,7 +12,6 @@
     <view class="section__head">
       <view class="section__head-main">
         <text class="section__title">账号登录</text>
-        <text class="section__sub">输入账号名称和密码登录。登录一次后，本机会保存登录状态 30 天，下次打开直接进入对应工作台。</text>
       </view>
     </view>
 
@@ -55,109 +52,5 @@
       {{passwordSubmitting ? '登录中…' : '登录'}}
     </view>
 
-    <view class="notice notice--info manual-note">
-      登录状态保存在本机，密码不会保存。需要切换商家 / 跑腿员 / 管理员账号时，在工作台点击“退出登录 / 切换账号”。
-    </view>
-    <view wx:if="{{isDev}}" class="login-demo">
-      本地模拟测试账号：merchant / runner / admin（初始密码见工作台 README，仅用于本地模拟）。
-    </view>
-  </view>
-
-  <view wx:if="{{!isDev}}" class="section">
-    <view class="section__head">
-      <view class="section__head-main">
-        <text class="section__title">{{envLabel}}仅支持账号密码登录</text>
-        <text class="section__sub">Mock 身份选择与手动身份测试仅在开发环境可用，当前已隐藏并禁用。</text>
-      </view>
-    </view>
-    <view class="notice notice--info">正式环境 API 地址与微信登录待 A 组联调；工作台不会在前端猜测角色、伪造令牌或放行未授权身份。</view>
-    <view class="row">
-      <view class="row__main">
-        <text class="row__title">API 基址</text>
-        <text class="row__meta">来自运行时配置，不在页面内私自填写。</text>
-      </view>
-      <text class="row__value">{{apiBaseUrl ? apiBaseUrl : '待 A 组联调'}}</text>
-    </view>
-  </view>
-
-  <block wx:if="{{isDev}}">
-    <view class="section">
-      <view class="section__head">
-        <view class="section__head-main">
-          <text class="section__title">选择 Mock 身份登录</text>
-          <text class="section__sub">是否可进入由服务端 POST /api/v1/auth/workbench 判定，失败时展示服务端原始结果。</text>
-        </view>
-      </view>
-
-      <view
-        wx:for="{{identities}}"
-        wx:key="id"
-        class="identity-item {{item.negative ? 'identity-item--negative' : ''}} {{activeIdentityId === item.id ? 'identity-item--active' : ''}}"
-        bindtap="onIdentityLogin"
-        data-id="{{item.id}}"
-      >
-        <view class="identity-item__main">
-          <view class="identity-item__top">
-            <text class="identity-item__name">{{item.name}}</text>
-            <status-tag text="{{item.roleLabel}}" type="{{item.negative ? 'danger' : 'brand'}}" />
-          </view>
-          <text class="identity-item__id mono">{{item.role}} / {{item.actorId}}</text>
-          <text class="identity-item__desc">{{item.desc}}</text>
-          <view class="tag-row identity-item__expect">
-            <status-tag
-              text="{{item.negative ? '预期：服务端 403 拒绝' : '预期：允许进入'}}"
-              type="{{item.negative ? 'danger' : 'success'}}"
-              outline="{{true}}"
-            />
-          </view>
-        </view>
-        <text class="identity-item__action">{{submitting && activeIdentityId === item.id ? '认证中…' : '登录'}}</text>
-      </view>
-    </view>
-
-    <view class="section">
-      <view class="section__head">
-        <view class="section__head-main">
-          <text class="section__title">手动验证身份</text>
-          <text class="section__sub">按 OpenAPI 契约提交 role 与 actorId；不提供密码，不做账号前缀或角色猜测。</text>
-        </view>
-      </view>
-
-      <view class="segmented">
-        <view
-          wx:for="{{manualRoles}}"
-          wx:key="value"
-          class="segmented__item {{manualRole === item.value ? 'segmented__item--active' : ''}} {{submitting ? 'segmented__item--disabled' : ''}}"
-          bindtap="onSelectRole"
-          data-role="{{item.value}}"
-        >{{item.label}}</view>
-      </view>
-
-      <view class="field manual-field">
-        <text class="field__label">actorId</text>
-        <input
-          class="field__input"
-          placeholder="例如 mer_hot_a 或 usr_customer_demo"
-          placeholder-class="field__placeholder"
-          value="{{manualActorId}}"
-          disabled="{{submitting}}"
-          bindinput="onInputActorId"
-          confirm-type="done"
-          bindconfirm="onManualLogin"
-        />
-      </view>
-
-      <view class="btn btn--primary {{submitting ? 'btn--disabled' : ''}}" bindtap="onManualLogin">
-        {{submitting && !activeIdentityId ? '认证中…' : '提交工作台认证'}}
-      </view>
-
-      <view class="notice notice--info manual-note">
-        接口：POST {{apiBaseUrl}}/auth/workbench；缺少显式会话有效期字段时，前端按 8 小时本地回退计时。
-      </view>
-    </view>
-  </block>
-
-  <view class="entry-foot">
-    仅进入服务端返回角色对应的首页。前端守卫只负责体验层拦截；权限、停用与会话过期细分契约以后端为准，待 A 组联调。
   </view>
 </view>

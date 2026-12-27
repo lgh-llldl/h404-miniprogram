@@ -228,3 +228,65 @@ test('demo passwords are stored only as salted scrypt hashes', () => {
   assert.equal(passwords.verifyCredentials('ADMIN', DEMO.admin.password).role, 'admin');
   assert.equal(passwords.verifyCredentials('admin', 'nope'), null);
 });
+
+test('entry homepage renders only the username + password login form, without the Mock picker or debug copy', () => {
+  const fs = require('node:fs');
+  const root = path.join(__dirname, '../miniprogram');
+  const wxml = fs.readFileSync(path.join(root, 'pages/entry/index.wxml'), 'utf8');
+  for (const kept of ['账号登录', '账号名称', '密码', 'onTogglePassword', 'bindtap="onPasswordLogin"', 'noticeText']) {
+    assert.ok(wxml.includes(kept), 'login form keeps ' + kept);
+  }
+  for (const removed of [
+    '选择 Mock 身份登录', 'onIdentityLogin', '手动验证身份', 'onManualLogin', 'identity-item',
+    '输入账号名称和密码登录。登录一次后', '登录状态保存在本机，密码不会保存', '本地模拟测试账号',
+    'roleText=', 'envText=', 'entry-foot', '仅进入服务端返回角色对应的首页', '仅支持账号密码登录'
+  ]) {
+    assert.equal(wxml.includes(removed), false, 'entry homepage must not render: ' + removed);
+  }
+  const header = fs.readFileSync(path.join(root, 'components/brand-header/index.wxml'), 'utf8');
+  assert.match(header, /brand-header__meta/);
+});
+
+test('workbench pages drop the circled developer copy while keeping logout and runner claim actions', () => {
+  const fs = require('node:fs');
+  const root = path.join(__dirname, '../miniprogram');
+  const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+  for (const page of ['pages/merchant/home/index.wxml', 'pages/runner/pool/index.wxml', 'pages/admin/overview/index.wxml']) {
+    const wxml = read(page);
+    assert.equal(/roleText=|envText=/.test(wxml), false, page + ' header metadata row removed');
+    assert.match(wxml, /<session-bar[\s\S]*bind:action="onLogout"/, page + ' keeps logout');
+  }
+  const bar = read('components/session-bar/index.wxml');
+  for (const removed of ['Mock 身份', '本地会话有效期至', 'expiryNote', 'actorId']) {
+    assert.equal(bar.includes(removed), false, 'session bar must not render: ' + removed);
+  }
+  assert.match(bar, /bindtap="onAction">\{\{actionText\}\}/);
+  const merchant = read('pages/merchant/home/index.wxml');
+  for (const removed of ['最近刷新', '接单模式仅影响新单']) assert.equal(merchant.includes(removed), false, removed);
+  assert.match(merchant, /businessStatusNote === '暂停接单，已接订单请继续处理'/);
+  for (const kept of ['onSelectAcceptMode', '自动接单', '手动接单', '待接 {{summary.pending}}']) assert.ok(merchant.includes(kept), kept);
+  const runner = read('pages/runner/pool/index.wxml');
+  assert.equal(runner.includes('同类每趟最多 5 单'), false);
+  assert.match(runner, /bindtap="onClaim">新建行程 · 领取 \{\{selected\.length\}\} 单/);
+  const admin = read('pages/admin/overview/index.wxml');
+  assert.equal(admin.includes('实值来自'), false);
+  assert.equal(/hint="/.test(admin), false, 'metric card developer hints removed');
+  for (const label of ['已支付订单', '待接单订单', '配送中订单', '待处理售后', '待审核退款', '待处理异常', '营业中商家', '启用跑腿员']) {
+    assert.ok(admin.includes('label="' + label + '"'), label);
+  }
+});
+
+test('username + password login routes merchant, runner and admin to their own workspace', async () => {
+  const expected = {
+    merchant: '/pages/merchant/home/index',
+    runner: '/pages/runner/pool/index',
+    admin: '/pages/admin/overview/index'
+  };
+  for (const [role, route] of Object.entries(expected)) {
+    routes = [];
+    manager.clearLocalSession();
+    const page = await loginWithPassword(DEMO[role]);
+    assert.deepEqual(routes, [route], role + ': ' + page.data.noticeText);
+    assert.equal(store.getSession().role, role);
+  }
+});

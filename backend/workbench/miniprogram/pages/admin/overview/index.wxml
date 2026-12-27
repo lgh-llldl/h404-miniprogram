@@ -2,8 +2,6 @@
   <brand-header
     title="管理员工作台"
     subtitle="全量订单与运营操作中心"
-    roleText="管理员 {{actorId}}"
-    envText="{{envLabel}}"
   />
 
   <session-bar
@@ -44,7 +42,6 @@
     <view class="section__head">
       <view class="section__head-main">
         <text class="section__title">运营概览</text>
-        <text class="section__sub">实值来自 /api/v1/admin/* 服务端接口。</text>
       </view>
       <text class="section__action" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新'}}</text>
     </view>
@@ -54,7 +51,6 @@
           label="已支付订单"
           value="{{summary.paid}}"
           unit="单"
-          hint="paymentStatus = paid"
           loading="{{loading}}"
         />
       </view>
@@ -63,7 +59,6 @@
           label="待接单订单"
           value="{{summary.pending}}"
           unit="单"
-          hint="任一商家单 kitchenStatus = pending"
           loading="{{loading}}"
         />
       </view>
@@ -72,7 +67,6 @@
           label="配送中订单"
           value="{{summary.delivering}}"
           unit="单"
-          hint="deliveryStatus ∈ assigned/picked_up/delivering"
           loading="{{loading}}"
         />
       </view>
@@ -82,7 +76,6 @@
           value="{{ops.openAfterSales}}"
           unit="单"
           placeholder="{{!ops.loaded}}"
-          hint="open / in_review 售后工单"
           loading="{{loading}}"
         />
       </view>
@@ -92,7 +85,6 @@
           value="{{ops.pendingRefunds}}"
           unit="笔"
           placeholder="{{!ops.loaded}}"
-          hint="需人工审核的退款单"
           loading="{{loading}}"
         />
       </view>
@@ -102,7 +94,6 @@
           value="{{ops.openExceptions}}"
           unit="单"
           placeholder="{{!ops.loaded}}"
-          hint="admin_cases status = open"
           loading="{{loading}}"
         />
       </view>
@@ -112,7 +103,6 @@
           value="{{ops.activeMerchants}}"
           unit="家"
           placeholder="{{!ops.loaded}}"
-          hint="business_status = open"
           loading="{{loading}}"
         />
       </view>
@@ -122,7 +112,6 @@
           value="{{ops.activeRunners}}"
           unit="人"
           placeholder="{{!ops.loaded}}"
-          hint="runners status = active"
           loading="{{loading}}"
         />
       </view>

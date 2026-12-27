@@ -2,8 +2,6 @@
   <brand-header
     title="跑腿工作台"
     subtitle="可领取任务与配送概览"
-    roleText="跑腿员 {{actorId}}"
-    envText="{{envLabel}}"
   />
 
   <session-bar
@@ -53,7 +51,6 @@
       <button class="{{channel === 'hot_food' ? 'primary' : ''}}" data-channel="hot_food" bindtap="onChannel">热食</button>
       <button class="{{channel === 'convenience' ? 'primary' : ''}}" data-channel="convenience" bindtap="onChannel">小卖部</button>
     </view>
-    <view class="meta">同类每趟最多 5 单。跨店按一个顾客主单计，整趟报价以领取后服务端返回为准。</view>
     <view wx:for="{{tasks}}" wx:key="taskId" class="task {{item.selected ? 'selected' : ''}}" data-id="{{item.taskId}}" bindtap="onToggle">
       <view>{{item.selected ? '✓ 已选' : '○ 选择'}} · {{item.count}} 家门店 · 单单报价 {{item.quote}}</view>
       <view class="meta">{{item.campus}} · {{item.taskId}}</view>

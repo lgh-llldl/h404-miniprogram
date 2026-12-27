@@ -2,8 +2,6 @@
   <brand-header
     title="商家工作台"
     subtitle="{{storeName}}"
-    roleText="商家 {{actorId}}"
-    envText="{{envLabel}}"
   />
 
   <session-bar
@@ -25,12 +23,10 @@
     <view class="section__head">
       <view class="section__head-main">
         <text class="section__title">{{businessStatusLabel}}</text>
-        <text class="section__sub">{{businessStatusNote}}</text>
+        <text wx:if="{{businessStatusNote === '暂停接单，已接订单请继续处理'}}" class="section__sub">{{businessStatusNote}}</text>
       </view>
       <text class="section__action" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新'}}</text>
     </view>
-    <text class="definition-item">最近刷新 {{lastLoadedAt || '—'}} · {{merchantId}}</text>
-    <text class="section__sub">接单模式仅影响新单，已付款的待接单仍需处理。</text>
     <view class="segmented">
       <view
         class="segmented__item {{acceptMode === 'auto' ? 'segmented__item--active' : ''}} {{acceptModeSaving ? 'segmented__item--disabled' : ''}}"

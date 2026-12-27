@@ -1,72 +1,20 @@
 .session-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  background-color: #faf7f7;
-  border: 2rpx solid #f0e4e4;
-  border-radius: 20rpx;
-  padding: 24rpx;
+  justify-content: flex-end;
   margin-top: 8rpx;
-  margin-bottom: 40rpx;
-}
-
-.session-bar__info {
-  flex: 1;
-  min-width: 0;
-}
-
-.session-bar__line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.session-bar__role {
-  font-size: 26rpx;
-  font-weight: 600;
-  color: #2a2323;
-  margin-right: 12rpx;
-}
-
-.session-bar__actor {
-  font-size: 24rpx;
-  color: #5f5555;
-  margin-right: 12rpx;
-  word-break: break-all;
-}
-
-.session-bar__mock {
-  font-size: 20rpx;
-  color: #8a5a00;
-  background-color: #fff0d4;
-  border-radius: 8rpx;
-  padding: 4rpx 10rpx;
-}
-
-.session-bar__expiry {
-  display: block;
-  font-size: 22rpx;
-  color: #7d7272;
-  margin-top: 8rpx;
-}
-
-.session-bar__note {
-  display: block;
-  font-size: 21rpx;
-  line-height: 1.45;
-  color: #9a8f8f;
-  margin-top: 6rpx;
+  margin-bottom: 32rpx;
 }
 
 .session-bar__action {
   flex-shrink: 0;
-  margin-left: 20rpx;
-  padding: 14rpx 24rpx;
+  padding: 14rpx 28rpx;
   border-radius: 40rpx;
   border: 2rpx solid #e10613;
   color: #e10613;
   font-size: 25rpx;
   font-weight: 600;
+  background-color: #ffffff;
 }
 
 .session-bar__action:active {
