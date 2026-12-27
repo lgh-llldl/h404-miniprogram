@@ -23,6 +23,7 @@
       <view class="box {{agreed?'checked':''}}">{{agreed?'✓':''}}</view>我已阅读并同意
     </view>
     <text class="vip-red" bindtap="openAgreement">《H404付费会员服务协议》</text>
+    <text class="vip-red" bindtap="openPrivacy">《隐私政策》</text>
   </view>
   <view wx:if="{{message}}" class="message">{{message}}</view>
   <view wx:if="{{error}}" class="message" bindtap="onShow">{{error}} · 点击重试</view>

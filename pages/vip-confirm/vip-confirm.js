@@ -21,6 +21,7 @@ Page({
     if (!this.data.paying && !this._attempt) this.setData({ agreed: !this.data.agreed });
   },
   openAgreement() { vip.agreement(this.data.plan); },
+  openPrivacy() { wx.navigateTo({ url: "/pages/privacy/privacy" }); },
   back() {
     wx.navigateBack({ fail: () => wx.redirectTo({ url: "/pages/vip/vip?channel=" + this.data.plan.channel }) });
   },

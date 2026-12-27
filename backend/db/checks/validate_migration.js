@@ -85,6 +85,16 @@ async function main() {
     if (!sql.includes(snippet)) fail("missing required snippet: " + snippet);
   }
 
+  // D01 additive migration (not in 0001 baseline)
+  for (const snippet of ["CREATE TABLE after_sales_tickets", "after_sales_one_active_per_order"]) {
+    if (!sqlNoComments.includes(snippet)) fail("missing D01 after-sales DDL: " + snippet);
+  }
+
+  // 0025 delivery photo proof & customer messages additive migration
+  for (const snippet of ["CREATE TABLE delivery_proofs", "CREATE TABLE customer_messages", "delivery_proof_url"]) {
+    if (!sqlNoComments.includes(snippet)) fail("missing 0025 photo/messages DDL: " + snippet);
+  }
+
   const fenColumns = sql.match(/\b\w+_fen\b/g) || [];
   if (fenColumns.length < 20) fail("too few *_fen columns");
 

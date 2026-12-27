@@ -1,0 +1,74 @@
+C03 payment readiness raw results
+branch: feat/c03-payment-readiness
+baseline: feat/c02-integrated-test c6f969751e0f1241b273d8a948684206d38009e9
+node: v24.24.0
+pg: 8.23.1
+pg_ctl: PostgreSQL 17.12 (Debian 17.12-0+deb13u1)
+isolated_pg: 127.0.0.1:55494 databases h404_pgtest_c03 + h404_pgtest_b031 (SCRAM, non-superuser c03_test)
+H404_LIVE_PAYMENT_ENABLED=0 H404_PAYMENT_PROVIDER=mock
+datetime_zone: Asia/Shanghai (UTC+8)
+migrations: 0001_init .. 0022_payment_callback_audit (22)
+
+=== A12 backend/db npm test (includes new c03_payment.test.js) ===
+ℹ tests 289
+ℹ pass 289
+ℹ fail 0
+ℹ skipped 0
+duration_ms ~48556
+EXIT 0
+
+=== C03 payment suite alone (tests/c03_payment.test.js) ===
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+ℹ skipped 0
+EXIT 0
+
+=== B03-1 first-order (H404_PG_TEST_DATABASE_URL -> h404_pgtest_b031) ===
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+ℹ skipped 0
+EXIT 0
+
+=== C02 integrated ===
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ skipped 0
+EXIT 0
+
+=== workbench ===
+ℹ tests 13
+ℹ pass 13
+ℹ fail 0
+ℹ skipped 0
+EXIT 0
+
+=== b-notify core ===
+ℹ tests 33
+ℹ pass 33
+ℹ fail 0
+ℹ skipped 0
+EXIT 0
+
+=== b-notify printer ===
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+ℹ skipped 0
+EXIT 0
+
+=== mock validate_contracts / contract / membership ===
+openapi yaml parse ok
+contract files ok
+contract tests ok
+membership tests ok
+EXIT 0
+
+=== environment distinction ===
+Mock: yes (payment provider mock, notify/print mock)
+真实本地隔离 PG 17.12: yes (127.0.0.1:55494)
+真实微信/支付宝商户沙箱与生产: 未验证
+真实云端与真机: 未验证
+PROD_LOCKED: intact

@@ -1,0 +1,22 @@
+.session-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 8rpx;
+  margin-bottom: 32rpx;
+}
+
+.session-bar__action {
+  flex-shrink: 0;
+  padding: 14rpx 28rpx;
+  border-radius: 40rpx;
+  border: 2rpx solid #e10613;
+  color: #e10613;
+  font-size: 25rpx;
+  font-weight: 600;
+  background-color: #ffffff;
+}
+
+.session-bar__action:active {
+  background-color: #fff0f0;
+}

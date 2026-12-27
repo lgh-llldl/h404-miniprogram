@@ -2,6 +2,8 @@ const vip = require("../../utils/vip");
 const { plans, yuan } = require("../../data/vip-config");
 const { isStoreLine } = require("../../utils/cart");
 const { findFood, foodImage } = require("../../data/menu");
+const orderApi = require("../../utils/orderApi");
+const messageApi = require("../../utils/messageApi");
 
 function orderArt({ id }) {
   if (id === "confess") return "/pages/orders/envelope-love.png";
@@ -22,11 +24,13 @@ Page({
     orders: [],
     list: [],
     filter: "all",
+    unreadMessages: 0,
     tasteLine: taste.line,
     hoursText: statusText(),
     emptyTitle: "还没有订单",
     emptySub: "点一单，当面交到床位",
-    counts: { all: 0, active: 0, done: 0, membership: 0 }
+    counts: { all: 0, active: 0, done: 0, membership: 0 },
+    loadError: ""
   },
   onLoad() {
     const capsule = wx.getMenuButtonBoundingClientRect();
@@ -36,18 +40,28 @@ Page({
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 3 });
     }
-    const orders = (wx.getStorageSync("h404_orders") || []).map((o) => ({
-      ...o,
-      art: [...new Set((o.items || []).slice(0, 3).map(orderArt).filter(Boolean))],
-      summary: (o.items || []).map((i) => isStoreLine(i) ? [i.name, ...(i.packs || [])].join(" ") : i.name).slice(0, 3).join(" · "),
-      coupon: o.coupon || "",
-      timeText: fmtTime(o.createdAt),
-      bedText: placeLine(o.address),
-      phrase: statusPhrase(o.status, o.statusText),
-      tagClass: statusTag(o.status)
-    }));
     const seq = this._seq = (this._seq || 0) + 1;
-    this.showOrders(orders, []);
+    this.loadUnreadMessages();
+    let goods = [];
+    let loadError = "";
+    try {
+      goods = (await orderApi.fetchMyOrders()).map((o) => ({
+        ...o,
+        art: [...new Set((o.items || []).slice(0, 3).map(orderArt).filter(Boolean))],
+        summary: (o.items || []).map((i) => isStoreLine(i) ? [i.name, ...(i.packs || [])].join(" ") : i.name).slice(0, 3).join(" · "),
+        coupon: o.coupon || "",
+        timeText: fmtTime(o.createdAt),
+        bedText: placeLine(o.address),
+        phrase: statusPhrase(o.status, o.statusText),
+        tagClass: statusTag(o.status)
+      }));
+    } catch (e) {
+      loadError = e.message || "订单加载失败";
+      goods = [];
+    }
+    if (this._seq !== seq) return;
+    this.showOrders(goods, []);
+    if (loadError) this.setData({ loadError });
     const passes = [];
     try {
       let total;
@@ -66,16 +80,18 @@ Page({
           });
         }
       } while (passes.length < total);
-      this.showOrders(orders, passes);
+      if (this._seq !== seq) return;
+      this.showOrders(goods, passes);
+      this.setData({ loadError: "" });
     } catch (e) {
-      this.setData({ vipError: e.message });
+      this.setData({ vipError: e.message, loadError: loadError || "" });
     }
   },
   showOrders(goods, passes) {
     const orders = goods.concat(passes).sort((a, b) => b.createdAt - a.createdAt);
     const counts = {
       all: orders.length, membership: passes.length,
-      active: goods.filter(o => o.status !== "delivered").length,
+      active: goods.filter(o => o.status !== "delivered" && o.status !== "cancelled").length,
       done: goods.filter(o => o.status === "delivered").length
     };
     this.setData({ orders, counts, hoursText: statusText(), vipError: "" });
@@ -103,17 +119,26 @@ Page({
     const orders = this.data.orders;
     let list = orders;
     if (f === "membership") list = orders.filter(o => o.type === "membership");
-    if (f === "active") list = orders.filter(o => o.type !== "membership" && o.status !== "delivered");
+    if (f === "active") list = orders.filter(o => o.type !== "membership" && o.status !== "delivered" && o.status !== "cancelled");
     if (f === "done") list = orders.filter((o) => o.status === "delivered");
     const empty = emptyListCopy(f, orders.length);
     this.setData({ list, emptyTitle: empty.title, emptySub: empty.sub });
+  },
+  goMessages() {
+    wx.navigateTo({ url: "/pages/messages/messages" });
+  },
+  async loadUnreadMessages() {
+    try {
+      const res = await messageApi.fetchMessages();
+      this.setData({ unreadMessages: res.unreadCount || 0 });
+    } catch (e) {}
   },
   open(e) {
     wx.navigateTo({ url: "/pages/order-detail/order-detail?id=" + e.currentTarget.dataset.id });
   },
   reorder(e) {
     const id = e.currentTarget.dataset.id;
-    const order = (wx.getStorageSync("h404_orders") || []).find((o) => o.id === id);
+    const order = (this.data.orders || []).find((o) => o.id === id);
     startReorder(order);
   },
   goMenu() { wx.navigateTo({ url: "/pages/menu/menu" }); }

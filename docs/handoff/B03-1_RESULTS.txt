@@ -1,0 +1,121 @@
+96f214fd076bde1b68a177679dd509eb3ebb7436
+v24.24.0
+8.23.1
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+GRANT
+PG hot { events: 17, tickets: 2, unconfigured: 2 }
+✔ PG hot: two shops, one payment, one trip, one payable (1593.251546ms)
+PG shop { events: 20, tickets: 1, sixth: 100 }
+✔ PG shop: independent pass, noodle benefits, native Page handlers, exception and resume (1565.772364ms)
+✔ PG cancellation before acceptance: refund and no fulfillment (834.433086ms)
+✔ PG accepted order survives simulated offline printer and unknown receipt (723.291563ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4855.201492
+waiting for server to shut down.... done
+server stopped
+pg_ctl: no server running
+✔ role comes from response and invalid or disabled responses create no session (3.850229ms)
+✔ trial and release suppress the picker and reject direct login submission (3.613864ms)
+✔ account switch, expiry and logout clear credentials and business cache (2.683625ms)
+✔ an idle session expires and returns to entry (41.078957ms)
+✔ a previous dashboard response cannot repopulate data or invalidate a new session (3.617018ms)
+✔ a late accept-mode failure cannot log out the replacement account (1.200745ms)
+✔ entry → merchant A/B and convenience via loopback Mock (284.584414ms)
+adm_demo: HTTP 200
+mer_hot_a: HTTP 200
+mer_hot_b: HTTP 200
+A/B own order visible, peer detail HTTP 403
+run_demo_001: HTTP 200
+run_demo_002: HTTP 200
+runner admin: HTTP 403; customer: HTTP 403; anonymous: HTTP 401; Mock logout: HTTP 404
+✔ origin/main memory Mock: five logins, protected reads and nonempty shop isolation (139.634987ms)
+✔ entry → cross-store pickup → clear storage and re-login → one handoff (171.88733ms)
+✔ batch, append, retry, five-order cap, channel separation, cancellation repricing (83.369926ms)
+✔ two runners compete, locked cancellation is recovered as exception (50.913724ms)
+✔ PG response fixtures only: protected detail, depart and exception payloads (17.840826ms)
+✔ claim response lost: refresh restores one task, no automatic repeat or address disclosure (27.193819ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 483.372002
+✔ 跨两店 13 步：拆单、单任务竞争、逐店取齐、一次送达订阅、全链路审计 (205.336346ms)
+✔ 单店自动接单、领取前出餐和重连后补齐出餐提醒，未授权只更新订单页 (56.367004ms)
+✔ 小卖部订单只进本店，保留冲泡数量，隐藏权益分配和顾客备注 (23.04507ms)
+✔ 独立会员付款、开通各一次，无制作、无配送、无打印 (47.554805ms)
+✔ 接单前取消，父单事件覆盖两家本店停做并保留退款进度 (29.230711ms)
+✔ 拒单关联原子单，异常只发本店、负责人及管理员，过滤自由文本 (28.469573ms)
+✔ 内存 Mock 双自动接单缺取货点时，消费侧拦截并发异常，绝不补写业务单 (32.430693ms)
+✔ A09 模拟租约：两份正式分店样例通过 A 组 HTTP 路由，持久化后 ack (70.267004ms)
+✔ A09 模拟租约：单条失败 nack，来源重投后只补失败门店 (30.395923ms)
+✔ A09 模拟租约：ack 返回 409 后换租约重领，重启不二发 (19.343235ms)
+✔ A09 模拟租约：回执异常不盲目 nack，重投保留一笔发送 (15.359115ms)
+✔ A09 模拟租约：子单引用冲突，第五次 nack 进入来源 dead，保留异常 (11.627663ms)
+✔ A09 模拟租约：无效、失效、错误角色及非全量授权主体不能发起 claim (18.529335ms)
+✔ A09 模拟租约：先收到领取，受保护的任务摘要补校区，旧开放事件不重挂 (22.886537ms)
+✔ SSE 实时唤醒、断开期间接单、独立 Node 进程接续 GET 游标、重连补出餐 (425.896392ms)
+✔ 模拟发送失败不回滚付款，显式续读只重试失败对象，保留两次尝试 (25.955217ms)
+✔ 失败后换绑，旧门店消息撤销，不向新门店补发 (18.660588ms)
+✔ 顾客被拒绝拉取全量记录，身份伪造、权限撤销、换绑、跨校区及满载均受限 (29.463826ms)
+✔ 已领后退款审核不误报取消，批准后撤任务并通知原跑腿，未领者无权 (52.566615ms)
+✔ 合购只提醒一次付款和一次开通，仍只有一个商品配送任务 (19.328242ms)
+✔ 消费者按身份与来源隔离，空页不重复投递，并行触发拒绝重入 (26.565284ms)
+✔ 旧 Mock 仅有子单编号，恢复游标时缺少关联缓存可安全回查 (38.788102ms)
+✔ B 组虚构炸鸡和披萨商品，隔店分发且不信任事件中的额外资料 (9.719113ms)
+✔ 同事件和换编号的重复付款、接单均幂等，打印请求单独留痕 (4.097231ms)
+✔ 出餐后迟到的接单不倒退，任务已领后旧开放事件不重上架 (3.356367ms)
+✔ 同版本的 PG 逐店取消不相互吞掉，迟到付款保留付款事实但不重新开放 (4.775921ms)
+✔ 按子单观察制作中，不把整单 preparing 推定为另一家已开始制作 (1.612895ms)
+✔ 任务异常和取消只发相关跑腿，明细异常依门店隔离，无进度误推 (2.458166ms)
+✔ 无行程分配、补绑和两次出餐快照合并，提醒按任务与子单各一次 (2.390895ms)
+✔ 异常、接单暂停、超时和权限内模式变化，管理员只主动收异常 (5.142512ms)
+✔ 伪造归属、冲突引用、未知事件及假支付拒收，游标和在库消息保持不变 (1.883953ms)
+✔ 错误订阅人不收推送，订单送达重放只写一次进度 (1.608529ms)
+✔ 一次授权不能用于第二个订单，不能只靠配送明细声称整单完成 (1.942781ms)
+ℹ tests 33
+ℹ suites 0
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 816.022488
+✔ T35 mixed acceptance, shop separation, explicit authorized copies, replay and restart (124.591156ms)
+✔ convenience quantities and specs, no membership disclosure (24.014934ms)
+✔ receipt recovery not_printed/printed (22.744619ms)
+✔ receipt recovery timeout/printed (22.889312ms)
+✔ receipt recovery timeout/timeout/not_printed/printed (32.977997ms)
+✔ manual rejection never produces a ticket (19.95858ms)
+✔ template filters free text and rejects mismatched SKUs (3.991361ms)
+✔ cancellation between attempts stops the kitchen job without another submission (0.636748ms)
+✔ hung mock returns unknown, queries receipt and does not blindly submit again (523.079506ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 904.224095
+openapi yaml parse ok
+contract files ok
+contract tests ok
+PASS independent passes, consent, channels, late and forged receipts, price recheck, unused refund
+PASS combined race, cross-store single payment and delivery, role isolation, event schemas
+PASS atomic reservation, sixth charged, release, refund caps, manual review and replay
+PASS rollback after verified receipt, outbox isolation, single compensation
+PASS consumed services never restored, precise expiry, new cycle, timeout compensation
+membership tests ok

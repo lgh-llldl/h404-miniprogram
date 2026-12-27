@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "H404 工作台登录",
+  "usingComponents": {
+    "brand-header": "/components/brand-header/index",
+    "status-tag": "/components/status-tag/index"
+  }
+}

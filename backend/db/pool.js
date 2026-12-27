@@ -1,6 +1,6 @@
 "use strict";
 
-const { Pool } = require("pg");
+const { localOnly } = require("./runtime");
 
 // PG01 仅在本机隔离库运行。连接串解析异常可能含凭据，不向 CLI 传递原始错误。
 function connection(env, test) {
@@ -43,6 +43,7 @@ function poolOptions(env) {
 }
 
 function createPool({ env = process.env, test = false, schema = "public" } = {}) {
+  localOnly(env);
   const config = connection(env, test);
   if (!config.user || !config.database || !config.password || !/^\d+$/.test(config.port)
     || Number(config.port) < 1 || Number(config.port) > 65535) {
@@ -57,6 +58,10 @@ function createPool({ env = process.env, test = false, schema = "public" } = {})
     throw new Error("UNSAFE_DATABASE_TARGET");
   }
 
+  if ((env.APP_ENV === "dev" && config.database !== "h404_pgtest_dev") ||
+      (env.APP_ENV === "test" && (config.database === "h404_pgtest_dev" || (!test && !deployed))) ||
+      (deployed && config.user !== "h404_a11")) throw Error("UNSAFE_DATABASE_TARGET");
+  const { Pool } = require("pg");
   const pool = new Pool({
     ...config,
     port: Number(config.port),

@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
-const { fixture, basket, buyer, merchant, admin, hot } = require("./a10_fixture");
+const { fixture, basket, buyer, merchant, admin, hot, TINY_PNG_B64 } = require("./a10_fixture");
 
 const trips = "/deliveries/trips";
 const owner = "run_demo_001";
@@ -86,15 +86,16 @@ async function firstPickup(ctx) {
   const { items: [open] } = await client(trips);
   assert.equal(open.status, "open");
   assert.equal(open.tasks[0].pendingStores.length, 2);
+  const { order_no: orderNo } = await db.one("SELECT order_no FROM orders WHERE id=$1", [orderId]);
   const partial = await client(path + "/pickup", {
-    merchantOrderId: first.merchantOrderId, pickupCode: stores[0].pickup_code,
+    merchantOrderId: first.merchantOrderId, orderNo,
   });
   assert.equal(partial.status, "assigned");
   // Only the test oracle retains expected IDs. No client or token survives this phase.
   return {
     tripId, channel: hot, status: "locked", orderCount: 1, rewardFen: 150,
     tasks: [{
-      taskId: available.taskId, orderId, status: "assigned",
+      taskId: available.taskId, orderId, orderNo, status: "assigned",
       pickedStores: [{ ...first, pickupStatus: "picked_up" }], pendingStores: [second],
     }],
   };
@@ -133,13 +134,18 @@ async function prepareTripRecovery(t) {
     );
     assert.deepEqual(await payable(), []);
     const shop = await api("mock-merchant-" + pending.merchantId, "/merchant/orders");
-    const { pickupCode } = shop.items.find(m => m.merchantOrderId === pending.merchantOrderId);
+    const { orderNo } = shop.items.find(m => m.merchantOrderId === pending.merchantOrderId);
     const pickup = await client(path + "/pickup", {
-      merchantOrderId: pending.merchantOrderId, pickupCode,
+      merchantOrderId: pending.merchantOrderId, orderNo,
     });
     assert.equal(pickup.status, "picked_up");
+    const uploaded = await client("/uploads/delivery-proof", {
+      taskId: task.taskId,
+      contentType: "image/png",
+      dataBase64: TINY_PNG_B64,
+    });
     const finish = path + "/items/" + pending.itemId + "/complete";
-    const body = { deliveryCode: codes.get(task.orderId) };
+    const body = { proofPhotoUrl: uploaded.proofPhotoUrl };
     const done = await client(finish, body, 200, "recovery-finish");
     assert.equal(done.status, "delivered");
     const onePosting = [{

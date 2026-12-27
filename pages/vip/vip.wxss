@@ -43,3 +43,4 @@
 .balance { margin-top: 20rpx; text-align: center; padding: 18rpx; background: #fff6e6; color: #865520; border-radius: 18rpx; font-weight: 700; }
 .terms { margin-top: 38rpx; padding-top: 26rpx; border-top: 1rpx solid #eee9e6; font-size: 23rpx; line-height: 1.85; color: #756e6a; }
 .terms text { display: inline-block; color: #9c552e; padding: 10rpx 0; }
+.terms-links { display: flex; flex-wrap: wrap; gap: 0 28rpx; }

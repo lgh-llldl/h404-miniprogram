@@ -12,12 +12,16 @@
     "pages/address/address",
     "pages/checkout/checkout",
     "pages/order-detail/order-detail",
+    "pages/messages/messages",
     "pages/coupons/coupons",
     "pages/error404/error404",
     "pages/remark/remark",
     "pages/captain/captain",
     "pages/packaging/packaging",
-    "pages/forum/forum"
+    "pages/forum/forum",
+    "pages/privacy/privacy",
+    "pages/vip-agreement/vip-agreement",
+    "pages/compliance/compliance"
   ],
   "window": {
     "navigationBarTitleText": "H404",

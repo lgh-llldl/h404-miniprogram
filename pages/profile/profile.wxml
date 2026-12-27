@@ -35,6 +35,10 @@
       <image class="shortcut-icon" src="/assets/profile/orders.png" mode="aspectFit" />
       我的订单
     </view>
+    <view class="shortcut" bindtap="goMessages">
+      <image class="shortcut-icon" src="/assets/profile/support.png" mode="aspectFit" />
+      消息<text wx:if="{{unreadMessages}}" style="color:#e10613;font-weight:700;">({{unreadMessages}})</text>
+    </view>
     <view class="shortcut" bindtap="goCoupons">
       <image class="shortcut-icon" src="/assets/profile/wallet.png" mode="aspectFit" />
       卡包
@@ -47,5 +51,12 @@
       <image class="shortcut-icon" src="/assets/profile/faq.png" mode="aspectFit" />
       常见问题
     </view>
+  </view>
+
+  <view class="section-title">协议与资质</view>
+  <view class="legal-links">
+    <view class="legal-link" bindtap="goPrivacy"><text>隐私政策</text><text class="legal-ar">›</text></view>
+    <view class="legal-link" bindtap="goVipAgreement"><text>会员服务协议与退款规则</text><text class="legal-ar">›</text></view>
+    <view class="legal-link" bindtap="goCompliance"><text>主体资质与投诉</text><text class="legal-ar">›</text></view>
   </view>
 </view>

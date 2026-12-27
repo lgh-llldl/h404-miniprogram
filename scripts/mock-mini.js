@@ -13,8 +13,12 @@ async function run(test) {
   global.App = config => { app = config; };
   global.getApp = () => app;
   global.wx = {
+    getAccountInfoSync: () => ({ miniProgram: { envVersion: "develop" } }),
+    login({ success }) { if (success) success({ code: "customer" }); },
     getStorageSync: k => structuredClone(storage[k]),
     setStorageSync(k, v) { storage[k] = structuredClone(v); },
+    removeStorageSync(k) { delete storage[k]; },
+    clearStorageSync() { Object.keys(storage).forEach(k => delete storage[k]); },
     navigateTo({ url }) { routes.push(url); },
     redirectTo({ url }) { routes.push(url); },
     navigateBack() { routes.pop(); },

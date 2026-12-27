@@ -68,7 +68,7 @@ test("PG01-01 先复现 0001 重派冲突，再带取消历史升级，重派后
     { code: "23505", constraint: "delivery_tasks_one_active_per_order" });
   const before = await db.many("SELECT * FROM delivery_items ORDER BY id");
   assert.equal(before.length, 2);
-  assert.deepEqual(before[1], { ...history, version: 1 });
+  assert.deepEqual(before[1], { ...history, version: 1, delivery_proof_url: null, delivery_proof_uploaded_at: null });
   assert.ok((await migrate(pool)).every(x => x.status === "applied"));
   assert.deepEqual(await db.many("SELECT * FROM delivery_items ORDER BY id"), before);
 });
@@ -135,7 +135,7 @@ test("PG01-03 main 0002 拒绝同一业务单重复未关闭支付，合并迁�
   await openAttempts(db);
   const before = await db.many("SELECT * FROM payments ORDER BY id");
   await assert.rejects(migrate(pool), { code: "23505", constraint: "payments_one_order_charge" });
-  assert.deepEqual((await status(pool)).map(x => x.status), ["applied", ...Array(20).fill("pending")]);
+  assert.deepEqual((await status(pool)).map(x => x.status), ["applied", ...Array(24).fill("pending")]);
   assert.deepEqual(await db.many("SELECT * FROM payments ORDER BY id"), before);
   assert.deepEqual(await db.one(`SELECT to_regclass('delivery_items_merchant_order_id_key') IS NOT NULL AS original,
     to_regclass('payments_one_succeeded_order_idx') IS NULL AS rolled_back`), { original: true, rolled_back: true });

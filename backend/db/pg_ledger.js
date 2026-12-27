@@ -1,6 +1,7 @@
 "use strict";
 const { fail } = require("../mock/lib/quote");
 const { lockMerchantActor } = require("./pg_auth");
+const { enforceAdminSeparation, recordDeniedAudit } = require("./admin_rbac");
 
 function validate(ok) {
   if (!ok) fail("VALIDATION_ERROR", "财务参数无效", 400);
@@ -277,9 +278,23 @@ async function modify(tx, actor, action, b, requestId) {
 
 module.exports =
   ({ db, beginIdempotency, finishIdempotency, envelope, handler }) =>
-  (auth, token, action, q, b, key, hash, requestId, post) =>
-    db.withTransaction(async (tx) => {
-      const authorize = () => lockMerchantActor(tx, auth, token);
+  async (auth, token, action, q, b, key, hash, requestId, post) => {
+    try {
+      return await db.withTransaction(async (tx) => {
+      const authorize = async () => {
+        await lockMerchantActor(tx, auth, token);
+        if (auth.role === "admin") {
+          const actionKey = handler
+            ? (post ? "management:" + action : "management:read")
+            : (post ? "finance:" + action : "finance:read");
+          enforceAdminSeparation({
+            auth,
+            actionKey,
+            businessId: b?.id || b?.sheetId || b?.tripId || b?.skuId || action,
+            requestId,
+          });
+        }
+      };
       if (post) {
         validate(key?.length >= 8 && auth.role === "admin");
         const replay = await beginIdempotency(
@@ -298,4 +313,9 @@ module.exports =
       const body = envelope("OK", "成功", data, requestId);
       if (post) await finishIdempotency(tx, auth.userId, key, 200, body);
       return { status: 200, body };
-    });
+      });
+    } catch (err) {
+      await recordDeniedAudit(db, err);
+      throw err;
+    }
+  };

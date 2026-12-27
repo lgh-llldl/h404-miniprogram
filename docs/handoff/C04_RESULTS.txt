@@ -1,0 +1,95 @@
+C04 notification readiness raw results
+branch: feat/c04-notification-readiness
+baseline: feat/c03-payment-readiness 4d59fb29f5ad52f9736071f824596f005f26a267
+code commit: 1e97c0a
+node: v24.24.0
+pg: 8.23.1
+pg_ctl: PostgreSQL 17.12 (Debian 17.12-0+deb13u1)
+isolated_pg: 127.0.0.1:55495 databases h404_pgtest_c04 + h404_pgtest_b031 (SCRAM-SHA-256, non-superuser c04_test)
+H404_LIVE_PAYMENT_ENABLED=0 H404_PAYMENT_PROVIDER=mock
+datetime_zone: UTC+8
+migrations: 0001_init .. 0022_payment_callback_audit (22, unchanged, no 0023)
+
+=== backend/db npm test ===
+tests 289
+pass 289
+fail 0
+skipped 0
+exit 0
+
+=== B03-1 first-order ===
+tests 4
+pass 4
+fail 0
+skipped 0
+exit 0
+
+=== C02 integrated ===
+tests 5
+pass 5
+fail 0
+skipped 0
+exit 0
+
+=== C04 PG suite (backend/b-integration/c04-notify.test.js) ===
+tests 5
+pass 5
+fail 0
+skipped 0
+exit 0
+
+=== workbench ===
+tests 13
+pass 13
+fail 0
+skipped 0
+exit 0
+
+=== b-notify core ===
+tests 33
+pass 33
+fail 0
+skipped 0
+exit 0
+
+=== b-notify printer ===
+tests 9
+pass 9
+fail 0
+skipped 0
+exit 0
+
+=== C04 Mock suite (backend/b-notify/tests/c04_notify.test.js) ===
+tests 11
+pass 11
+fail 0
+skipped 0
+exit 0
+
+=== mock validate_contracts ===
+first attempt: exit 1, ModuleNotFoundError: No module named 'yaml' (system python lacks PyYAML)
+rerun with PYTHONPATH=/tmp/h404-c02-pg/pyyaml/extract/usr/lib/python3/dist-packages:
+openapi yaml parse ok
+contract files ok
+exit 0
+
+=== mock contract ===
+contract tests ok
+exit 0
+
+=== mock membership ===
+membership tests ok
+exit 0
+
+=== B04-1 preview ===
+node backend/b-notify/tests/preview.js | cmp - docs/handoff/B04-1_PREVIEW.html : identical
+
+node:test total: 289+4+5+5+13+33+9+11 = 369 pass, 0 fail, 0 skipped
+
+=== environment distinction ===
+Mock WeCom / subscription / cloud print / phone: yes
+真实本地隔离 PG 17.12: yes
+真实企微 / 订阅消息 / 打印机 / 电话: 未验证
+真实云端与真机: 未验证
+PROD_LOCKED: intact
+GitHub: not pushed

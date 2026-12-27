@@ -22,12 +22,16 @@ function main() {
   if (!yaml.includes("openapi: 3.1.0")) fail("OpenAPI version must be 3.1.0");
   [
     "/api/v1/auth/wechat",
+    "/api/v1/auth/me",
+    "/api/v1/auth/logout",
     "/api/v1/checkout/quote",
     "/api/v1/orders",
     "/api/v1/merchant/settings/accept-mode",
     "/api/v1/deliveries/{id}/claim",
     "/api/v1/admin/orders",
     "/api/v1/events/outbox",
+    "/api/v1/orders/{id}/after-sales",
+    "AFTER_SALES_EXISTS",
     "Idempotency-Key",
     "MIN_SUBTOTAL_NOT_MET",
     "DELIVERY_ALREADY_CLAIMED",
