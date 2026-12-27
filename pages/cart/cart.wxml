@@ -15,7 +15,7 @@
       <view class="promo-s" wx:else>当面交 · 封口贴 · 分装保脆 · 楼栋内配送 ¥0</view>
       <view class="promo-row">
         <text bindtap="goMenu">再去加点</text>
-        <text class="promo-clear" bindtap="clearCart">清空</text>
+        <text class="promo-clear" aria-role="button" aria-label="清空购物袋" bindtap="clearCart">清空</text>
       </view>
     </view>
     <view class="closed" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
@@ -35,7 +35,7 @@
         <view class="bag-label">合计</view>
         <view class="total">¥{{total}}</view>
       </view>
-      <view class="btn-order bag-go {{shopOpen ? '' : 'off'}}" bindtap="checkout">{{shopOpen ? '去结算' : '厨房打烊'}}</view>
+      <view class="btn-order bag-go {{shopOpen ? '' : 'off'}}" aria-role="button" aria-label="{{shopOpen ? (needBed ? '选择床位后结算' : '去结算') : '厨房打烊'}}" bindtap="checkout">{{shopOpen ? '去结算' : '厨房打烊'}}</view>
     </view>
   </block>
 </view>

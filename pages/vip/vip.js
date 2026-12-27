@@ -10,7 +10,7 @@ Page({
     const plan = query.channel === "convenience" ? plans.convenience : plans.hot_food;
     this.setData({ plan, ...vip.identity() });
   },
-  onShow() { this._hidden = false; return this.refresh(); },
+  onShow() { this._opening = false; this._hidden = false; return this.refresh(); },
   onHide() { this._hidden = true; clearTimeout(this._timer); },
   onUnload() { this._closed = true; clearTimeout(this._timer); },
   async refresh() {
@@ -33,13 +33,14 @@ Page({
         if (m.status === "refund_pending") row.waiting = "售后审核中";
         states[m.channel] = row;
       });
-      this.setData({ active, states, current: states[this.data.plan.channel], loading: false });
+      if (this.data.tabs.some(tab => !states[tab.channel])) throw new Error("会员状态不完整，请重试");
+      this.setData({ active, states, current: states[this.data.plan.channel], loading: false, loaded: true });
       if (res.items.some(m => m.status === "pending_payment")) delay = Math.min(delay, 60000);
       if (!this._hidden && delay !== Infinity) {
         this._timer = setTimeout(() => this.refresh(), Math.max(1000, Math.min(3600000, delay + 100)));
       }
     } catch (e) {
-      if (seq === this._seq) this.setData({ loading: false, error: e.message, active: [], states: {}, current: {} });
+      if (!this._closed && seq === this._seq) this.setData({ loading: false, loaded: false, error: e.message || "查询失败，请重试", active: [], states: {}, current: {} });
     }
   },
   select(e) {
@@ -51,9 +52,15 @@ Page({
   openCompliance() { wx.navigateTo({ url: "/pages/compliance/compliance" }); },
   openConfirm() {
     const { loading, error, current, plan } = this.data;
+    if (loading || this._opening) return;
     if (error) return this.refresh();
-    if (current.waiting) return wx.switchTab({ url: "/pages/orders/orders" });
-    if (loading || current.active || !current.channel) return;
-    wx.navigateTo({ url: "/pages/vip-confirm/vip-confirm?channel=" + plan.channel });
+    if (!current.waiting && (current.active || !current.channel)) return;
+    this._opening = true;
+    const fail = () => {
+      this._opening = false;
+      wx.showToast({ title: "打开失败，请重试", icon: "none" });
+    };
+    if (current.waiting) return wx.switchTab({ url: "/pages/orders/orders", fail });
+    wx.navigateTo({ url: "/pages/vip-confirm/vip-confirm?channel=" + plan.channel, fail });
   }
 });

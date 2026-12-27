@@ -78,10 +78,15 @@ Page({
     return this.refreshQuote();
   },
   async refreshQuote() {
+    const seq = this._etaSeq = (this._etaSeq || 0) + 1;
     await requestQuote.call(this);
+    if (seq !== this._etaSeq || this.data.readyKind !== "ready") return;
     this.setData({ etaText: deliveryEtaText(this.data.quote) });
   },
-  onUnload() { this._request = null; },
+  onUnload() { this._request = null; this._etaSeq = -1; },
+  retryQuote() {
+    if (!this.data.loading && this.data.error) return this.refreshQuote();
+  },
   togglePass() {
     if (this._payLock || this._attempt || !this.data.quote || this.data.quote.memberActive) return;
     this.setData({ buyPass: !this.data.buyPass, agreed: false, dismissed: false });
@@ -152,7 +157,7 @@ Page({
       return this.doPay();
     }
     const { loading, error, quote, agreed, count, payTotal, cart } = this.data;
-    if (error) return this.refreshQuote();
+    if (error) return this.retryQuote();
     if (loading || !quote) return;
     if (!quote.eligible) return wx.showToast({ title: "未达起送金额，请加购商品或选择月卡", icon: "none" });
     if (quote.buyPass && !agreed) {

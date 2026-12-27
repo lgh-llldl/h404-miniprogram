@@ -12,24 +12,27 @@
     <view class="tabs">
       <view class="tab {{filter==='all'?'on':''}}" data-f="all" bindtap="setFilter">
         <view class="tab-t">全部</view>
-        <view class="tab-n">{{counts.all}}</view>
+        <view class="tab-n">{{(loadError || vipError) || (loading && !orders.length) ? '—' : counts.all}}</view>
       </view>
       <view class="tab {{filter==='active'?'on':''}}" data-f="active" bindtap="setFilter">
         <view class="tab-t">进行中</view>
-        <view class="tab-n">{{counts.active}}</view>
+        <view class="tab-n">{{(loadError) || (loading && !orders.length) ? '—' : counts.active}}</view>
       </view>
       <view class="tab {{filter==='done'?'on':''}}" data-f="done" bindtap="setFilter">
         <view class="tab-t">已送达</view>
-        <view class="tab-n">{{counts.done}}</view>
+        <view class="tab-n">{{(loadError) || (loading && !orders.length) ? '—' : counts.done}}</view>
       </view>
       <view class="tab {{filter==='membership'?'on':''}}" data-f="membership" bindtap="setFilter">
         <view class="tab-t">会员</view>
-        <view class="tab-n">{{counts.membership}}</view>
+        <view class="tab-n">{{(vipError) || (loading && !orders.length) ? '—' : counts.membership}}</view>
       </view>
     </view>
   </view>
 
-  <view wx:if="{{filter==='membership' && vipError}}" class="panel" bindtap="onShow">{{vipError}} · 重试</view>
+  <view wx:if="{{loading && !list.length}}" class="panel">正在同步订单…</view>
+  <view wx:elif="{{!loading && ((filter !== 'membership' && loadError) || ((filter === 'all' || filter === 'membership') && vipError))}}" class="panel" aria-role="button" bindtap="onShow">
+    {{filter === 'membership' ? vipError : filter === 'all' && loadError && vipError ? '订单未同步' : loadError || vipError}} · 点击重试
+  </view>
   <view class="panel empty" wx:elif="{{filter==='membership' && !list.length}}">
     <view class="empty-title">暂无会员订单</view><view class="go" bindtap="openVip">查看月卡</view>
   </view>
@@ -45,7 +48,7 @@
       <view class="pass-line"><text>H404 · 会员订单</text><text>{{item.phrase}}</text></view>
       <view class="quiet">{{item.timeText}} · {{item.orderId ? '随商品合并支付' : '单独开通'}}</view>
       <view class="pass-line"><text>{{item.name}}</text><text>¥{{item.total}}</text></view>
-      <view wx:if="{{item.paymentStatus==='unpaid'}}" class="cancel-pass" data-id="{{item.id}}" catchtap="cancelPass">取消待付款</view>
+      <view wx:if="{{item.paymentStatus==='unpaid'}}" class="cancel-pass" data-id="{{item.id}}" aria-role="button" catchtap="cancelPass">{{cancelling === item.id ? '处理中…' : '取消待付款'}}</view>
     </view>
     <template wx:else is="OrderCard" data="{{order:item}}"/>
   </block>

@@ -1,4 +1,5 @@
 {
+  "enablePullDownRefresh": true,
   "navigationStyle": "custom",
   "navigationBarTitleText": "订单",
   "navigationBarBackgroundColor": "#FFFFFF",
