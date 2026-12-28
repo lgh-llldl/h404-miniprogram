@@ -57,7 +57,13 @@ Page({
     this.setData({ titleTop: capsule.top, titleHeight: capsule.height });
   },
   showPrize() {
-    wx.navigateTo({ url: "/pages/coupons/coupons" });
+    const lot = wx.getStorageSync("h404_lot");
+    wx.showModal({
+      title: "我的奖品",
+      content: lot && lot.result ? "本机最近一次抽奖 " + lot.day + "\n" + lot.result : "本机暂无抽奖记录",
+      confirmText: "查看卡券", cancelText: "关闭",
+      success: res => { if (res.confirm) wx.navigateTo({ url: "/pages/coupons/coupons" }); }
+    });
   },
   showRules() {
     wx.showModal({

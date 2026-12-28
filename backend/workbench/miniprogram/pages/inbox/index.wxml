@@ -1,8 +1,5 @@
 <view class="inbox">
 <input class="search" placeholder="搜索消息或订单号" aria-label="搜索消息" bindinput="search" value="{{query}}"/>
-<navigator wx:if="{{!staff && !query}}" url="/pages/messages/messages" class="row">
- <view class="avatar noticeIcon"></view><view class="body">订单通知<view class="sub">{{note.text || '查看配送通知与送达照片'}}</view></view><view class="meta">{{note.when}}<view wx:if="{{note.count}}" class="dot">{{note.count}}</view></view>
-</navigator>
 <view wx:if="{{older}}" class="hint" bindtap="newest" aria-role="button">正在查看历史会话 · 返回最新</view>
 <block wx:for="{{groups}}" wx:key="id" wx:for-item="g">
 <view wx:if="{{!query || g.items.length}}" class="row" bindtap="toggle" data-id="{{g.id}}" aria-role="button" aria-expanded="{{group===g.id}}">
@@ -19,7 +16,7 @@
 </view>
 </block>
 <view wx:if="{{loading}}" class="hint">同步中…</view>
-<view wx:elif="{{error}}" class="hint" bindtap="refresh">{{error}} · 刷新</view>
+<view wx:elif="{{error}}" class="hint" bindtap="retryList" aria-role="button">{{error}} · {{ended?'返回登录页':'刷新'}}</view>
 <view wx:elif="{{!matches}}" class="hint">{{query?'未找到匹配的订单消息':'暂无订单私信'}}</view>
 <button hover-class="none" wx:if="{{cursor}}" bindtap="more" loading="{{loading}}">更多会话</button>
 </view>

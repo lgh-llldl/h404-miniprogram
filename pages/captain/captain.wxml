@@ -14,18 +14,7 @@
     </view>
   </view>
   <view class="card form">
-    <view class="h">报名信息</view>
-    <view class="label">楼栋</view>
-    <view class="chips">
-      <view class="chip {{dormIndex===index?'on':''}}" wx:for="{{dorms}}" wx:key="*this" data-index="{{index}}" bindtap="pick">{{item}}</view>
-    </view>
-    <view class="label">寝室和床位</view>
-    <input class="field" placeholder="如 312 · 上铺A" value="{{bed}}" bindinput="onBed"/>
-    <view class="label">手机（班长联系，不发到群里）</view>
-    <input class="field" type="number" maxlength="11" value="{{phone}}" bindinput="onPhone"/>
-    <view class="label">一句话为什么适合</view>
-    <textarea class="area" maxlength="80" value="{{why}}" bindinput="onWhy"/>
-    <view class="btn-primary form-btn" bindtap="submit">提交意向</view>
+    <view class="h">线上报名暂未开放</view>
+    <view class="btn-primary form-btn" aria-role="button" bindtap="submit">查看报名说明</view>
   </view>
-  <view class="muted tip">提交后班长会联系你。</view>
 </view>
