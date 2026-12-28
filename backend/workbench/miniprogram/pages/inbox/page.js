@@ -23,7 +23,7 @@ Page({
     this.id=q.threadId
     this.source=staff && !this.id && q.orderId && roles[q.role]?q:null
     const detail=!!(this.id||this.source)
-    this.setData({detail,thread:this.source?{shown:q.orderNo||q.orderId,name:'顾客',business:roles[q.role],state:'仅限本单',canReply:true}:null})
+    this.setData({detail,thread:this.source?{businessDate:q.businessDate||'',shown:q.orderNo||q.orderId,name:'顾客',business:roles[q.role],state:'仅限本单',canReply:true}:null})
     if(detail) wx.setNavigationBarTitle({title:'订单消息'})
   },
   onShow(){
@@ -37,6 +37,7 @@ Page({
   onHide(){this.hidden=true},
   onUnload(){this.closed=true;this.stop?.();this.attempt=null},
   invalidate(){
+    this.loadToken=null
     this.stop?.()
     this.attempt=null
     this.read=null
@@ -53,6 +54,7 @@ Page({
   more(){if(this.data.cursor)return this.refresh(true)},
   async refresh(more=false){
     if(this.closed||this.data.loading||this.data.sending)return
+    const token=this.loadToken={}
     this.setData({loading:true,error:''})
     try{
       if(!this.session){
@@ -61,14 +63,14 @@ Page({
         this.stop=this.session.watch?.(()=>this.invalidate())
       }
       if(!this.valid()||this.source)return
-      if(this.id && !more)this.setData({anchor:''})
+      if(this.id && more!==true)this.setData({anchor:''})
       const cursor=more===true?this.data.cursor:''
       const base=this.id?'/order-threads/'+enc(this.id):'/order-threads'
       if(!staff&&!this.id&&!cursor){
         const session=this.session
         session.request('/messages').then(r=>{
-          if(this.session===session&&this.valid())this.setData({note:{count:r.unreadCount,text:r.items?.[0]?.content||'暂无通知',when:time(r.items?.[0]?.createdAt)}})
-        }).catch(()=>{if(this.session===session&&this.valid())this.setData({note:{text:'点此查看通知'}})})
+          if(this.loadToken===token&&this.valid())this.setData({note:{count:r.unreadCount,text:r.items?.[0]?.content||'暂无通知',when:time(r.items?.[0]?.createdAt)}})
+        }).catch(()=>{if(this.loadToken===token&&this.valid())this.setData({note:{text:'点此查看通知'}})})
       }
       const activeSession=this.session
       const r=await activeSession.request(base+(this.id?'/messages':'')+(cursor?'?'+(this.id?'before':'cursor')+'='+enc(cursor):''))
@@ -89,8 +91,8 @@ Page({
         this.setData({rows,cursor:r.nextCursor})
         this.filter()
       }
-    }catch(e){this.failure(e)}
-    finally{if(!this.closed)this.setData({loading:false})}
+    }catch(e){if(this.loadToken===token)this.failure(e)}
+    finally{if(!this.closed&&this.loadToken===token)this.setData({loading:false})}
   },
   failure(e){
     if(this.closed||this.session&&!this.valid())return
@@ -114,8 +116,9 @@ Page({
   open(e){
     if(!this.valid()||this.opening)return
     const id=e.currentTarget.dataset.id
+    if(!id)return
     this.opening=true
-    wx.navigateTo({url:id?'/pages/inbox/detail?threadId='+enc(id):'/pages/messages/messages',complete:()=>{this.opening=false}})
+    wx.navigateTo({url:'/pages/inbox/detail?threadId='+enc(id),complete:()=>{this.opening=false}})
   },
   order(){
     if(!this.valid())return

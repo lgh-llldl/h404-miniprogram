@@ -87,7 +87,7 @@ function mapTrip(row) {
     status: row.status, statusLabel: labels[row.status] || '待核实',
     count: row.orderCount, reward: format.formatCurrencyFen(row.rewardFen),
     tasks: row.tasks.map(t => ({
-      taskId: t.taskId, orderId: t.orderId, messageNo: t.displayOrderNo || t.orderNo || '', orderNo: t.orderNo || '', tripId: row.tripId,
+      taskId: t.taskId, orderId: t.orderId, businessDate: t.businessDate || '', messageNo: t.displayOrderNo || t.orderNo || '', orderNo: t.orderNo || '', tripId: row.tripId,
       status: t.status, label: labels[t.status] || '待核实',
       active: ['assigned', 'picked_up', 'delivering'].includes(t.status),
       pickedStores: t.pickedStores.map(store), pendingStores: t.pendingStores.map(store)
@@ -345,7 +345,7 @@ Page({
       if (!this.current(seq)) return;
       this.setData({ busy: false });
       this.resetSlides();
-      await this.refresh('已按订单号 ' + ono + ' 确认取餐');
+      await this.refresh('已按订单号 ' + (task.messageNo || ono) + ' 确认取餐');
     } catch (err) {
       if (!this.current(seq)) return;
       this.resetSlides();

@@ -25,6 +25,8 @@ function mapMessage(row) {
   return {
     messageId: row.messageId,
     orderId: row.orderId || "",
+    displayOrderNo: row.displayOrderNo ?? null,
+    businessDate: row.businessDate || "",
     orderNo: row.orderNo || "",
     type: row.type || "order_delivered",
     title: row.title || "跑腿配送通知",
