@@ -1,8 +1,8 @@
 <view class="warm warm-root">
 <block wx:if="{{order}}">
   <view class="hero od-hero">
-    <view class="hero-kicker">订单号</view>
-    <view class="cred">{{order.orderNo || order.id}}</view>
+    <view class="hero-kicker">订单号 {{order.businessDate}}</view>
+    <view class="cred">{{order.displayOrderNo || order.orderNo || order.id}}</view>
     <view class="od-status">{{phrase || order.statusText}}</view>
     <view class="od-sub">{{addressText}}</view>
     <view class="od-sub" wx:if="{{timeText}}">下单 {{timeText}}</view>

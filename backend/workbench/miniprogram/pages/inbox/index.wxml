@@ -6,7 +6,7 @@
 <block wx:for="{{groups}}" wx:key="id" wx:for-item="g">
 <view wx:if="{{!query || g.items.length}}" class="row" bindtap="toggle" data-id="{{g.id}}" aria-role="button" aria-expanded="{{group===g.id}}">
  <view class="avatar {{g.id}}"></view>
- <view class="body">{{g.name}}<view class="sub">{{g.last.lastText || '暂无会话'}}</view><text class="tag" wx:if="{{g.last}}">{{g.id==='runner'?g.last.business+' · ':''}}订单 {{g.last.shown}}</text></view>
+ <view class="body">{{g.name}}<view class="sub">{{g.last.lastText || '暂无会话'}}</view><text class="tag" wx:if="{{g.last}}">{{g.id==='runner'?g.last.business+' · ':''}}订单 {{g.last.shown}} {{g.last.businessDate}}</text></view>
  <view class="meta">{{g.last.when}}<view class="dot" wx:if="{{g.count}}">{{g.count}}</view></view>
 </view>
 <view wx:if="{{query || group===g.id}}">

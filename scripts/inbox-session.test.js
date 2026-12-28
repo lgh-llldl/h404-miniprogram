@@ -58,3 +58,13 @@ test('lost send retries with same key, edits receive fresh key, no invented bubb
   assert.equal(p.data.messages.length,0)
   assert.equal(p.data.draft,'收到')
 })
+test('server number is presentation only and never replaces the order identity',()=>{
+  const {toPageOrder}=require('../utils/orderApi')
+  for(const number of ['000','036','499','500','523','999','1000','1500',null]){
+    const row=toPageOrder({orderId:'immutable',orderNo:'legacy-full-number',displayOrderNo:number,businessDate:'2026-06-01'})
+    assert.equal(row.id,'immutable')
+    assert.equal(row.orderNo,'legacy-full-number')
+    assert.equal(row.displayOrderNo,number)
+    assert.equal(row.businessDate,'2026-06-01')
+  }
+})

@@ -56,7 +56,7 @@ function mapOrder(order) {
   return {
     orderId: raw.orderId || '',
     merchantOrderId: displayValue(raw.merchantOrderId),
-    messageNo: raw.displayOrderNo || raw.orderNo || raw.orderId,
+    businessDate: raw.businessDate || '', messageNo: raw.displayOrderNo || raw.orderNo || raw.orderId,
     orderNo: displayValue(raw.orderNo || raw.orderId),
     canAccept: kitchenStatus === 'pending',
     canReady: kitchenStatus === 'accepted' || kitchenStatus === 'preparing',
@@ -299,7 +299,7 @@ Page({
     this.setData({ busy: true, orderError: '' });
     wx.showModal({
       title: actions[action],
-      content: action === 'reject' ? '' : '订单号 ' + order.orderNo,
+      content: action === 'reject' ? '' : '订单号 ' + order.messageNo + ' ' + order.businessDate,
       editable: action === 'reject',
       placeholderText: '请输入拒单原因，勿填个人信息',
       fail: () => { if (current()) this.setData({ busy: false, orderError: '请重新操作' }); },

@@ -115,6 +115,15 @@ test('Inbox Page handlers with loopback Mock, three staff roles and customer', a
     customerAuth.saveSession({token:customer,userId:'usr_customer_demo'})
     const list=await mount(false)
     assert.equal(list.data.rows.length,3)
+    if(process.env.H404_CHECK_DISPLAY==="1"){
+      assert.equal(row.displayOrderNo,"500")
+      assert.match(row.businessDate,/^\d{4}-\d{2}-\d{2}$/)
+      for(const t of list.data.rows){
+        assert.equal(t.shown,row.displayOrderNo)
+        assert.equal(t.businessDate,row.businessDate)
+        assert.equal(t.orderId,orderId)
+      }
+    }
     assert.equal(list.data.groups.find(g=>g.id==='runner').count,1)
     list.search({detail:{value:'取餐'}})
     assert.equal(list.data.matches,1)

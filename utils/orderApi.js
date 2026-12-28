@@ -48,6 +48,8 @@ function toPageOrder(api) {
   } : null;
   return {
     id: api.orderId,
+    displayOrderNo: api.displayOrderNo ?? null,
+    businessDate: api.businessDate || "",
     orderNo: api.orderNo || "",
     deliveryProofUrl: api.deliveryProofUrl || null,
     deliveryProofUploadedAt: api.deliveryProofUploadedAt || null,

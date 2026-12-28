@@ -23,7 +23,7 @@ Page({
     this.id=q.threadId
     this.source=staff && !this.id && q.orderId && roles[q.role]?q:null
     const detail=!!(this.id||this.source)
-    this.setData({detail,thread:this.source?{shown:q.orderNo||q.orderId,name:'顾客',business:roles[q.role],state:'仅限本单',canReply:true}:null})
+    this.setData({detail,thread:this.source?{businessDate:q.businessDate||'',shown:q.orderNo||q.orderId,name:'顾客',business:roles[q.role],state:'仅限本单',canReply:true}:null})
     if(detail) wx.setNavigationBarTitle({title:'订单消息'})
   },
   onShow(){

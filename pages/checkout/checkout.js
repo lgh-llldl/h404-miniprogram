@@ -212,7 +212,7 @@ Page({
         coupon: coupon ? coupon.title : "", couponOff: quote.discountFen / 100,
         total: yuan(quote.goodsTotalFen), paidTotal: yuan(quote.totalFen), bill: vip.bill(quote),
         passName: quote.buyPass ? this.data.plan.name : "", noodleQty: quote.noodleQty,
-        status: "paid", statusText: "已支付", createdAt: Date.now(), orderNo: result.orderNo || ""
+        status: "paid", statusText: "已支付", createdAt: Date.now(), displayOrderNo: result.displayOrderNo ?? null, businessDate: result.businessDate || "", orderNo: result.orderNo || ""
       };
       const orders = wx.getStorageSync("h404_orders") || [];
       wx.setStorageSync("h404_orders", [order, ...orders.filter(o => o.id !== order.id)]);
