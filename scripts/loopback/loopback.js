@@ -23,13 +23,40 @@ async function newPort(){
   await new Promise(r=>s.close(r));
   check(n!==5432&&n!==port,"端口冲突，请重试");return n;
 }
-async function start(bin,run){
+function bounded(p,ms){
+  let timer;
+  return Promise.race([p,new Promise((_,bad)=>{
+    timer=setTimeout(()=>bad(Object.assign(Error("timeout"),{code:"STAGE_TIMEOUT"})),ms);
+  })]).finally(()=>clearTimeout(timer));
+}
+function safeCode(e){
+  return /^[A-Z0-9_]{1,40}$/.test(e?.code||"")?e.code:"FAILED";
+}
+async function start(bin,run,cancelled){
+  const trace=(label)=>{
+    const line=new Date().toISOString()+" "+label;
+    console.log(line);
+    try{fs.appendFileSync(path.join(run,"progress.log"),line+"\n")}catch{}
+  };
+  async function stage(name,fn,ms=15000){
+    if(cancelled())throw Object.assign(Error("stop"),{code:"STOP_REQUESTED"});
+    trace(name+" BEGIN");
+    const before=Date.now();
+    try{
+      const result=await bounded(Promise.resolve().then(fn),ms);
+      trace(name+" OK "+(Date.now()-before)+"ms");
+      return result;
+    }catch(e){trace(name+" "+safeCode(e));throw e}
+  }
   const data=path.join(run,"pg"),pw=path.join(run,"pw"),owner=hex(32),password=hex(32);
-  const pgport=await newPort();
+  const pgport=await stage("PG_PORT",newPort);
+  trace("PG 127.0.0.1:"+pgport);
   const env={...process.env};
   for(const k in env)if(/^PG|^DATABASE_URL|^H404_/i.test(k))delete env[k];
   const pg=(file,args)=>execFileSync(path.join(bin,file+(win?".exe":"")),args,
-    {env,encoding:"utf8",stdio:["ignore","pipe","pipe"],windowsHide:true});
+    {env,encoding:"utf8",// A long-lived postmaster must not inherit a captured Node pipe.
+     stdio:file==="postgres"?["ignore","pipe","ignore"]:"ignore",
+     timeout:file==="initdb"?90000:file==="postgres"?5000:40000,windowsHide:true});
   check(/PostgreSQL\) 17\./.test(pg("postgres",["--version"])),"仅接受 PostgreSQL 17，请指定 PG_BIN");
   const base=root+"/container/backend/";
   require(base+"db/runtime").simulationOnly();
@@ -44,45 +71,66 @@ async function start(bin,run){
   const loopbackKey=hex(32);
   check(process.env.H404_MOCK_HOST==="127.0.0.1" && process.env.H404_DB_MODE==="postgres","LOCAL ONLY");
   let internal,front,pool,launched=false;
+  function running(){
+    try{pg("pg_ctl",["-D",data,"status"]);return true}
+    catch(e){if(e.status===3)return false;throw e}
+  }
   async function close(){
+    trace("STOP BEGIN");
+    try {
     for(const s of [front,internal])if(s?.listening){
-      await new Promise(resolve=>{s.close(resolve);s.closeAllConnections()});
-      await s.drained;
+      await bounded(new Promise(resolve=>{s.close(resolve);s.closeAllConnections()}),3000);
+      await bounded(s.drained,3000);
     }
-    if(pool)await pool.end();
-    if(launched)pg("pg_ctl",["-D",data,"-m","fast","-w","stop"]);
-    console.log("本轮 TEST 已停止。");
+    if(pool)await bounded(pool.end(),3000);
+    } finally {
+      if(launched){
+        try{
+          if(running())pg("pg_ctl",["-D",data,"-m","fast","-t","30","-w","stop"]);
+          check(!running()&&!fs.existsSync(path.join(data,"postmaster.pid")),"PG_STILL_ACTIVE");
+        }catch(e){
+          trace("STOP UNCONFIRMED "+safeCode(e));
+          fs.writeFileSync(path.join(run,"check-stop"),"Verify this PG directory manually.");
+          throw e;
+        }
+      }
+      trace("PG STOPPED");
+    }
+    trace("STOP OK");
   }
   try{
     fs.writeFileSync(pw,owner+"\n",{flag:"wx",mode:0o600});
-    try { pg("initdb",["-D",data,"-U","qa_owner","-E","UTF8","--locale=C","--auth=scram-sha-256","--pwfile="+pw]); }
+    try { await stage("INITDB",()=>pg("initdb",["-D",data,"-U","qa_owner","-E","UTF8","--locale=C","--auth=scram-sha-256","--pwfile="+pw]),95000); }
     finally {fs.unlinkSync(pw)}
     if(!win)fs.appendFileSync(path.join(data,"postgresql.conf"),"\nunix_socket_directories = ''\n");
-    pg("pg_ctl",["-D",data,"-l",path.join(run,"postgres.log"),"-o","-h 127.0.0.1 -p "+pgport+" -c jit=off","-w","start"]);
-    launched=true;
+    await stage("PG_START",()=>{
+      launched=true;
+      pg("pg_ctl",["-D",data,"-l",path.join(run,"postgres.log"),"-o","-h 127.0.0.1 -p "+pgport+" -c jit=off -c log_min_error_statement=panic","-t","30","-w","start"]);
+    },45000);
     const {Client}=require(base+"db/node_modules/pg");
-    const client=new Client({host:"127.0.0.1",port:pgport,user:"qa_owner",database:"postgres",password:owner,ssl:false});
-    await client.connect();
+    const client=new Client({host:"127.0.0.1",port:pgport,user:"qa_owner",database:"postgres",password:owner,ssl:false,connectionTimeoutMillis:6000,query_timeout:15000});
+    client.on("error",()=>trace("PG_CLIENT_ERROR"));
     try{
-      await client.query("CREATE ROLE qa_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '"+password+"'");
-      await client.query("CREATE DATABASE h404_pgtest_local OWNER qa_app TEMPLATE template0");
-    }finally{await client.end()}
+      await stage("PG_CONNECT",()=>client.connect(),8000);
+      await stage("ROLE",()=>client.query("CREATE ROLE qa_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '"+password+"'"));
+      await stage("DATABASE",()=>client.query("CREATE DATABASE h404_pgtest_local OWNER qa_app TEMPLATE template0"),20000);
+    }finally{await bounded(client.end(),3000)}
     process.env.H404_PG_TEST_DATABASE_URL="postgresql://qa_app:"+password+"@127.0.0.1:"+pgport+"/h404_pgtest_local";
     const schema="h404_pgtest_desktop";
     pool=require(base+"db/pool").createPool({test:true,schema});
-    await pool.query("CREATE SCHEMA h404_pgtest_desktop");
-    const migrations=await require(base+"db/migrate").migrate(pool);
+    await stage("SCHEMA",()=>pool.query("CREATE SCHEMA h404_pgtest_desktop"));
+    const migrations=await stage("MIGRATE_28",()=>require(base+"db/migrate").migrate(pool),60000);
     check(migrations.length===28,"迁移清单异常");
     const invites={},passwords={};
     const rows=[["qa_buyer","customer"],["qa_other","customer"],["qa_shop","merchant","mer_hot_a"],
-      ["qa_shop_b","merchant","mer_hot_b"],["qa_store","merchant","mer_conv"],["qa_runner","runner"]]
+      ["qa_shop_b","merchant","mer_hot_b"],["qa_store","merchant","mer_conv"],["qa_runner","runner"],["qa_admin","admin"]]
       .map(([id,role,scope])=>{
         invites[id]=hex(32);
         if(role!=="customer"){do passwords[id]=hex(16); while(new Set(passwords[id]).size<10)}
         return {id,role,scope,digest:createHash("sha256").update(invites[id]).digest("hex")};
       });
-    await require(base+"deploy/phone").provision(pool,rows,passwords);
-    internal=await require(base+"mock/server").start(0,{testSchema:schema,loopbackKey});
+    await stage("PROVISION",()=>require(base+"deploy/phone").provision(pool,rows,passwords),30000);
+    internal=await stage("INTERNAL_API",()=>require(base+"mock/server").start(0,{testSchema:schema,loopbackKey}));
     const persistence=require(base+"db/pg_orders").createOrderPersistence({db:require(base+"db/dal").createDal(pool)});
     front=require(base+"deploy/phone-gateway").gateway({loopbackKey,port:internal.address().port,rows,persistence,pool});
     check(internal.address().address==="127.0.0.1","API_NOT_LOCAL");
@@ -99,9 +147,8 @@ async function start(bin,run){
       handler(req,res);
     });
     front.maxConnections=12;
-    front.listen(port,"127.0.0.1");
-    await once(front,"listening");
-    check(front.address().address==="127.0.0.1" && await require(base+"deploy/probes").check(pool,"/readyz"),"LOCAL_NOT_READY");
+    await stage("GATEWAY_18112",()=>{front.listen(port,"127.0.0.1");return once(front,"listening")},5000);
+    check(front.address().address==="127.0.0.1" && await stage("READINESS",()=>require(base+"deploy/probes").check(pool,"/readyz")),"LOCAL_NOT_READY");
     console.log("仅限本机模拟器。PG",pgport,"内部 API",internal.address().port,"网关",port);
     for(const a of rows) console.log(a.id+" "+(a.scope||a.role)+(passwords[a.id]?" 密码 "+passwords[a.id]:"")+"\n授权码 "+invites[a.id]);
     return close;
@@ -109,7 +156,7 @@ async function start(bin,run){
 }
 const signal=path.join(root,"active.run");
 async function cli(){
-  check(win,"Windows only");
+  check(win||process.platform==="linux","PLATFORM");
   if(process.argv[2]==="stop"){
     check(fs.existsSync(signal),"没有本轮标记");
     fs.writeFileSync(signal,"STOP");console.log("已请求停止，请核对启动窗口");return;
@@ -117,7 +164,7 @@ async function cli(){
   check(process.argv[2]==="start"&&!fs.existsSync(signal),"需要 start 且无活动运行标记");
   check(!process.env.NODE_USE_ENV_PROXY && !process.execArgv.includes("--use-env-proxy"),"拒绝环境代理转发");
   const bin=process.env.PG_BIN||String.raw`C:\Users\li\Downloads\postgresql-17.12-4-windows-x64-binaries\pgsql\bin`;
-  check(path.isAbsolute(bin)&&fs.existsSync(path.join(bin,"initdb.exe")),"请设置 PG_BIN");
+  check(path.isAbsolute(bin)&&fs.existsSync(path.join(bin,win?"initdb.exe":"initdb")),"请设置 PG_BIN");
   const rl=createInterface({input:process.stdin,output:process.stdout});
   let appId;
   try { appId=(await rl.question("开发工具测试 AppID: ")).trim() } finally { rl.close() }
@@ -130,16 +177,16 @@ async function cli(){
   let stopping=false;
   process.on("SIGINT",()=>{stopping=true});
   try {
-    const close=await start(bin,run);
+    const close=await start(bin,run,()=>stopping||fs.readFileSync(signal,"utf8")!==run);
     try{
       console.log("保持窗口打开，运行 stop.cmd 结束。最长 3 小时。");
       const end=Date.now()+10800000;
       while(!stopping&&Date.now()<end&&fs.readFileSync(signal,"utf8")===run)
         await new Promise(r=>setTimeout(r,800));
     } finally {await close()}
-  } finally {fs.unlinkSync(signal)}
+  } finally {if(!fs.existsSync(path.join(run,"check-stop")))fs.unlinkSync(signal)}
 }
 if(require.main===module)cli().catch(e=>{
   console.error("LOCAL TEST 未完成",e.code||"请核对 PG_BIN、AppID、端口、隔离环境与进程状态");
-  process.exitCode=1;
+  process.exit(1);
 });
