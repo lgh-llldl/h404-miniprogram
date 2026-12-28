@@ -74,3 +74,24 @@ test("B1 auto-read authorization failure clears already published paths",async t
   const a=p.load();await tick();finish(0);finish(1);await a;
   assert.deepEqual(p.data.items,[]);preview(p,"tmp0");assert.equal(previews.length,0);
 });
+
+test("UX3 stale after-sale completion cannot clear another session's draft",async t=>{
+  const p=mount(t,"order-detail"); p.orderId="order";
+  orders.fetchOrderDetail=async()=>({status:"delivered",items:[],address:{}});
+  let finishRequest;
+  orders.submitAfterSales=()=>new Promise(resolve=>{finishRequest=resolve;});
+  wx.showToast=()=>assert.fail("stale toast");
+  await p.load();
+  p.onIssue({detail:{value:"A private"}});
+  await p.load();
+  assert.equal(p.data.issueText,"A private");
+  const request=p.reportMissing();
+  login("B");
+  assert.equal(p.data.issueText,"");
+  assert.equal(p.data.submitting,false);
+  assert.ok(!p._afterKey);
+  await p.load();
+  p.onIssue({detail:{value:"B draft"}});
+  finishRequest(); await request;
+  assert.equal(p.data.issueText,"B draft");
+});

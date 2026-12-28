@@ -2,13 +2,14 @@
 const auth = require("./auth");
 
 // Only the page instance owns the batch. Never put credentials into setData.
-function clear(page) {
+function clear(page, refreshing = false) {
   page._proofBatch?.stop();
   page._proofBatch = null;
   page._seq = (page._seq || 0) + 1;
   if (Array.isArray(page.data.items)) {
     page.setData({items:[], unreadCount:0, loading:false});
   } else {
+    if (!refreshing) page.resetIssue?.();
     page._order = null;
     page.setData({order:null, addressText:"", timeline:[], afterSales:[], unreadMessages:0});
   }
@@ -22,7 +23,10 @@ function current(page, batch) {
   return false;
 }
 async function begin(page) {
-  clear(page);
+  // Only a refresh in the same session may retain the after-sales draft.
+  // current() already clears a mismatched session.
+  if (!page._proofBatch) clear(page);
+  else if (current(page, page._proofBatch)) clear(page, true);
   const seq = page._seq;
   let s = auth.getSession();
   if ((!s || auth.isSessionExpired(s)) && typeof wx !== "undefined" && wx.login) {
