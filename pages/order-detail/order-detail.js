@@ -99,24 +99,35 @@ Page({
       });
     }
   },
-  onIssue(e) { this.setData({ issueText: e.detail.value }); },
+  resetIssue() {
+    this._submitLock = null;
+    this._afterKey = null;
+    this.setData({ issueText: "", submitting: false });
+  },
+  onIssue(e) {
+    if (!this.data.order || this._submitLock) return;
+    this.setData({ issueText: e.detail.value }); },
   async reportMissing() {
-    if (this._submitLock || this.data.submitting) return;
+    if (!this.data.order || !proofBatch.current(this,this._proofBatch) || this._submitLock || this.data.submitting) return;
     const text = (this.data.issueText || "").trim();
     if (!text) {
       wx.showToast({ title: fitToast("先写少了什么", "none"), icon: "none" });
       return;
     }
-    this._submitLock = true;
+    const request = {};
+    this._submitLock = request;
+    const active = () => this._submitLock === request && proofBatch.current(this,this._proofBatch);
     this.setData({ submitting: true });
     if (!this._afterKey) this._afterKey = "as-" + this.orderId + "-" + Date.now();
     try {
       await orderApi.submitAfterSales(this.orderId, text, this._afterKey);
+      if (!active()) return;
       this._afterKey = null;
       this.setData({ issueText: "" });
       wx.showToast({ title: fitToast("已记下，班长会看", "none"), icon: "none" });
       await this.load();
     } catch (err) {
+      if (!active()) return;
       if (err.code === "AFTER_SALES_EXISTS") {
         this._afterKey = null;
         wx.showToast({ title: fitToast("该单已有售后", "none"), icon: "none" });
@@ -125,8 +136,10 @@ Page({
         wx.showToast({ title: fitToast(err.message || "提交失败", "none"), icon: "none" });
       }
     } finally {
-      this._submitLock = false;
-      this.setData({ submitting: false });
+      if (this._submitLock === request) {
+        this._submitLock = null;
+        this.setData({ submitting: false });
+      }
     }
   },
   copyInvite() {

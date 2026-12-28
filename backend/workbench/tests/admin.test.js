@@ -208,3 +208,38 @@ test('scope denial retains the session, failed refresh blocks stale writes and r
   assert.equal(page.data.loadError, '');
   assert.equal(page.data.ready, true);
 });
+
+test('UX3 refund requires one fresh confirmation for the displayed amount', async t => {
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const posts=[], dialogs=[];
+  setupAdminWx(({method,path})=>{
+    if(method==='POST') { posts.push(path); return response({}); }
+    return response({items:path.endsWith('/refunds')?[{id:'rf_1',amount_fen:1600,status:'pending'}]:[]});
+  });
+  wx.showModal=o=>dialogs.push(o);
+  const page=openPage('/pages/admin/after-sales/index');
+  await until(()=>page.data.ready);
+  page.onReasonInput({detail:{value:'已核实'}});
+  const tap={currentTarget:{dataset:{refundId:'rf_1'}}};
+  const first=page.onApproveRefund(tap);
+  await page.onApproveRefund(tap);
+  assert.equal(posts.length,0);
+  assert.equal(dialogs.length,1);
+  assert.match(dialogs[0].content,/rf_1/);
+  assert.match(dialogs[0].content,/16/);
+  dialogs.shift().success({cancel:true}); await first;
+  const reject=page.onRejectRefund(tap);
+  dialogs.shift().fail(); await reject;
+  const stale=page.onRejectRefund(tap);
+  await page.loadData();
+  dialogs.shift().success({confirm:true}); await stale;
+  assert.equal(posts.length,0);
+  const ok=page.onApproveRefund(tap);
+  dialogs.shift().success({confirm:true}); await ok;
+  assert.equal(posts.length,1);
+  await until(()=>!page.data.loading);
+  const expired=page.onRejectRefund(tap);
+  manager.clearLocalSession();
+  dialogs.shift().success({confirm:true}); await expired;
+  assert.equal(posts.length,1);
+});

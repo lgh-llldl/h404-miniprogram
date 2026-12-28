@@ -9,7 +9,7 @@
   <view class="section">
     <view class="form-field">
       <text class="form-label">处理/审批说明（必填，写入服务端审计）</text>
-      <input class="form-input" value="{{reasonInput}}" placeholder="例如：核实少餐情况，已协商退款/补送" bindinput="onReasonInput" />
+      <input cursor-spacing="24" aria-label="售后处理或退款审批原因" class="form-input" value="{{reasonInput}}" placeholder="例如：核实少餐情况，已协商退款/补送" bindinput="onReasonInput" />
     </view>
     <view class="btn btn--secondary btn--small" aria-role="button" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新列表'}}</view>
   </view>

@@ -106,7 +106,30 @@ Page({
     });
   },
 
-  onApproveRefund: function (event) {
+  confirmRefund: async function (ds, reason, approve) {
+    const seq = this._loadSeq;
+    const row = this.data.refunds.find(r => r.id === ds.refundId && r.canReview);
+    if (!row || this._confirming || !wx.showModal) return false;
+    const amount = approve && ds.refundFen != null && ds.refundFen !== ''
+      ? Number(ds.refundFen) : Number(row.amount_fen);
+    if (row.amount_fen == null || !Number.isSafeInteger(amount)) return false;
+    this._confirming = true;
+    try {
+      const confirmed = await new Promise(resolve => wx.showModal({
+        title: approve ? '确认批准退款？' : '确认驳回退款？',
+        content: '退款单 ' + row.id + '\n金额 ' + format.formatCurrencyFen(amount) + '\n原因 ' + reason,
+        confirmText: approve ? '批准退款' : '驳回退款',
+        success: res => resolve(res.confirm === true),
+        fail: () => resolve(false)
+      }));
+      return confirmed && panel.current(this, seq) && panel.canWrite(this) &&
+        this.data.refunds.includes(row) && row.canReview && this.data.reasonInput.trim() === reason;
+    } finally {
+      this._confirming = false;
+    }
+  },
+
+  onApproveRefund: async function (event) {
     if (!panel.canWrite(this)) return Promise.resolve();
     const seq = this._loadSeq;
     const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
@@ -117,6 +140,7 @@ Page({
     }
     const payload = { reason: reason };
     if (ds.refundFen !== undefined && ds.refundFen !== '') payload.refundFen = Number(ds.refundFen);
+    if (!await this.confirmRefund(ds, reason, true) || !panel.current(this, seq) || !panel.canWrite(this)) return;
     this._saving = true;
     this.setData({ saving: true, actionError: '', actionSuccess: '' });
     return adminApi.approveRefund(
@@ -138,7 +162,7 @@ Page({
     });
   },
 
-  onRejectRefund: function (event) {
+  onRejectRefund: async function (event) {
     if (!panel.canWrite(this)) return Promise.resolve();
     const seq = this._loadSeq;
     const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
@@ -147,6 +171,7 @@ Page({
       this.setData({ actionError: '请填写退款驳回原因（必填）' });
       return Promise.resolve();
     }
+    if (!await this.confirmRefund(ds, reason, false) || !panel.current(this, seq) || !panel.canWrite(this)) return;
     this._saving = true;
     this.setData({ saving: true, actionError: '', actionSuccess: '' });
     return adminApi.rejectRefund(
