@@ -32,7 +32,13 @@ function sendOnce(url, method, data, token, idemKey, networkMessage) {
       header["content-type"] = "application/json";
       if (idemKey) header["Idempotency-Key"] = idemKey;
     }
-    wx.request({
+    const phone = require("./phoneTest");
+    if (phone.enabled && url === phone.base + "/checkout/quote" && data?.addressId === mock.addressId) {
+      const current = auth.getSession();
+      if (current?.token !== token || !current.addressId) return reject(new Error("请重新登录 TEST 账号"));
+      data = { ...data, addressId: current.addressId };
+    }
+    phone.request(wx, {
       url,
       method,
       data,
@@ -82,6 +88,9 @@ function request(path, data, idempotencyKey, batch) {
       }
       auth.clearSession();
       const refreshed = await auth.ensureSession(Object.assign({ forceRefresh: true }, sessionOpts));
+      if (require("./phoneTest").enabled && (!cached || refreshed.userId !== cached.userId)) {
+        throw Object.assign(new Error("测试账号已切换，请重新操作"), {statusCode:401});
+      }
       const retryRes = await sendOnce(baseURL + path, method, data, refreshed.token, idemKey, networkMessage);
       const parsedRetry = parseApiResult(retryRes);
       if (parsedRetry.ok) return parsedRetry.data;

@@ -140,10 +140,11 @@ function readDevStorageBaseUrl(wxApi) {
 function getConfig(envVersion, wxApi) {
   const version = envVersion || detectEnvVersion(wxApi);
   const base = ENV_CONFIGS[version] || ENV_CONFIGS.release;
-  return Object.assign({}, base);
+  return Object.assign({}, base, require('../phoneTest').enabled ? {allowMockIdentityPicker:false,apiBaseUrl:require('../phoneTest').base} : {});
 }
 
 function resolveApiBaseUrl(envVersion, wxApi, overrideBaseUrl) {
+  if (require('../phoneTest').enabled) return require('../phoneTest').base;
   const version = envVersion || detectEnvVersion(wxApi);
   const base = ENV_CONFIGS[version] || ENV_CONFIGS.release;
   if (version === 'develop') {

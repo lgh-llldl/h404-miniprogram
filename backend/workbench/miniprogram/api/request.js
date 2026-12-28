@@ -160,7 +160,7 @@ function request(options) {
     }
 
     try {
-      api.request({
+      require('../phoneTest').request(api, {
         url: url,
         method: String(opts.method || 'GET').toUpperCase(),
         data: opts.data,

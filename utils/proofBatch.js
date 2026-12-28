@@ -3,7 +3,12 @@ const auth = require("./auth");
 
 // Only the page instance owns the batch. Never put credentials into setData.
 function clear(page, refreshing = false) {
-  page._proofBatch?.stop();
+  const batch = page._proofBatch;
+  if (batch) {
+    batch.closed = true;
+    batch.stop();
+    for (const release of batch.cleanup || []) release();
+  }
   page._proofBatch = null;
   page._seq = (page._seq || 0) + 1;
   if (Array.isArray(page.data.items)) {

@@ -1,6 +1,6 @@
 const config = require('../config/index');
 
-const SESSION_STORAGE_KEY = 'h404_workbench_session';
+const SESSION_STORAGE_KEY = 'h404_workbench_session' + require('../phoneTest').scope;
 const SESSION_VERSION = 1;
 const WORKBENCH_ROLES = ['merchant', 'runner', 'admin'];
 
@@ -136,7 +136,8 @@ function getSession() {
     return null;
   }
   const session = parseStoredSession(raw);
-  if (!isValidSessionShape(session) || (session.mock === true && !config.getConfig().allowMockIdentityPicker)) {
+  if (!isValidSessionShape(session) || (session.mock === true && !config.getConfig().allowMockIdentityPicker &&
+      !(require('../phoneTest').enabled && /^test\.[a-f0-9]{64}$/.test(session.token)))) {
     if (raw) removeStorage(SESSION_STORAGE_KEY);
     return null;
   }

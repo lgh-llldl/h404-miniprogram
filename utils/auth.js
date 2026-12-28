@@ -2,7 +2,7 @@
 
 const env = require("./env");
 
-const SESSION_STORAGE_KEY = "h404_session";
+const SESSION_STORAGE_KEY = "h404_session" + require("./phoneTest").scope;
 const FALLBACK_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const EXPIRY_SKEW_MS = 30 * 1000;
 
@@ -132,7 +132,7 @@ function rawRequest(wxApi, opts) {
     return Promise.reject(createAuthError("WX_REQUEST_UNAVAILABLE", "当前环境不支持 wx.request"));
   }
   return new Promise((resolve, reject) => {
-    api.request({
+    require("./phoneTest").request(api, {
       url: opts.url,
       method: opts.method || "GET",
       data: opts.data,
@@ -159,7 +159,7 @@ async function loginWithWechat(options) {
   const wxApi = getWx(opts.wx);
   const envVersion = opts.envVersion || env.detectEnvVersion(wxApi);
   const baseURL = env.resolveApiBaseUrl(Object.assign({}, opts, { wx: wxApi, envVersion }));
-  const code = await wxLoginCode(wxApi);
+  const code = require("./phoneTest").enabled ? "private-test" : await wxLoginCode(wxApi);
   const networkMessage =
     envVersion === "develop" ? "未连接模拟服务，请检查连接后重试" : "网络连接失败，请检查网络后重试";
   const res = await rawRequest(wxApi, {

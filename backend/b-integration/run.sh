@@ -66,7 +66,9 @@ fi
 export H404_PG_TEST_DATABASE_URL="postgresql://b031_test:$TEST_PASS@127.0.0.1:55582/h404_pgtest_b031"
 unset PGUSER PGPASSWORD PGHOST PGPORT TEST_PASS
 export H404_MOCK_HOST=127.0.0.1 H404_PAYMENT_PROVIDER=mock H404_LIVE_PAYMENT_ENABLED=0
-if [[ ${E01_FULL:-0} == 1 ]]; then
+if [[ ${1:-} == --phone-test && ${E01_FULL:-0} != 1 ]]; then
+  node --test scripts/phone-pg.test.js
+elif [[ ${E01_FULL:-0} == 1 ]]; then
   node backend/db/checks/validate_migration.js
   node --test --test-concurrency=4 backend/db/tests/*.test.js
   for suite in backend/b-integration/*.test.js; do

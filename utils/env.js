@@ -121,6 +121,7 @@ function readDevStorageBaseUrl(wxApi) {
 }
 
 function resolveApiBaseUrl(options) {
+  if (require("./phoneTest").enabled) return require("./phoneTest").base;
   const opts = options || {};
   const wxApi = getWx(opts.wx);
   const envVersion = opts.envVersion || detectEnvVersion(wxApi);

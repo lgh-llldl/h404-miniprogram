@@ -36,6 +36,11 @@ function validate(e = process.env) {
     fail();
   if (e.H404_WORKBENCH_ACCOUNTS !== undefined &&
       (e.H404_WORKBENCH_ACCOUNTS !== "database" || e.APP_ENV !== "test")) fail();
+  checkModes(e);
+  return { database, port: Number(e.H404_MOCK_PORT) };
+}
+function checkModes(e) {
+  const fail = () => { throw Error("INVALID_DEPLOY_CONFIG"); };
   const required = {
     H404_DB_MODE: "postgres",
     H404_MOCK_HOST: "127.0.0.1",
@@ -48,7 +53,6 @@ function validate(e = process.env) {
   };
   for (const [k, v] of Object.entries(required)) if (e[k] !== v) fail();
   poolOptions(e);
-  return { database, port: Number(e.H404_MOCK_PORT) };
 }
 function testConfig(e = process.env) {
   require("../db/runtime").localOnly(e);
@@ -87,7 +91,7 @@ function checkWechatLoginProfile(e = process.env) {
     throw Error("INVALID_WECHAT_LOGIN_CONFIG");
   throw Error("PROD_LOCKED");
 }
-module.exports = { validate, testConfig, checkTlsProfile, checkWechatLoginProfile };
+module.exports = { checkModes, validate, testConfig, checkTlsProfile, checkWechatLoginProfile };
 if (require.main === module) {
   try {
     checkTlsProfile(process.env);

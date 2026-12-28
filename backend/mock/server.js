@@ -1605,12 +1605,13 @@ async function start(port, options = {}) {
     options.threadReview===undefined?{simulate:()=>"allow"}:options.threadReview);
   if (!["127.0.0.1", "localhost", "::1"].includes(HOST))
     throw new Error("Mock requires loopback H404_MOCK_HOST");
-  if (process.env.APP_ENV && !options.testSchema)
+  if (options.phonePool) require("../deploy/phone").validate(process.env);
+  else if (process.env.APP_ENV && !options.testSchema)
     require("../deploy/config").validate();
   let persistence = options.persistence || null;
   let pool;
   if (!persistence && process.env.H404_DB_MODE === "postgres") {
-    pool = require("../db/pool").createPool(options.testSchema
+    pool = options.phonePool || require("../db/pool").createPool(options.testSchema
       ? { test: true, schema: options.testSchema } : {});
     persistence = require("../db/pg_orders").createOrderPersistence({
       db: require("../db/dal").createDal(pool),
