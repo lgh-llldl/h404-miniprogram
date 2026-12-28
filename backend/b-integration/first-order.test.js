@@ -77,6 +77,14 @@ test('PG hot: two shops, one payment, one trip, one payable', async t => {
   await sync();
   assert.equal(tickets.length, 2);
   assert.match(tickets[1], /跨店测试 B/);
+  assert.equal(first.displayOrderNo, "500");
+  for (const [index, row] of [first, second].entries()) {
+    assert.equal(row.displayOrderNo, first.displayOrderNo);
+    assert.equal(row.businessDate, first.businessDate);
+    assert.ok(tickets[index].split("\n").includes("订单号  " + row.displayOrderNo));
+    assert.ok(tickets[index].split("\n").includes("营业日  " + row.businessDate));
+    assert.ok(!tickets[index].includes(row.orderNo));
+  }
   assert.doesNotMatch(tickets[1], /跨店测试 A/); assert.match(tickets[1], /订单号  /);
   assert.equal(box('a').filter(m => m.purpose === 'new_order').length, 1);
   const pool = (await api(runner, '/deliveries/available')).items;

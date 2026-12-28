@@ -8,7 +8,8 @@ const { render } = require("../printer");
 test("T35 mixed acceptance, shop separation, explicit authorized copies, replay and restart", async t => {
   const { w, api, manual, paid, handles: h, person, worker, file } = await setup(t);
   await manual("b");
-  const { shops } = await paid();
+  const { shops, orderId } = await paid();
+  const order = await api("customer", "/orders/" + orderId);
   await w.sync();
   const [a] = w.printStatus(h.a);
   assert.equal(a.status, "printed");
@@ -35,7 +36,12 @@ test("T35 mixed acceptance, shop separation, explicit authorized copies, replay 
   assert.equal(w.printStatus(h.a)[1].operator, "staff_a");
   assert.equal(w.printStatus(h.a)[1].reason, "卡纸");
   const state = JSON.parse(fs.readFileSync(file));
-  assert.match(ticket, /订单号  /);
+  assert.equal(order.displayOrderNo, "500");
+  for (const receipt of [ticket, await w.preview(h.b, b.jobId), await w.preview(h.a, copy)]) {
+    assert.ok(receipt.split("\n").includes("订单号  " + order.displayOrderNo));
+    assert.ok(receipt.split("\n").includes("营业日  " + order.businessDate));
+    assert.ok(!receipt.includes(order.orderNo));
+  }
   assert.match(ticket, /送达    /);
   assert.doesNotMatch(ticket, /取餐码/);
   state.cursor = null; // replay entire isolated outbox after process restart
@@ -79,6 +85,28 @@ test("manual rejection never produces a ticket", async t => {
   await api("a", "/merchant/orders/" + shops.mer_hot_a + "/reject", { reason: "缺货" });
   await w.sync();
   assert.deepEqual(w.printStatus(handles.admin), []);
+});
+
+test("receipt uses issued number across Beijing midnight, overflow and legacy fallback", () => {
+  const { memory, label } = require("../../mock/lib/display");
+  const job = { merchantId: "mer_hot_a", merchantOrderId: "mo_a", orderId: "ord" };
+  const view = { orderId: "ord", orderNo: "H-ORIGINAL", channel: "hot_food", merchantOrders: [job],
+    items: [{ merchantId: "mer_hot_a", quantity: 1, name: "跨店测试 A 8.00", skuId: "sku_hot_a_800" }] };
+  const counters = new Map();
+  const midnight = Date.parse("2026-05-31T16:00:00Z");
+  const before = memory(counters, view.channel, midnight - 1);
+  const after = memory(counters, view.channel, midnight);
+  function verify(fields, number, day) {
+    const lines = render(job, {...view, ...fields}).split("\n");
+    assert.deepEqual(lines.filter(l => l.startsWith("订单号")), ["订单号  " + number]);
+    if (day) assert.ok(lines.includes("营业日  " + day));
+  }
+  verify(after, "500", "2026-06-01");
+  verify(before, "500", "2026-05-31");
+  for (const [n, expected] of [[499,"999"],[500,"1500"],[4999,"9999"],[5000,"H-ORIGINAL"]])
+    verify(label(view.channel, after.businessDate, n), expected, after.businessDate);
+  verify({}, "H-ORIGINAL");
+  assert.throws(() => render(job, {...view, channel:"convenience"}), /STORE_MISMATCH/);
 });
 
 test("template filters free text and rejects mismatched SKUs", () => {
