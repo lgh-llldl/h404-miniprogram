@@ -2,8 +2,14 @@
 const {handle}=require("../mock/lib/threads");
 module.exports=(db,a,r,token)=>db.withTransaction(async tx=>{
   if(r.write)await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,11))",[a.userId]);
+  if(r.reportId)await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,12))",[r.reportId]);
   a=await require("./pg_auth").lockMerchantActor(tx,a,token);
   return handle({
+    reviewRows:user=>tx.many(`SELECT x.action,x.ref,x.seq,x.created_at,x.order_id,o.channel
+      FROM order_thread_actions x JOIN order_threads t ON x.ref=t.id AND t.order_id=x.order_id
+      JOIN orders o ON o.id=x.order_id
+      WHERE (x.action='reports' OR x.action LIKE 'review:%') AND t.staff_id<>$1 AND t.customer_id<>$1
+      ORDER BY CASE x.action WHEN 'reports' THEN 0 WHEN 'review:reviewing' THEN 1 ELSE 2 END`,[user]),
     // One consistent statement for a foreground refresh, no per-thread lock cascade.
     list:()=>tx.many(`SELECT t.*,jsonb_build_object(
       'orderNo',o.order_no,'businessDate',o.business_date,'displayOrderNo',o.display_order_no,
@@ -51,4 +57,7 @@ module.exports=(db,a,r,token)=>db.withTransaction(async tx=>{
     log:x=>tx.query(`INSERT INTO order_thread_actions(actor,key_hash,digest,order_id,action,ref,seq)
       VALUES($1,$2,$3,$4,$5,$6,$7)`,[x.actor,x.key_hash,x.digest,x.order_id,x.action,x.ref,x.seq])
   },a,r);
+}).catch(async err=>{
+  if(err.rbacAudit)await require("./admin_rbac").recordDeniedAudit(db,err);
+  throw err;
 });

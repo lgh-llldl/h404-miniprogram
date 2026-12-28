@@ -1,0 +1,19 @@
+<view class="page">
+  <view class="notice">仅显示举报元数据，时间为北京时间。需复核记录由运营人员跟进，不自动外发。</view>
+  <view class="tabs">
+    <view wx:for="{{tabs}}" wx:key="id" class="tab {{status===item.id?'chosen':''}}" data-status="{{item.id}}" bindtap="select" aria-role="button">{{item.name}}</view>
+  </view>
+  <view wx:if="{{loadError || error}}" class="notice notice--error" bindtap="load">{{loadError || error}}</view>
+  <view wx:for="{{rows}}" wx:key="id" class="section">
+    <view>{{item.channel}} · {{item.time}}</view>
+    <view class="serial">举报编号 {{item.short}}</view>
+    <button wx:if="{{status==='pending'}}" class="btn btn--small" hover-class="none" bindtap="decide" data-id="{{item.id}}" data-next="reviewing">受理</button>
+    <view wx:if="{{status==='reviewing'}}" class="tabs">
+      <button class="btn btn--small" hover-class="none" bindtap="decide" data-id="{{item.id}}" data-next="escalated">标记需复核</button>
+      <button class="btn btn--secondary btn--small" hover-class="none" bindtap="decide" data-id="{{item.id}}" data-next="archived">归档</button>
+    </view>
+  </view>
+  <view wx:if="{{saving || loading}}" class="notice">正在同步…</view>
+  <view wx:elif="{{ready && !rows.length}}" class="notice">当前没有记录</view>
+  <view wx:elif="{{cursor}}" bindtap="more" class="btn btn--secondary">更多记录</view>
+</view>

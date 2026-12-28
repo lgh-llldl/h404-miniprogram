@@ -3,6 +3,7 @@
     <session-bar actionText="退出 / 切换" bind:action="onLogout" />
   </brand-header>
   <navigator url="/pages/inbox/index" class="btn btn--secondary btn--small">订单消息</navigator>
+  <navigator url="/pages/admin/reports/index" class="btn btn--secondary btn--small">消息举报</navigator>
 
   <view wx:if="{{loadError}}" class="notice notice--error">{{loadError}}</view>
   <view wx:if="{{loadError}}" class="btn btn--secondary btn--small retry-btn" bindtap="onRefresh">重新加载</view>

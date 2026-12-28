@@ -166,6 +166,39 @@ test('Inbox Page handlers with loopback '+(pg?'PG':'Mock')+', three staff roles 
     assert.deepEqual(reopened.data.messages.map(m=>m.text),['商品已备好','谢谢'])
     await inbox.refresh()
     assert.equal(inbox.data.groups.find(g=>g.id==='convenience').count,0)
+    let confirm=true,toast=''
+    wx.showModal=o=>o.success({confirm})
+    wx.showToast=o=>{toast=o.title}
+    await reply.report({currentTarget:{dataset:{seq:1}}})
+    assert.equal(toast,'举报已记录')
+    await signIn('admin','adm_demo')
+    let page
+    global.Page=def=>{page=def}
+    require('../backend/workbench/miniprogram/pages/admin/reports/index')
+    page.setData=v=>Object.assign(page.data,v)
+    page.onLoad()
+    await page.onShow()
+    assert.equal(page.data.loadError,'')
+    assert.equal(page.data.rows.length,1)
+    assert.doesNotMatch(JSON.stringify(page.data),/商品已备好|谢谢|mer_conv|usr_customer/)
+    const id=page.data.rows[0].id
+    const decide=next=>page.decide({currentTarget:{dataset:{id,next}}})
+    const select=status=>page.select({currentTarget:{dataset:{status}}})
+    confirm=false
+    await decide('reviewing')
+    await page.load()
+    assert.equal(page.data.rows.length,1)
+    confirm=true
+    await Promise.all([decide('reviewing'),decide('reviewing')])
+    assert.equal(page.data.rows.length,0)
+    await select('reviewing')
+    assert.equal(page.data.rows[0].id,id)
+    await decide('archived')
+    await select('archived')
+    assert.equal(page.data.rows[0].id,id)
+    manager.clearLocalSession()
+    assert.equal(page.data.rows.length,0)
+    page.onUnload()
     customerAuth.clearSession()
     assert.equal(chat.data.messages.length,0)
   }finally{

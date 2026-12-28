@@ -10,6 +10,9 @@ const fields={merchant:"merchantOrderId",runner:"taskId",support:"supportGrantId
 const labels={merchant:"订单商家",runner:"本单跑腿",support:"官方客服"};
 const kindOf=a=>a.role==="admin"?"support":a.role;
 function route(method,path) {
+  if(method==="GET"&&path==="/api/v1/thread-reports")return {action:"review"};
+  const reviewId=/^\/api\/v1\/thread-reports\/([0-9a-f]{64})$/.exec(path);
+  if(method==="POST"&&reviewId)return {action:"review",reportId:reviewId[1],write:true};
   const m=/^\/api\/v1\/(?:order-threads(?:\/([\w-]+)\/(messages|read|reports))?|orders\/([\w-]+)\/(order-threads|support-grant))$/.exec(path);
   if(!m)return;
   const action=m[4]||m[2]||"list";
@@ -68,6 +71,7 @@ function page(items,after,key,size=20) {
   return {items:rows,nextCursor:items.length>at+1+size?String(rows.at(-1)[key]):null};
 }
 async function handle(store,a,r) {
+  if(r.action==="review")return require("./report_review")(store,a,r);
   const {action,body,tid,write,query}=r;
   const customer=a.role==="customer",kind=kindOf(a);
   const actor=JSON.stringify([a.role,a.userId,a.actorId]);
@@ -178,6 +182,10 @@ module.exports={route,handle};
 module.exports.memory=function(state,a,r){
   const s=state.threadStore??={rows:new Map(),actions:new Map(),grants:[],queue:Promise.resolve()};
   const run=s.queue.then(()=>handle({
+    reviewRows:user=>[...s.actions.values()].filter(x=>{
+      const t=s.rows.get(x.ref);
+      return (x.action==="reports"||x.action.startsWith("review:"))&&t&&t.staff_id!==user&&t.customer_id!==user;
+    }).map(x=>({...x,channel:state.orders.get(x.order_id)?.channel})),
     list:()=>[...s.rows.values()],
     thread:id=>s.rows.get(id),
     order(id){

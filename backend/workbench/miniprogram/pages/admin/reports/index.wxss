@@ -1,0 +1,4 @@
+.tabs{display:flex;gap:12rpx;margin:20rpx 0}
+.tab{flex:1;padding:20rpx 0;text-align:center;font-size:26rpx;background:white;border-radius:16rpx}
+.chosen{background:#c7081b;color:white;font-weight:bold}
+.serial{font-size:24rpx;color:#666;margin:12rpx 0 22rpx}
