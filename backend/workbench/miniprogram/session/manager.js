@@ -3,6 +3,17 @@ const cache = require('./cache');
 const authApi = require('../api/auth');
 
 let revision = 0;
+const watchers = new Set();
+function onSessionChange(fn) {
+  watchers.add(fn);
+  return () => watchers.delete(fn);
+}
+function advanceRevision() {
+  revision += 1;
+  for (const fn of [...watchers]) {
+    try { fn(); } catch (_) { /* a detached page must not interrupt logout */ }
+  }
+}
 let expiryTimer;
 
 function sessionRevision() {
@@ -118,7 +129,7 @@ function establishSession(payload, requestIdentity, options) {
   // 先清理旧账号业务缓存，再写入新会话，避免任何跨账号快照残留。
   const removedCacheKeys = cache.clearBusinessCache(previous || next);
   const saved = sessionStore.saveSession(next);
-  revision += 1;
+  advanceRevision();
   syncAppGlobalData(saved);
   return {
     session: saved,
@@ -131,7 +142,7 @@ function establishSession(payload, requestIdentity, options) {
 
 function clearLocalSession() {
   const previous = sessionStore.getSession();
-  revision += 1;
+  advanceRevision();
   sessionStore.clearStoredSession();
   const removedCacheKeys = cache.clearBusinessCache(previous);
   syncAppGlobalData(null);
@@ -218,7 +229,7 @@ async function logout(options) {
 }
 
 module.exports = {
-  sessionRevision,
+  sessionRevision, onSessionChange,
   syncAppGlobalData,
   validateLoginPayload,
   validatePasswordLoginPayload,

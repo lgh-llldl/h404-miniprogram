@@ -7,13 +7,14 @@ const runner = require('../backend/workbench/miniprogram/api/runner');
 const admin = require('../backend/workbench/miniprogram/api/admin');
 const manager = require('../backend/workbench/miniprogram/session/manager');
 
-test('Inbox Page handlers with loopback Mock, three staff roles and customer', async () => {
-  assert.ok(process.env.H404_MOCK_SERVER, 'Set H404_MOCK_SERVER to the archived origin/main backend/mock/server.js');
+const pg=process.env.H404_INBOX_PG==='1'
+test('Inbox Page handlers with loopback '+(pg?'PG':'Mock')+', three staff roles and customer', async t => {
+  if(!pg)assert.ok(process.env.H404_MOCK_SERVER, 'Set H404_MOCK_SERVER to the archived origin/main backend/mock/server.js');
   delete process.env.H404_DB_MODE;
   process.env.H404_MOCK_HOST = '127.0.0.1';
-  const { start } = require(path.resolve(process.env.H404_MOCK_SERVER));
-  const server = await start(0);
-  const origin = 'http://127.0.0.1:' + server.address().port;
+  const db=pg?await require('../backend/db/tests/workbench_server').setup(t):null
+  const server=pg?null:await require(path.resolve(process.env.H404_MOCK_SERVER)).start(0)
+  let origin=pg?new URL(db.url()).origin: 'http://127.0.0.1:' + server.address().port;
   const storage = new Map();
   global.wx = {
     getAccountInfoSync: () => ({ miniProgram: { envVersion: 'develop' } }),
@@ -55,9 +56,9 @@ test('Inbox Page handlers with loopback Mock, three staff roles and customer', a
     return { status: res.status, ...await res.json() };
   }
 
-  async function seedOrder(skuId, token) {
+  async function seedOrder(skuId, token, channel='hot_food') {
     const quote = await call('/checkout/quote', {
-      token, body: { channel: 'hot_food', items: [{ skuId, quantity: 2 }], addressId: 'addr_demo_001', noodleQty: 0 }
+      token, body: { channel, items: [{ skuId, quantity: 2 }], addressId: 'addr_demo_001', noodleQty: 0 }
     });
     assert.equal(quote.code, 'OK', quote.message);
     const order = await call('/orders', { token, body: { quoteId: quote.data.quoteId }, key: 'order-' + skuId });
@@ -78,7 +79,10 @@ test('Inbox Page handlers with loopback Mock, three staff roles and customer', a
   const mount=async(staff,q={})=>{
     let page
     global.Page=p=>{page=p}
-    require(staff?'../backend/workbench/miniprogram/pages/inbox/page':'../pages/inbox/page')()
+    const file=path.resolve(__dirname,staff?'../backend/workbench/miniprogram/pages/inbox':'../pages/inbox',q.orderId||q.threadId?'detail.js':'index.js')
+    delete require.cache[file]
+    require(file)
+    t.after(()=>page.onUnload())
     page.setData=v=>Object.assign(page.data,v)
     page.onLoad(q)
     await page.onShow()
@@ -109,7 +113,11 @@ test('Inbox Page handlers with loopback Mock, three staff roles and customer', a
     await runner.claim([task.taskId])
     const courier=await mount(true,{role:'runner',orderId,ref:task.taskId})
     await send(courier,'正在取餐')
+    const courierId=courier.id
+    courier.edit({detail:{value:'待清空'}})
     await signIn('admin','adm_demo')
+    assert.equal(courier.data.draft,'')
+    assert.equal(courier.id,null)
     const support=await mount(true,{role:'support',orderId})
     await send(support,'请核对订单')
     customerAuth.saveSession({token:customer,userId:'usr_customer_demo'})
@@ -127,7 +135,7 @@ test('Inbox Page handlers with loopback Mock, three staff roles and customer', a
     assert.equal(list.data.groups.find(g=>g.id==='runner').count,1)
     list.search({detail:{value:'取餐'}})
     assert.equal(list.data.matches,1)
-    const chat=await mount(false,{threadId:courier.id})
+    const chat=await mount(false,{threadId:courierId})
     chat.edit({detail:{value:'微信'}})
     await chat.send()
     assert.ok(chat.data.error)
@@ -136,11 +144,33 @@ test('Inbox Page handlers with loopback Mock, three staff roles and customer', a
     assert.equal(chat.data.messages.length,2)
     await list.refresh()
     assert.equal(list.data.groups.find(g=>g.id==='runner').count,0)
+    const storeId=await seedOrder('sku_conv_test_750',customer,'convenience')
+    await signIn('merchant','mer_conv')
+    const item=(await merchant.getOrders()).data.items.find(x=>x.orderId===storeId)
+    const target={orderId:storeId,role:'merchant',ref:item.merchantOrderId}
+    const store=await mount(true,target)
+    await send(store,'商品已备好')
+    const storeThread=store.id
+    list.search({detail:{value:""}})
+    await list.refresh()
+    assert.equal(list.data.groups.find(g=>g.id==='convenience').count,1)
+    const reply=await mount(false,{threadId:storeThread})
+    assert.equal(reply.data.thread.shown,'000')
+    await send(reply,'谢谢')
+    if(db){await db.restart();origin=new URL(db.url()).origin}
+    await signIn('merchant','mer_conv')
+    const inbox=await mount(true)
+    assert.equal(inbox.data.groups.find(g=>g.id==='convenience').count,1)
+    const reopened=await mount(true,target)
+    assert.equal(reopened.id,storeThread)
+    assert.deepEqual(reopened.data.messages.map(m=>m.text),['商品已备好','谢谢'])
+    await inbox.refresh()
+    assert.equal(inbox.data.groups.find(g=>g.id==='convenience').count,0)
     customerAuth.clearSession()
     assert.equal(chat.data.messages.length,0)
   }finally{
     manager.clearLocalSession()
     delete global.wx
-    await new Promise(resolve=>server.close(resolve))
+    if(server)await new Promise(resolve=>server.close(resolve))
   }
 })

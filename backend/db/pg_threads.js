@@ -4,8 +4,22 @@ module.exports=(db,a,r,token)=>db.withTransaction(async tx=>{
   if(r.write)await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,11))",[a.userId]);
   a=await require("./pg_auth").lockMerchantActor(tx,a,token);
   return handle({
-    list:()=>tx.many(a.role==="customer"?"SELECT * FROM order_threads WHERE customer_id=$1":
-      "SELECT * FROM order_threads WHERE staff_id=$1",[a.userId]),
+    // One consistent statement for a foreground refresh, no per-thread lock cascade.
+    list:()=>tx.many(`SELECT t.*,jsonb_build_object(
+      'orderNo',o.order_no,'businessDate',o.business_date,'displayOrderNo',o.display_order_no,
+      'customerId',o.customer_id,'channel',o.channel,'paymentStatus',o.payment_status,
+      'fulfillmentStatus',o.fulfillment_status,
+      'stores',jsonb_build_array(jsonb_build_object('merchantOrderId',m.id,'merchantId',m.merchant_id,'kitchenStatus',m.kitchen_status)),
+      'tasks',jsonb_build_array(jsonb_build_object('taskId',d.id,'runnerId',d.runner_id,'status',d.status,'epoch',d.messaging_epoch::text)),
+      'grants',jsonb_build_array(jsonb_build_object('id',g.id,'staff_id',g.staff_id))) AS context
+      FROM order_threads t JOIN orders o ON o.id=t.order_id
+      LEFT JOIN merchant_orders m ON m.order_id=o.id AND m.id=t.scope_id AND t.kind='merchant'
+      LEFT JOIN delivery_tasks d ON d.order_id=o.id AND d.id=t.scope_id AND t.kind='runner'
+      LEFT JOIN order_support_grants g ON g.order_id=o.id AND g.id=t.scope_id AND t.kind='support'
+        AND g.revoked_at IS NULL AND g.expires_at>statement_timestamp()
+      WHERE ${a.role==="customer"?"t.customer_id":"t.staff_id"}=$1
+        AND ($2::text IS NULL OR t.order_id=$2)`,[a.userId,r.query.get("orderId")]),
+    reported:(actor,ref,seq)=>tx.one("SELECT 1 FROM order_thread_actions WHERE actor=$1 AND ref=$2 AND seq=$3 AND action='reports' LIMIT 1",[actor,ref,seq]),
     thread:id=>tx.one("SELECT * FROM order_threads WHERE id=$1",[id]),
     async order(id,write){
       const lock=write?" FOR UPDATE":" FOR SHARE";

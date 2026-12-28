@@ -10,7 +10,7 @@ const fields={merchant:"merchantOrderId",runner:"taskId",support:"supportGrantId
 const labels={merchant:"订单商家",runner:"本单跑腿",support:"官方客服"};
 const kindOf=a=>a.role==="admin"?"support":a.role;
 function route(method,path) {
-  const m=/^\/api\/v1\/(?:order-threads(?:\/([\w-]+)\/(messages|read))?|orders\/([\w-]+)\/(order-threads|support-grant))$/.exec(path);
+  const m=/^\/api\/v1\/(?:order-threads(?:\/([\w-]+)\/(messages|read|reports))?|orders\/([\w-]+)\/(order-threads|support-grant))$/.exec(path);
   if(!m)return;
   const action=m[4]||m[2]||"list";
   if(method==="GET" && (action==="list"||action==="messages"))return {action,tid:m[1]};
@@ -61,11 +61,11 @@ function view(t,o,customer) {
     unreadCount:t.messages.filter(m=>m.seq>(customer?t.customer_read:t.staff_read)&&
       (m.side==="customer")!==customer).length,canReply:!readOnlyReason,readOnlyReason};
 }
-function page(items,after,key) {
+function page(items,after,key,size=20) {
   const at=after==null?-1:items.findIndex(x=>String(x[key])===after);
   if(after!=null&&at<0)invalid();
-  const rows=items.slice(at+1,at+21);
-  return {items:rows,nextCursor:items.length>at+21?String(rows.at(-1)[key]):null};
+  const rows=items.slice(at+1,at+1+size);
+  return {items:rows,nextCursor:items.length>at+1+size?String(rows.at(-1)[key]):null};
 }
 async function handle(store,a,r) {
   const {action,body,tid,write,query}=r;
@@ -73,13 +73,28 @@ async function handle(store,a,r) {
   const actor=JSON.stringify([a.role,a.userId,a.actorId]);
   const message=m=>({...m,mine:(m.side==="customer")===customer});
   if(action==="list") {
-    const rows=[];
+    const rows=[], counts={support:0,runner:0,hot_food:0,convenience:0};
+    const orderId=query.get("orderId"),scope=query.get("scope");
+    if(orderId!==null&&!id(orderId)||scope!==null&&!id(scope))invalid();
     for(const t of await store.list(a)){
-      const o=await store.order(t.order_id,false);
-      if(visible(t,o,a))rows.push(view(t,o,customer));
+      if(orderId!==null&&t.order_id!==orderId||scope!==null&&t.scope_id!==scope)continue;
+      const o=t.context||await store.order(t.order_id,false);
+      if(!visible(t,o,a))continue;
+      const item=view(t,o,customer);
+      counts[t.kind==="merchant"?o.channel:t.kind]+=item.unreadCount;
+      rows.push(item);
     }
     rows.sort((x,y)=>y.updatedAt.localeCompare(x.updatedAt)||y.threadId.localeCompare(x.threadId));
-    return page(rows,query.get("cursor"),"threadId");
+    const cursor=query.get("cursor"), size=Math.min(100,Math.max(20,parseInt(query.get("limit"),10)||20));
+    // A moving thread must not shift the boundary of the next page.
+    if(query.get("stable")==="1"){
+      const [when,ref]=cursor?cursor.split("~"):[];
+      if(cursor&&(!id(ref)||!Number.isFinite(Date.parse(when))))invalid();
+      const rest=cursor?rows.filter(x=>x.updatedAt<when||x.updatedAt===when&&x.threadId.localeCompare(ref)<0):rows;
+      const items=rest.slice(0,size),last=items.at(-1);
+      return {items,counts,nextCursor:rest.length>size?last.updatedAt+"~"+last.threadId:null};
+    }
+    return {...page(rows,cursor,"threadId",size),counts};
   }
   let t=tid?await store.thread(tid):null;
   if(tid&&!t)missing();
@@ -91,13 +106,14 @@ async function handle(store,a,r) {
     if(!t||!visible(t,o,a))missing();
   }
   if(!write){
-    const p=page(t.messages.slice().reverse(),query.get("before"),"seq");
+    const p=page(t.messages.slice().reverse(),query.get("before"),"seq",query.get("limit")==="60"?60:20);
     return {...p,thread:view(t,o,customer),items:p.items.reverse().map(message)};
   }
   if(!body||typeof body!=="object"||Array.isArray(body)||!r.key||r.key.length>128)invalid();
   const grant=action==="support-grant",read=action==="read",first=action==="order-threads";
   if(grant&&!allowedSupport(a)||first&&customer)fail("FORBIDDEN","无权限",403);
-  const keys=grant?[]:read?["throughSeq"]:first?["text",fields[kind]]:["text"];
+  const report=action==="reports";
+  const keys=grant?[]:report?["seq"]:read?["throughSeq"]:first?["text",fields[kind]]:["text"];
   if(Object.keys(body).length!==keys.length||keys.some(k=>!Object.hasOwn(body,k)))invalid();
   let scope,epoch="";
   if(first){
@@ -125,6 +141,13 @@ async function handle(store,a,r) {
     return {supportGrantId:g.id};
   }
   if(prior&&prior.ref!==t.id)missing();
+  if(report){
+    const seq=body.seq;
+    if(!Number.isSafeInteger(seq)||seq<1||seq>t.messages.length||message(t.messages[seq-1]).mine)invalid();
+    // Reference the immutable message without copying its text into operational logs.
+    if(!prior&&!await store.reported(actor,t.id,seq))await store.log({...record,ref:t.id,seq});
+    return {threadId:t.id,seq,received:true};
+  }
   if(read){
     const n=body.throughSeq;
     if(!Number.isSafeInteger(n)||n<1||n>t.messages.length)invalid();
@@ -166,6 +189,7 @@ module.exports.memory=function(state,a,r){
     },
     find:b=>[...s.rows.values()].find(t=>Object.keys(b).every(k=>b[k]===t[k])),
     prior:(actor,key)=>s.actions.get(actor+key),
+    reported:(actor,ref,seq)=>[...s.actions.values()].some(x=>x.actor===actor&&x.action==="reports"&&x.ref===ref&&x.seq===seq),
     limited(actor,oid){
       const rows=[...s.actions.values()].filter(x=>x.actor===actor&&["send","order-threads"].includes(x.action)&&Date.parse(x.created_at)>Date.now()-60000);
       return rows.length>=20||rows.filter(x=>x.order_id===oid).length>=6;

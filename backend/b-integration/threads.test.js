@@ -68,6 +68,13 @@ for(const pg of [false,true]) test("order threads HTTP "+(pg?"PG":"memory"),asyn
   const conv=await api(shop,"/orders/"+b.orderId+"/order-threads",{text,merchantOrderId:b.merchantOrderId});
   assert.equal(conv.thread.channel,"convenience");
   assert.equal((await api(buyer,list)).items.length,2);
+  const report=thread+"/reports";
+  const reportKey=randomUUID();
+  await api(other,report,{seq:1},404);
+  await api(buyer,report,{seq:2},400);
+  await api(buyer,report,{seq:1,text:"extra"},400);
+  for(let i=0;i<2;i++)assert.equal((await api(buyer,report,{seq:1},200,reportKey)).received,true);
+  if(pg)assert.equal((await s.db.one("SELECT count(*)::int AS n FROM order_thread_actions WHERE action='reports'")).n,1);
   await api(merchant,base+"/support-grant",{},403);
   const g=await api(admin,base+"/support-grant",{});
   const h=await api(admin,first,{...g,text:"客服为您核实订单"});
