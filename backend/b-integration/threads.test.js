@@ -73,12 +73,34 @@ for(const pg of [false,true]) test("order threads HTTP "+(pg?"PG":"memory"),asyn
   for(let i=0;i<5;i++)await api(merchant,msg,{text:"正在打包"});
   await api(merchant,msg,{text:"已打包"},429);
   if(pg){
+    const second=async role=>{
+      const user=randomUUID(),rid=randomUUID(),token="test."+randomUUID();
+      const hash=require("node:crypto").createHash("sha256").update(token).digest("hex");
+      await s.db.query("INSERT INTO users(id,status) VALUES($1,'active')",[user]);
+      await s.db.query("INSERT INTO user_roles(id,user_id,role) VALUES($1,$2,$3)",[rid,user,role]);
+      await s.db.query("INSERT INTO sessions(token_hash,role_id,auth_mode,app_id,fixture,expires_at) VALUES($1,$2,'mock','mock',false,now()+interval '1 hour')",[hash,rid]);
+      return {token,hash};
+    };
+    const stranger=await second("customer"),staff=await second("admin");
+    for(const token of [stranger.token,staff.token]){
+      assert.deepEqual((await api(token,list)).items,[]);
+      await api(token,msg,null,404);
+      await api(token,msg,{text:"收到"},404);
+      await api(token,thread+"/read",{throughSeq:1},404);
+      await api(token,list+"/"+h.threadId+"/messages",null,404);
+    }
+    await api(staff.token,base+"/support-grant",{},403);
+    await s.db.query("UPDATE sessions SET revoked_at=now() WHERE token_hash=$1",[stranger.hash]);
+    await api(stranger.token,list,null,401);
     await s.restart();
     assert.equal((await api(buyer,msg)).items.length,7);
     await s.db.query("UPDATE order_support_grants SET revoked_at=now()");
     await api(admin,list+"/"+h.threadId+"/messages",null,404);
     await api(buyer,list+"/"+h.threadId+"/messages",{text:"收到"},409);
-    await s.db.query("UPDATE delivery_tasks SET claimed_at=clock_timestamp() WHERE id=$1",[job.taskId]);
+    await s.db.query("UPDATE delivery_tasks SET runner_id='run_demo_002',claimed_at=clock_timestamp() WHERE id=$1",[job.taskId]);
+    await api(runner,dm,null,404);
+    await api("mock-runner-run_demo_002",dm,null,404);
+    await s.db.query("UPDATE delivery_tasks SET runner_id='run_demo_001',claimed_at=clock_timestamp() WHERE id=$1",[job.taskId]);
     await api(runner,dm,null,404);
     await api(buyer,dm,{text:"收到"},409);
     env.H404_THREAD_REVIEW="offline";

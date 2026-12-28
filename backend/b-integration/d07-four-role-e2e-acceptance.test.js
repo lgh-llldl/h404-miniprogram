@@ -445,8 +445,8 @@ test('D07-3: pre-accept auto-refund and post-accept manual review with reverse l
 test('D07-4: migrations 0001-0024 and protected files untouched, PROD_LOCKED active', () => {
   const mig = assertMigrationIntegrity({ root: ROOT, baselineRef: '5b5d503b3dcd49957f1df0c602632c69cfc39af8' });
   assert.equal(mig.baselineCount, 24);
-  assert.equal(mig.currentCount, 26);
-  assert.deepEqual(mig.addedFiles, ['0025_delivery_photo_and_messages.sql', '0026_workbench_accounts.sql']);
+  assert.equal(mig.currentCount, 27);
+  assert.deepEqual(mig.addedFiles, ['0025_delivery_photo_and_messages.sql', '0026_workbench_accounts.sql', '0027_order_threads.sql']);
 
   for (const rel of ['data/menu.js', 'AGENTS.md', 'docs/DEVELOPMENT_STANDARD.md']) {
     const diff = execFileSync('git', ['diff', '1b5ef96a99b207b07ae676cbdad440402b7b6350', '--', rel], { cwd: ROOT }).toString('utf8');

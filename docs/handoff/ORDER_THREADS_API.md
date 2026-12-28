@@ -9,3 +9,5 @@ GET /order-threads/:id/messages?before=... -> {thread:T,items:M[],nextCursor:str
 POST /order-threads/:id/messages {text} -> {threadId,thread:T,message:M}
 POST /order-threads/:id/read {throughSeq:number} -> {threadId,throughSeq,unreadCount}
 文字 1–200 字，拒绝联系方式/链接/附件。错误 400 VALIDATION_ERROR 或 CONTENT_REJECTED，401 UNAUTHORIZED，403 FORBIDDEN，404 NOT_FOUND，409 THREAD_READ_ONLY 或 IDEMPOTENCY_CONFLICT，429 RATE_LIMITED，503 REVIEW_UNAVAILABLE。仅 TEST 模拟审核。保留 /messages 系统通知。
+
+编号兼容增量：订单及 T 将增加 displayOrderNo:string|null、businessDate:YYYY-MM-DD|null。前端仅显示 displayOrderNo ?? orderNo，历史回退 orderNo。所有 API 路由仍传 orderId，业务核对继续使用原 orderNo，严禁短号替代。
