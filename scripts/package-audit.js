@@ -11,6 +11,16 @@ for(const base of ['', 'backend/workbench/']){
    && /\.(js|json|wxml|wxss|jpg|jpeg|webp|gif|png|svg)$/i.test(f)&&!f.startsWith('.')&&f!=='project.config.json'))
  const groups={}
  const sources=[]
+ // The old single-card design remains in the repository. Switching back
+ // requires removing both legacy exclusions from project.config.json.
+ const home=base?null:require('../data/homeBackground')
+ const legacy=home?[home.original.cardSrc,home.original.popSrc]:[]
+ if(home){
+   for(const src of legacy)assert(fs.existsSync('.'+src),src)
+   const active=home.preview?home.promos:[home.original]
+   for(const slide of [...active,home.ad])for(const src of [slide.cardSrc,slide.popSrc,slide.src])
+     if(src)assert(included.has(src.slice(1)),'Active home asset excluded: '+src)
+ }
  for(const f of included){
    assert(!/(^|\/)(backend|scripts|tests|node_modules|logs)\//.test(f),f)
    const part=app.subPackages?.find(p=>f.startsWith(p.root+'/'))?.root||'main'
@@ -19,7 +29,14 @@ for(const base of ['', 'backend/workbench/']){
    const code=/\.(js|json|wxml|wxss)$/.test(f)
    g[code?(f.endsWith('.js')?'js':'markup'):'media']+=n
    g.total+=n
-   if(code)sources.push(fs.readFileSync(root+f,'utf8'))
+   if(code){
+     let source=fs.readFileSync(root+f,'utf8')
+     if(home?.preview && f==='data/homeBackground.js'){
+       assert(source.includes('preview: true'))
+       for(const src of legacy)source=source.replace('"'+src+'"','""')
+     }
+     sources.push(source)
+   }
  }
  for(const page of [...app.pages,...(app.subPackages||[]).flatMap(p=>p.pages.map(f=>p.root+'/'+f))])
    for(const ext of ['js','wxml']) assert(included.has(page+'.'+ext),page)
