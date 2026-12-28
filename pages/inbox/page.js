@@ -1,5 +1,6 @@
 module.exports=function register(){
 const client=require('./client')
+const infoLink=require('../../utils/infoLink')
 const staff=client.staff
 const enc=encodeURIComponent
 const key=()=> 'chat-'+Date.now()+'-'+Math.random().toString(36).slice(2)
@@ -69,7 +70,7 @@ Page({
     this.lastOwn=this.stop=this.attempt=this.read=this.session=this.source=this.id=this.counts=this.reportKey=null
     this.history=false
     this.startCursor=''
-    this.opening=false
+    this._followingLink=false
     const group=!staff&&!this.data.detail&&this.data.group==='support'?'support':''
     this.setData({...empty,ended:true,group,matches:0,anchor:'',status:'',retry:false,error:'身份已变化，请重新进入'})
     if(group&&!this.disposed)this.filter()
@@ -239,16 +240,14 @@ Page({
   search(e){this.setData({query:e.detail.value});this.filter()},
   toggle(e){const group=e.currentTarget.dataset.id;this.setData({group:this.data.group===group?'':group})},
   open(e){
-    if(this.hidden||!this.valid()||this.opening)return
+    if(this.hidden||!this.valid())return
     const id=e.currentTarget.dataset.id
     if(!id)return
-    this.opening=true
-    wx.navigateTo({url:'/pages/inbox/detail?threadId='+enc(id),complete:()=>{this.opening=false}})
+    infoLink(this,'/pages/inbox/detail?threadId='+enc(id),{keepPage:true})
   },
   order(){
-    if(!this.valid())return
-    if(staff)wx.navigateBack()
-    else wx.navigateTo({url:'/pages/order-detail/order-detail?id='+enc(this.data.thread.orderId)})
+    if(this.hidden||!this.valid())return
+    infoLink(this,'/pages/order-detail/order-detail?id='+enc(this.data.thread.orderId),{keepPage:true})
   },
   edit(e){if(!this.closed&&!this.data.sending)this.setData({draft:e.detail.value,retry:false,status:''})},
   async send(){

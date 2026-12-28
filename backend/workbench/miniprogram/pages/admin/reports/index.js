@@ -22,8 +22,9 @@ Page({
   onShow(){return this.load()},
   onPullDownRefresh(){return this.load().finally(()=>wx.stopPullDownRefresh())},
   select(e){
-    if(this._saving)return
-    this.setData({status:e.currentTarget.dataset.status})
+    const status=e.currentTarget.dataset.status
+    if(this._saving||(this.data.loading&&this.data.status===status))return
+    this.setData({status})
     return this.load()
   },
   more(){if(this.data.cursor&&!this.data.loading)return this.load(true)},

@@ -13,7 +13,7 @@ Page({
   onShow() {
     this.setData({ slots: compliance.operatorSlots(), configured: compliance.operatorConfigured() });
   },
-  goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
+  goOrders() { infoLink(this, "/pages/orders/orders", { tab: true }); },
   goPrivacy() { infoLink(this, "/pages/privacy/privacy"); },
   goAgreement() { infoLink(this, "/pages/vip-agreement/vip-agreement"); },
   goHelp() { infoLink(this, "/pages/help/help"); },

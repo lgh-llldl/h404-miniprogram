@@ -1,3 +1,4 @@
+const infoLink = require("../../utils/infoLink");
 const { claimedCount } = require("../../data/coupons");
 const taste = require("../../utils/taste");
 const { profileCopy } = require("../../utils/profile");
@@ -51,13 +52,13 @@ Page({
     });
     this.loadUnreadMessages();
   },
-  goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
-  goVip() { wx.navigateTo({ url: "/pages/vip/vip" }); },
-  goMember() { wx.navigateTo({ url: "/pages/member/member" }); },
-  goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
-  goCoupons() { wx.navigateTo({ url: "/pages/coupons/coupons" }); },
-  goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
-  goMessages() { wx.navigateTo({ url: "/pages/messages/messages" }); },
+  goPlay() { infoLink(this, "/pages/play/play", { tab: true }); },
+  goVip() { infoLink(this, "/pages/vip/vip"); },
+  goMember() { infoLink(this, "/pages/member/member"); },
+  goAddress() { infoLink(this, "/pages/address/address"); },
+  goCoupons() { infoLink(this, "/pages/coupons/coupons"); },
+  goOrders() { infoLink(this, "/pages/orders/orders", { tab: true }); },
+  goMessages() { infoLink(this, "/pages/messages/messages"); },
   async loadUnreadMessages() {
     try {
       const res = await messageApi.fetchMessages();
@@ -74,20 +75,18 @@ Page({
     wx.showToast({ title: "已写入演示床位/券", icon: "none" });
     this.onShow();
   },
-  goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); },
+  goPackaging(){ infoLink(this, "/pages/packaging/packaging"); },
   goSupport() {
+    if (this._followingLink) return;
     const state = getApp().globalData;
     state.openSupport = true;
-    wx.switchTab({ url: "/pages/inbox/index", fail() {
-      state.openSupport = false;
-      wx.showToast({title:"消息打开失败，请重试",icon:"none"});
-    } });
+    infoLink(this, "/pages/inbox/index", { tab: true, onFail() { state.openSupport = false; } });
   },
-  goHelp(){ wx.navigateTo({ url: "/pages/help/help" }); },
-  goPrivacy(){ wx.navigateTo({ url: "/pages/privacy/privacy" }); },
-  goVipAgreement(){ wx.navigateTo({ url: "/pages/vip-agreement/vip-agreement" }); },
-  goCompliance(){ wx.navigateTo({ url: "/pages/compliance/compliance" }); },
-  goCaptain() { wx.navigateTo({ url: "/pages/captain/captain" }); },
+  goHelp(){ infoLink(this, "/pages/help/help"); },
+  goPrivacy(){ infoLink(this, "/pages/privacy/privacy"); },
+  goVipAgreement(){ infoLink(this, "/pages/vip-agreement/vip-agreement"); },
+  goCompliance(){ infoLink(this, "/pages/compliance/compliance"); },
+  goCaptain() { infoLink(this, "/pages/captain/captain"); },
   goTickets() {
     const tickets = wx.getStorageSync("h404_tickets") || [];
     if (!tickets.length) {

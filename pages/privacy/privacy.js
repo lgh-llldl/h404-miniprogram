@@ -9,6 +9,6 @@ Page({
     filingNote: compliance.FILING_NOTE
   },
   goCompliance() { infoLink(this, "/pages/compliance/compliance"); },
-  goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
+  goOrders() { infoLink(this, "/pages/orders/orders", { tab: true }); },
   onShareAppMessage() { return { title: "H404 隐私政策", path: "/pages/privacy/privacy" }; }
 });

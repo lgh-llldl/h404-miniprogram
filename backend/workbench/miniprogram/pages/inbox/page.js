@@ -229,12 +229,15 @@ Page({
     const id=e.currentTarget.dataset.id
     if(!id)return
     this.opening=true
-    wx.navigateTo({url:'/pages/inbox/detail?threadId='+enc(id),complete:()=>{this.opening=false}})
+    wx.navigateTo({url:'/pages/inbox/detail?threadId='+enc(id),fail:()=>wx.showToast({title:'打开失败，请重试',icon:'none'}),complete:()=>{this.opening=false}})
   },
   order(){
-    if(!this.valid())return
-    if(staff)wx.navigateBack()
-    else wx.navigateTo({url:'/pages/order-detail/order-detail?id='+enc(this.data.thread.orderId)})
+    if(this.hidden||this.opening||!this.valid())return
+    this.opening=true
+    wx.navigateBack({
+      fail:()=>wx.showToast({title:'返回失败，请重试',icon:'none'}),
+      complete:()=>{this.opening=false}
+    })
   },
   edit(e){if(!this.closed&&!this.data.sending)this.setData({draft:e.detail.value,retry:false,status:''})},
   async send(){

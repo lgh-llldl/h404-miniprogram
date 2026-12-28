@@ -1,3 +1,4 @@
+const infoLink = require("../../utils/infoLink");
 const proofBatch = require("../../utils/proofBatch");
 const messageApi = require("../../utils/messageApi");
 const { fmtTime } = require("../../utils/format");
@@ -81,7 +82,7 @@ Page({
   openOrder(e) {
     const orderId = e.currentTarget.dataset.orderId;
     if (!orderId) return;
-    wx.navigateTo({ url: "/pages/order-detail/order-detail?id=" + encodeURIComponent(orderId) });
+    infoLink(this, "/pages/order-detail/order-detail?id=" + encodeURIComponent(orderId), { keepPage: true });
   },
   previewPhoto(e) {
     const url = e.currentTarget.dataset.url;
@@ -90,6 +91,6 @@ Page({
     wx.previewImage({ current: url, urls: [url] });
   },
   goOrders() {
-    wx.switchTab({ url: "/pages/orders/orders" });
+    infoLink(this, "/pages/orders/orders", { tab: true });
   }
 });

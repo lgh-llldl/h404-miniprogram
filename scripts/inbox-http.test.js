@@ -196,8 +196,48 @@ test('Inbox Page handlers with loopback '+(pg?'PG':'Mock')+', three staff roles 
     await decide('archived')
     await select('archived')
     assert.equal(page.data.rows[0].id,id)
-    manager.clearLocalSession()
+    // A second, independent report exercises the other reviewing exit.
+    toast=''
+    await chat.report({currentTarget:{dataset:{seq:1}}})
+    assert.equal(toast,'举报已记录')
+    await select('pending')
+    assert.equal(page.data.rows.length,1)
+    const second=page.data.rows[0].id
+    assert.notEqual(second,id)
+    const move=next=>page.decide({currentTarget:{dataset:{id:second,next}}})
+    await move('reviewing')
+    await select('reviewing')
+    assert.equal(page.data.rows[0].id,second)
+    await Promise.all([move('escalated'),move('escalated')])
+    await select('escalated')
+    assert.deepEqual(page.data.rows.map(x=>x.id),[second])
+    await select('pending')
     assert.equal(page.data.rows.length,0)
+    console.log('PASS report cancel, double accept, archive, second case escalation and empty queue')
+    const request=wx.request
+    let reads=0,disconnect=true
+    wx.request=o=>{
+      if(o.url.includes('/thread-reports')){
+        reads++
+        if(disconnect){disconnect=false;return o.fail({errMsg:'request:fail offline'})}
+      }
+      return request(o)
+    }
+    await select('escalated')
+    assert.match(page.data.loadError,/重试/)
+    await page.load()
+    assert.equal(page.data.rows[0].id,second)
+    reads=0
+    await Promise.all([select('pending'),select('pending')])
+    console.log('same report queue simultaneous reads',reads)
+    assert.equal(reads,1)
+    wx.request=request
+    // Revocation during a pending queue read must not restore stale rows.
+    const pending=select('escalated')
+    manager.clearLocalSession()
+    await pending
+    assert.equal(page.data.rows.length,0)
+    assert.equal(page.data.ready,false)
     page.onUnload()
     customerAuth.clearSession()
     assert.equal(chat.data.messages.length,0)

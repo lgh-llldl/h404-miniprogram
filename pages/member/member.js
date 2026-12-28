@@ -1,3 +1,4 @@
+const infoLink = require("../../utils/infoLink");
 const taste = require("../../utils/taste");
 const { drawBedQr } = require("../../utils/qrdraw");
 const { shareCard } = require("../../utils/share");
@@ -55,7 +56,7 @@ Page({
     });
   },
   goAddress() {
-    wx.navigateTo({ url: "/pages/address/address" });
+    infoLink(this, "/pages/address/address");
   },
   copyCode() {
     wx.setClipboardData({ data: copyText(this.data.codeId, this.data.place),
