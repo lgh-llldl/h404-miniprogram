@@ -18,7 +18,7 @@ for(const base of ['', 'backend/workbench/']){
  if(home){
    for(const src of legacy)assert(fs.existsSync('.'+src),src)
    const active=home.preview?home.promos:[home.original]
-   for(const slide of [...active,home.ad])for(const src of [slide.cardSrc,slide.popSrc,slide.src])
+   for(const slide of [...active,...home.ad.pairs.flatMap(p=>p.rows)])for(const src of [slide.cardSrc,slide.popSrc,slide.src])
      if(src)assert(included.has(src.slice(1)),'Active home asset excluded: '+src)
  }
  for(const f of included){

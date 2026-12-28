@@ -43,10 +43,10 @@
       <image class="shortcut-icon" src="/assets/profile/wallet.png" mode="aspectFit" />
       卡包
     </view>
-    <button-contact class="shortcut" open-type="contact">
+    <view class="shortcut" bindtap="goSupport" aria-role="button" aria-label="在线客服">
       <image class="shortcut-icon" src="/assets/profile/support.png" mode="aspectFit" />
       在线客服
-    </button-contact>
+    </view>
     <view class="shortcut" bindtap="goHelp">
       <image class="shortcut-icon" src="/assets/profile/faq.png" mode="aspectFit" />
       常见问题

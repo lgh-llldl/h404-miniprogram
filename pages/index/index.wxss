@@ -462,7 +462,16 @@ page {
   overflow: hidden;
   border-radius: 28rpx;
 }
-.v2-ad image { width: 100%; height: 100%; display: block; }
+.v2-ad swiper { height: 322rpx; }
+.v2-ad .strip { position: relative; height: 161rpx; overflow: hidden; color: #ac250a; background: #ffca14; }
+.v2-ad .shop { color: #a90947; background: #ffacca; }
+.v2-ad image { position: absolute; right: -62rpx; width: 806rpx; height: 100%; }
+.v2-ad .shop image { right: 0; width: 320rpx; }
+.v2-ad .wash { position: absolute; width: 100%; height: 100%; background: linear-gradient(104deg,#ffca14 54%,transparent 65%); }
+.v2-ad .shop .wash { background: linear-gradient(104deg,#ffacca 59%,transparent 69%); }
+.v2-ad .ad-tag { position: relative; display: inline-block; margin: 20rpx 0 0 32rpx; border-radius: 24rpx; padding: 0 16rpx; font: bold 23rpx/38rpx sans-serif; background: #ad2408; color: white; }
+.v2-ad .shop .ad-tag { background: #a90947; }
+.v2-ad .product { position: relative; margin-left: 30rpx; font: 900 62rpx/84rpx sans-serif; letter-spacing: -3rpx; }
 .v2-dismiss {
   position: absolute;
   top: 0;

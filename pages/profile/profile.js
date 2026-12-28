@@ -75,6 +75,14 @@ Page({
     this.onShow();
   },
   goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); },
+  goSupport() {
+    const state = getApp().globalData;
+    state.openSupport = true;
+    wx.switchTab({ url: "/pages/inbox/index", fail() {
+      state.openSupport = false;
+      wx.showToast({title:"消息打开失败，请重试",icon:"none"});
+    } });
+  },
   goHelp(){ wx.navigateTo({ url: "/pages/help/help" }); },
   goPrivacy(){ wx.navigateTo({ url: "/pages/privacy/privacy" }); },
   goVipAgreement(){ wx.navigateTo({ url: "/pages/vip-agreement/vip-agreement" }); },

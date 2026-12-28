@@ -1,0 +1,73 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+require("./mock-mini").run(async ({ mount, routes, app }) => {
+  wx.setNavigationBarTitle = () => {};
+  wx.switchTab = wx.navigateTo;
+  const home = mount("index");
+  home.onShow();
+  assert(home.data.adPlaying);
+  const ids = new Set();
+  for (const [pair, slide] of home.data.ad.pairs.entries()) {
+    for (const [row, item] of slide.rows.entries()) {
+      const tap = { currentTarget: { dataset: { pair, row } } };
+      home.openAd(tap);
+      home.openAd(tap);
+      assert.equal(routes.length, 1);
+      const [path,id] = routes.pop().split("?id=");
+      assert.equal(path, row ? "/pages/store/detail" : "/pages/goods/goods");
+      home.onHide();
+      assert(!home.data.adPlaying);
+      const page = mount(path.split("/")[2], { id }, path.split("/")[3]);
+      const sku = page.data.product || page.data.food;
+      assert.equal(sku.id, item.id);
+      console.log(path, sku.id, sku.name);
+      ids.add(sku.id);
+      home.onShow();
+      assert(home.data.adPlaying);
+    }
+  }
+  assert.equal(ids.size, 8);
+  home.hideAd();
+  home.onHide();
+  home.onShow();
+  assert(!home.data.adPlaying && !home.data.ad);
+  home.onUnload();
+
+  const markup = fs.readFileSync("pages/profile/profile.wxml","utf8");
+  assert.match(markup,/bindtap="goSupport"[^>]*在线客服/);
+  const profile = mount("profile");
+  const client = require("../pages/inbox/client");
+  const inbox = mount("inbox", {}, "index");
+  for (const mode of ["offline","401","empty","mixed"]) {
+    client.session = async () => {
+      if (mode === "401") throw {statusCode:401};
+      if (mode === "offline") throw Error();
+      return {valid:()=>true,request:async path=>{
+        assert(!path.includes("cursor="));
+        return {items:path==="/messages"||mode==="empty"?[]:["support","runner","merchant"].map(peerRole=>({peerRole,threadId:peerRole,channel:"hot_food"}))};
+      }};
+    };
+    inbox.startCursor="old";
+    inbox.setData({query:"旧搜索",group:"runner"});
+    profile.goSupport();
+    assert.equal(routes.pop(),"/pages/inbox/index");
+    await inbox.onShow();
+    assert(!app.globalData.openSupport);
+    assert.equal(inbox.data.group,"support");
+    assert.equal(inbox.data.query,"");
+    assert.equal(inbox.data.groups[0].name,"H404 官方客服");
+    assert.deepEqual(inbox.data.groups[0].items.map(r=>r.peerRole),mode==="mixed"?["support"]:[]);
+    assert.equal(!!inbox.data.error, ["offline","401"].includes(mode));
+    console.log(mode, inbox.data.error || "ok");
+    if (mode === "401") {
+      client.session = async () => ({valid:()=>true,request:async()=>({items:[]})});
+      await inbox.retryList();
+      assert(!inbox.closed && !inbox.data.error);
+      assert.equal(inbox.data.group, "support");
+      console.log("401 → reauth → support ok");
+    }
+    inbox.onHide();
+    inbox.invalidate();
+  }
+  inbox.onUnload();
+});
