@@ -351,6 +351,8 @@ async function runFulfillmentFlow(t, mode) {
   const msg = msgs1.body.data.items[0];
   assert.equal(msg.orderId, orderId);
   assert.equal(msg.orderNo, orderNo);
+  assert.match(msg.businessDate,/^\d{4}-\d{2}-\d{2}$/);
+  assert.match(msg.displayOrderNo,/^[5-9]\d{2}$/);
   assert.equal(msg.type, "order_delivered");
   assert.match(msg.content, /订单已送达/);
   assert.equal(msg.photoUrl, proofPhotoUrl);

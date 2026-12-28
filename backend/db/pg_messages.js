@@ -13,6 +13,7 @@ function messageView(row) {
     messageId: row.id,
     orderId: row.order_id,
     orderNo: row.order_no,
+    displayOrderNo: row.display_order_no, businessDate: row.business_day,
     type: row.type,
     title: row.title,
     content: row.content,
@@ -85,10 +86,11 @@ function createMessagesService(db) {
     if (!auth) fail("UNAUTHORIZED", "未登录", 401);
     if (auth.role !== "customer") fail("FORBIDDEN", "仅顾客可查看消息", 403);
     const rows = await db.many(
-      `SELECT id, order_id, order_no, type, title, content, photo_url, created_at, read_at
-         FROM customer_messages
-        WHERE customer_id=$1
-        ORDER BY created_at DESC, id DESC`,
+      `SELECT m.id, m.order_id, m.order_no, m.type, m.title, m.content, m.photo_url, m.created_at, m.read_at,
+              o.display_order_no, o.business_date::text business_day
+         FROM customer_messages m LEFT JOIN orders o ON o.id=m.order_id AND o.customer_id=m.customer_id
+        WHERE m.customer_id=$1
+        ORDER BY m.created_at DESC, m.id DESC`,
       [auth.userId],
     );
     const unreadCount = rows.reduce((sum, row) => sum + (row.read_at ? 0 : 1), 0);

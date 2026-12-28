@@ -247,9 +247,7 @@ test('C02 convenience separated from hot: pass, noodles, channel isolation, 120 
   assert.deepEqual([quote.noodleServiceFeeFen, quote.deliveryFeeFen], [0, 0]);
   assert.equal((await remaining(channel)).remainingFreeNoodleUses, 0);
   await sync();
-  assert.equal(tickets.length, 1);
-  assert.match(tickets[0], /冲泡 5 份/);
-  assert.doesNotMatch(tickets[0], /会员|免费/); assert.match(tickets[0], /订单号  /);
+  assert.equal(tickets.length, 0, 'convenience must not print after payment');
 
   const [row] = (await api(store, '/merchant/orders')).items;
   assert.equal(row.items[0].noodleServiceQty, 5);

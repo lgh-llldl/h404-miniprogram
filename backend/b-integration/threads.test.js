@@ -27,7 +27,9 @@ for(const pg of [false,true]) test("order threads HTTP "+(pg?"PG":"memory"),asyn
     const key=randomUUID(), input={...b,quoteId:q.quoteId,agreed:true};
     const created=await api(buyer,"/orders",input,200,key);
     const {orderId,displayOrderNo,businessDate}=created;
-    assert.deepEqual(await api(buyer,"/orders",input,200,key),created);
+    const replay=await api(buyer,"/orders",input,200,key);
+    const {deliveryCode,...stable}=created;
+    assert.deepEqual(replay,stable);
     assert.equal(displayOrderNo,channel==="hot_food"?"500":"000");
     assert.match(businessDate,/^\d{4}-\d{2}-\d{2}$/);
     const p=await api(buyer,"/orders/"+orderId+"/pay",{payChannel:"wechat_mock",mock:true});

@@ -159,6 +159,11 @@ function customerApp(channel, cart, address = { dorm: '1号楼', room: '312', be
 
 // ---------------------------------------------------------------- tests
 test('C07 customer checkout page on PG: pass never preselected, thresholds, lost-response retry keeps one order and one charge', async t => {
+  // Exercise the existing opening-hours policy at noon regardless of CI timezone.
+  const hours = require('../../utils/hours');
+  const { isOpen, closedNotice } = hours;
+  t.mock.method(hours, 'isOpen', () => isOpen(12));
+  t.mock.method(hours, 'closedNotice', () => closedNotice(12));
   const f = await fixture(t);
   const env = installWx(f.url(), { storage: { h404_mock_base_url: f.url() } });
   const app = customerApp('hot_food', [{ id: 'solo', name: '独行盒', price: 10.99, num: 1 }]);
@@ -551,7 +556,7 @@ test('C07 multi-store isolation & privacy RBAC across merchant, runner, customer
   const tp = '/deliveries/' + pool[0].taskId;
   const preClaimDetail = await f.raw(f.other, '/orders/' + orderId);
   assert.equal(preClaimDetail.status, 200);
-  assert.deepEqual(Object.keys(preClaimDetail.json.data).sort(), ['campusId', 'channel', 'merchantCount', 'orderId', 'orderNo', 'quotedRewardFen', 'status', 'taskId'], 'pre-claim runner view is public summary only');
+  assert.deepEqual(Object.keys(preClaimDetail.json.data).sort(), ['businessDate', 'campusId', 'channel', 'displayOrderNo', 'merchantCount', 'orderId', 'orderNo', 'quotedRewardFen', 'status', 'taskId'], 'pre-claim runner view is public summary only');
   await f.api(f.runner, tp + '/claim', {});
   const otherView = await f.raw(f.other, tp);
   assert.ok([403, 404].includes(otherView.status), JSON.stringify(otherView.json));

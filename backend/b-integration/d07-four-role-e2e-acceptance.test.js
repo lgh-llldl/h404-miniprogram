@@ -310,8 +310,7 @@ test('D07-2: Convenience 4-role full lifecycle (750 minimum, pass + 5 free + 6th
   assert.equal(o1.quote.noodleServiceFeeFen, 100);
 
   await f.sync();
-  assert.ok(f.tickets.length >= 1, 'convenience auto-accept must emit simulated kitchen ticket');
-  assert.doesNotMatch(stripIds(f.tickets[0]), /roomNo|bedLabel|contactPhone/i); assert.match(f.tickets[0], /订单号  /);
+  assert.equal(f.tickets.length, 0, 'convenience auto-accept must not print');
 
   // 3. Create 5 more convenience orders (total 6) + 1 hot_food order to verify separate ledgers & 5-order cap
   const convOrders = [o1];

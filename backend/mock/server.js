@@ -1105,7 +1105,7 @@ async function handle(req, res) {
     const items = [...state.customerMessages.values()]
       .filter((m) => m.customerId === auth.userId)
       .sort((a, b) => (b.createdAt.localeCompare(a.createdAt)) || b.messageId.localeCompare(a.messageId))
-      .map(({ customerId, ...view }) => view);
+      .map(({ customerId, ...view }) => ({ ...view, ...displayFields(state.orders.get(view.orderId)) }));
     const unreadCount = items.reduce((sum, m) => sum + (m.readAt ? 0 : 1), 0);
     return send(res, 200, envelope("OK", "成功", { items, unreadCount }, requestId));
   }
