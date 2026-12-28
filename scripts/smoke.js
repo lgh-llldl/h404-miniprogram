@@ -328,14 +328,14 @@ assert.strictEqual(appJson.style, "v2");
 assert.strictEqual(appJson.tabBar.custom, true);
 assert.deepStrictEqual(appJson.tabBar.list.map((item) => item.pagePath), [
   "pages/index/index",
-  "pages/forum/forum",
+  "pages/inbox/index",
   "pages/play/play",
   "pages/orders/orders",
   "pages/profile/profile"
 ]);
 [
   ["pages/index/index.js", "selected: 0"],
-  ["pages/forum/forum.js", "selected: 1"],
+  ["pages/inbox/page.js", "selected: 1"],
   ["pages/play/play.js", "selected: 2"],
   ["pages/orders/orders.js", "selected: 3"],
   ["pages/profile/profile.js", "selected: 4"]
@@ -345,11 +345,11 @@ assert.deepStrictEqual(appJson.tabBar.list.map((item) => item.pagePath), [
   assert.ok(src.includes(needle), rel);
 });
 const tabWxml = read("custom-tab-bar/index.wxml");
-["/pages/index/index", "/pages/forum/forum", "/pages/play/play", "/pages/orders/orders", "/pages/profile/profile"].forEach((p) => {
+["/pages/index/index", "/pages/inbox/index", "/pages/play/play", "/pages/orders/orders", "/pages/profile/profile"].forEach((p) => {
   assert.ok(tabWxml.includes(p), p);
 });
 assert.ok(tabWxml.includes("switchTab"));
-const tabLabels = ["首页", "公告", "抽奖", "订单", "我的"];
+const tabLabels = ["首页", "信息", "抽奖", "订单", "我的"];
 assert.deepStrictEqual(appJson.tabBar.list.map(t => t.text), tabLabels);
 assert.deepStrictEqual([...tabWxml.matchAll(/class="label">([^<]+)/g)].map(m => m[1]), tabLabels);
 assert.ok(tabWxml.includes('class="icon house"'));
@@ -404,7 +404,7 @@ assert.ok(appWxss.indexOf(".promo-dark") >= 0);
 const slots = theme.homeSlots();
 assert.strictEqual(slots.swipe, false);
 ["热食直达","小卖部","床位码"].forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
-["群聊","会员","定制包装","星期三"].forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
+["群聊","会员","消息","星期三"].forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
 assert.strictEqual(slots.promoKicker, "本周推荐");
 assert.strictEqual(slots.promoTitle, "酱香脆脆鸡");
 assert.ok(!promo.includes('<view class="promo-label">' + slots.promoKicker + '</view>'));

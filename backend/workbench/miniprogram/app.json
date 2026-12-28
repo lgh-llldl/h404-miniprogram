@@ -1,6 +1,8 @@
 {
   "pages": [
     "pages/entry/index",
+    "pages/inbox/index",
+    "pages/inbox/detail",
     "pages/denied/index",
     "pages/merchant/home/index",
     "pages/runner/pool/index",

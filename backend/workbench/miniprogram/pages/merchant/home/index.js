@@ -54,6 +54,7 @@ function mapOrder(order) {
   const raw = order || {};
   const kitchenStatus = raw.kitchenStatus || '';
   return {
+    orderId: raw.orderId || '',
     merchantOrderId: displayValue(raw.merchantOrderId),
     orderNo: displayValue(raw.orderNo || raw.orderId),
     canAccept: kitchenStatus === 'pending',

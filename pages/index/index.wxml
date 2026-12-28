@@ -66,9 +66,9 @@
         <image class="crown-icon" src="/assets/home/v2/crown.png" mode="aspectFit" />
         <text>会员</text>
       </view>
-      <view class="feature" hover-class="pressed" bindtap="goPackaging" aria-role="button">
-        <image class="pack-icon" src="/assets/home/v2/pack.png" mode="aspectFit" />
-        <text>定制包装</text>
+      <view class="feature" hover-class="pressed" bindtap="goInbox" aria-role="button">
+        <image class="pack-icon" src="/assets/home/v2/chat.png" mode="aspectFit" />
+        <text>消息</text>
       </view>
       <view class="feature" hover-class="pressed" bindtap="goWed" aria-role="button">
         <image class="wed-icon" src="/assets/home/v2/wed.png" mode="aspectFit" />
