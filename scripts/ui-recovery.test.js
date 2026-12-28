@@ -69,3 +69,36 @@ test('50 synthetic orders: one list across the render bridge, filters and double
   assert.equal(opens,1)
   assert(!calls[0].orders)
 })
+test('privacy and compliance repeated navigation with simulated 10-page limit',()=>{
+  const stack=['pages/profile/profile','pages/privacy/privacy']
+  global.getCurrentPages=()=>stack.map(route=>({route}))
+  global.wx={navigateTo(o){
+    if(stack.length===10)o.fail?.()
+    else stack.push(o.url.slice(1))
+    o.complete?.()
+  },redirectTo(o){stack[stack.length-1]=o.url.slice(1);o.complete?.()},
+  navigateBack(o){stack.splice(-o.delta);o.complete?.()}}
+  for(let n=0;n<12;n++){
+    const p=page('../'+stack.at(-1))
+    const next=n%2?'privacy':'compliance'
+    if(n%2)p.goPrivacy()
+    else p.goCompliance()
+    assert.equal(stack.at(-1),'pages/'+next+'/'+next)
+  }
+  console.log('stack depth after 12 taps',stack.length)
+})
+test('bed card: one initial canvas draw, no callback after hide',async t=>{
+  const qr=require('../utils/qrdraw'),old=qr.drawBedQr
+  let draws=0,callback
+  qr.drawBedQr=(id,text,p,done)=>{draws++;callback=done}
+  t.after(()=>{qr.drawBedQr=old})
+  global.wx={getStorageSync:k=>k==='h404_bed_code'?'B12345678':null}
+  global.getApp=()=>({globalData:{}})
+  const p=page('../pages/member/member')
+  p.onShow();p.onReady()
+  await new Promise(resolve=>setTimeout(resolve,115))
+  console.log('bed canvas draws',draws)
+  assert.equal(draws,1)
+  p.onHide();callback('stale')
+  assert(!p.data.qrImage)
+})

@@ -6,6 +6,16 @@ require("./mock-mini").run(async ({ mount, routes, app }) => {
   const home = mount("index");
   home.onShow();
   assert(home.data.adPlaying);
+  for (const current of [1,2,3,0,3,2,1,0]) {
+    home.onAdChange({ detail:{current,source:"touch"} });
+    assert.equal(home.data.adIndex,current);
+  }
+  home.onHide();
+  home.onAdChange({detail:{current:1}});
+  assert(!home.data.adPlaying);
+  home.onShow();
+  assert(home.data.adPlaying && home.data.adIndex===1);
+  console.log("PASS synthetic change events in both directions and hide/show");
   const ids = new Set();
   for (const [pair, slide] of home.data.ad.pairs.entries()) {
     for (const [row, item] of slide.rows.entries()) {

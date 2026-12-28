@@ -15,7 +15,7 @@
 <view wx:if="{{status || error}}" class="hint red" bindtap="latest">{{error || status}}</view>
 <view class="compose" wx:if="{{thread.canReply}}">
  <input maxlength="200" cursor-spacing="24" bindinput="edit" value="{{draft}}" disabled="{{sending}}" placeholder="输入消息，最多200字" aria-label="订单消息"/>
- <button hover-class="none" bindtap="send" disabled="{{sending || loading || !draft}}" loading="{{sending}}">{{retry?'重试':'发送'}}</button>
+ <button hover-class="none" bindtap="send" disabled="{{!draft}}" loading="{{sending || loading}}">{{retry?'重试':'发送'}}</button>
 </view>
 <view wx:elif="{{thread}}" class="hint">{{thread.state}} · 无法继续发送</view>
 </view>

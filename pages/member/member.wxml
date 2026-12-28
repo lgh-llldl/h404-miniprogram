@@ -20,6 +20,7 @@
         <view class="qr-slot">
           <image class="qr-img" src="{{qrImage || '/assets/qr/bed-fallback.png'}}" mode="aspectFit"/>
         </view>
+        <view class="phone">仅供当面核对，图案不可扫码，不能代替送达码</view>
         <canvas canvas-id="bedQr" id="bedQr" class="qr-off"></canvas>
         <view class="phone" wx:if="{{phoneText}}">{{phoneText}}</view>
         <view class="acts">

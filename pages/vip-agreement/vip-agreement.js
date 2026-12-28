@@ -1,3 +1,4 @@
+const infoLink = require("../../utils/infoLink");
 const compliance = require("../../data/compliance");
 const { plans } = require("../../data/vip-config");
 
@@ -17,7 +18,7 @@ Page({
     const channel = query && (query.channel === "convenience" || query.channel === "hot_food") ? query.channel : "";
     this.setData({ channel, focusName: channel ? plans[channel].name : "" });
   },
-  goPrivacy() { wx.navigateTo({ url: "/pages/privacy/privacy" }); },
-  goCompliance() { wx.navigateTo({ url: "/pages/compliance/compliance" }); },
+  goPrivacy() { infoLink(this, "/pages/privacy/privacy"); },
+  goCompliance() { infoLink(this, "/pages/compliance/compliance"); },
   onShareAppMessage() { return { title: "H404 付费会员服务协议", path: "/pages/vip-agreement/vip-agreement" }; }
 });

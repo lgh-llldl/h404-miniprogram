@@ -29,7 +29,7 @@ Page({
     const orders = wx.getStorageSync("h404_orders") || [];
     this._payload = "H404|" + codeId + "|" + (view.bound ? view.place : "UNBOUND");
     this.setData({
-      address,
+      qrImage: "", address,
       codeId,
       bound: view.bound,
       place: view.place,
@@ -39,25 +39,27 @@ Page({
       steps: view.steps,
       lastOrderNo: orders[0] ? (orders[0].orderNo || orders[0].id || "") : ""
     });
-    this.paintQr();
+    if (this._ready) this.paintQr();
   },
+  onHide() { this._paint = null; },
+  onUnload() { this._paint = null; },
   onReady() {
+    this._ready = true;
     this.paintQr();
   },
   paintQr() {
     const payload = this._payload || ("H404|" + (this.data.codeId || "BED"));
-    const that = this;
-    setTimeout(() => {
-      drawBedQr("bedQr", payload, that, (src) => {
-        if (src) that.setData({ qrImage: src });
-      });
-    }, 80);
+    const token = this._paint = {};
+    drawBedQr("bedQr", payload, this, src => {
+      if (token === this._paint) this.setData({ qrImage: src || "" });
+    });
   },
   goAddress() {
     wx.navigateTo({ url: "/pages/address/address" });
   },
   copyCode() {
-    wx.setClipboardData({ data: copyText(this.data.codeId, this.data.place) });
+    wx.setClipboardData({ data: copyText(this.data.codeId, this.data.place),
+      fail: () => wx.showToast({ title: "复制失败，请重试", icon: "none" }) });
   },
   onShareAppMessage() {
     return shareCard("bed", { place: this.data.place });

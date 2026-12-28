@@ -1,3 +1,4 @@
+const infoLink = require("../../utils/infoLink");
 const compliance = require("../../data/compliance");
 
 Page({
@@ -7,7 +8,7 @@ Page({
     sections: compliance.PRIVACY_POLICY.sections,
     filingNote: compliance.FILING_NOTE
   },
-  goCompliance() { wx.navigateTo({ url: "/pages/compliance/compliance" }); },
+  goCompliance() { infoLink(this, "/pages/compliance/compliance"); },
   goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
   onShareAppMessage() { return { title: "H404 隐私政策", path: "/pages/privacy/privacy" }; }
 });

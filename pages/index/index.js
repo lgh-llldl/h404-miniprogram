@@ -77,7 +77,7 @@ Page({
     promoIndex: initialPromo,
     transitionMs,
     ad: bg.preview && bg.ad.enabled && bg.ad.pairs.length ? bg.ad : null,
-    adPlaying: false,
+    adPlaying: false, adIndex: 0,
     characters,
     partner: initialPartner,
     switchMode: bg.switchMode,
@@ -253,6 +253,12 @@ Page({
     const slide = slides[index];
     if (slide && slide.foodId && findFood(slide.foodId)) toGoods(slide.foodId);
     else if (slide && slide.menuCat) toMenu(slide.menuCat);
+  },
+  onAdChange(e) {
+    const index = e.detail.current;
+    if (this.data.ad && this.data.ad.pairs[index] && index !== this.data.adIndex) {
+      this.setData({ adIndex: index });
+    }
   },
   openAd(e) {
     if (!this._visible || this._openingAd || !this.data.ad) return;

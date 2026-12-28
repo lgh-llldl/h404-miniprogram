@@ -82,9 +82,9 @@
     </view>
 
     <view class="v2-ad" wx:if="{{ad}}">
-      <swiper autoplay="{{adPlaying}}" circular interval="4600" duration="420">
+      <swiper autoplay="{{adPlaying}}" circular interval="4600" duration="420" bindchange="onAdChange">
         <swiper-item wx:for="{{ad.pairs}}" wx:for-item="slide" wx:key="key" wx:for-index="pair">
-          <view wx:for="{{slide.rows}}" wx:key="id" class="strip {{item.kind}}" data-pair="{{pair}}" data-row="{{index}}" bindtap="openAd" aria-role="button" aria-label="{{item.tag}}，{{item.label}}，查看商品">
+          <view wx:for="{{slide.rows}}" wx:key="id" class="strip {{item.kind}} {{adPlaying && adIndex===pair?'enter':''}}" data-pair="{{pair}}" data-row="{{index}}" bindtap="openAd" aria-role="button" aria-label="{{item.tag}}，{{item.label}}，查看商品">
             <image src="{{item.src}}" mode="aspectFill" binderror="hideAd" />
             <view class="wash"></view>
             <view class="ad-tag">{{item.tag}}　›</view>
