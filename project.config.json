@@ -2,6 +2,11 @@
   "description": "H404 宿舍专送小程序（对标公开点餐 IA，无第三方商标）",
   "packOptions": {
     "ignore": [
+      {"type":"file","value":"assets/talk.jpg"},
+      {"type":"file","value":"assets/horn.jpg"},
+      {"type":"file","value":"assets/fire.jpg"},
+      {"type":"file","value":"assets/likes.jpg"},
+      {"type":"file","value":"assets/reply.jpg"},
       { "value": "backend", "type": "folder" },
       { "value": "docs", "type": "folder" },
       {
@@ -63,7 +68,39 @@
       {
         "value": "assets/home/ico-pack.png",
         "type": "file"
-      }
+      },
+      {"type": "folder", "value": "node_modules"},
+      {"type": "folder", "value": "tests"},
+      {"type": "folder", "value": "logs"},
+      {"type": "folder", "value": "coverage"},
+      {"type": "folder", "value": ".github"},
+      {"type": "suffix", "value": ".log"},
+      {"type": "suffix", "value": ".bundle"},
+      {"type": "suffix", "value": ".tar.gz"},
+      {"type": "suffix", "value": ".zip"},
+      {"type": "file", "value": "assets/tab-code-on.png"},
+      {"type": "file", "value": "assets/tab-code.png"},
+      {"type": "file", "value": "assets/tab-home-active.png"},
+      {"type": "file", "value": "assets/tab-home-on.png"},
+      {"type": "file", "value": "assets/tab-home.png"},
+      {"type": "file", "value": "assets/tab-me-active.png"},
+      {"type": "file", "value": "assets/tab-me-on.png"},
+      {"type": "file", "value": "assets/tab-me.png"},
+      {"type": "file", "value": "assets/tab-menu-active.png"},
+      {"type": "file", "value": "assets/tab-menu.png"},
+      {"type": "file", "value": "assets/tab-order-on.png"},
+      {"type": "file", "value": "assets/tab-order.png"},
+      {"type": "file", "value": "assets/tab-orders-active.png"},
+      {"type": "file", "value": "assets/tab-orders.png"},
+      {"type": "file", "value": "assets/tab-play-on.png"},
+      {"type": "file", "value": "assets/tab-play.png"},
+      {"type": "file", "value": "assets/campus.jpg"},
+      {"type": "file", "value": "assets/sun.jpg"},
+      {"type": "file", "value": "assets/nav-forum.png"},
+      {"type": "file", "value": "assets/nav-me.png"},
+      {"type": "file", "value": "assets/nav-order.png"},
+      {"type": "file", "value": "assets/home/v2/chicken-burger.jpg"},
+      {"type": "file", "value": "assets/home/v2/pack.png"}
     ],
     "include": []
   },

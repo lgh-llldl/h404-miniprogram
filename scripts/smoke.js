@@ -358,7 +358,7 @@ assert.match(tabCss, /\.house \{ -webkit-mask-image: url\("data:image\/png;base6
 assert.match(tabCss, /\.i1 \{ -webkit-mask-image: url\("data:image\/png;base64,/);
 assert.ok(tabWxml.includes('/assets/home/v2/gift.png'));
 
-assert.ok(appJson.pages.includes("pages/forum/forum"));
+assert.ok(appJson.subPackages.some(pkg=>pkg.root==="pages/forum" && pkg.pages.includes("forum")));
 const forum = read("pages/forum/forum.js");
 assert.ok(forum.includes("论坛即将开放"));
 assert.ok(read("pages/forum/forum.wxml").includes('bindtap="comingSoon"'));
