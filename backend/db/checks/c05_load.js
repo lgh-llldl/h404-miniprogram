@@ -121,8 +121,10 @@ async function main() {
       pattern, avgCallsPerOperation: avgCalls,
       stages: [],
     };
+    // Preserve a bounded set across ramps. A stage change is not a new customer.
+    const recentOrders = [];
     for (const level of levels) {
-      const s = await stage(db, child, base, level, poolMax);
+      const s = await stage(db, child, base, level, poolMax, recentOrders);
       report.stages.push(s);
       const { samples, topQueriesByTotalTime, topQueriesByMeanTime, ...rest } = s;
       console.log(JSON.stringify(rest));
@@ -138,7 +140,7 @@ async function main() {
   }
 }
 
-async function stage(db, child, base, level, poolMax) {
+async function stage(db, child, base, level, poolMax, recentOrders) {
   const model = models[level];
   const targetRps = model.rps;
   const opRate = targetRps / avgCalls;
@@ -198,7 +200,6 @@ async function stage(db, child, base, level, poolMax) {
     return data;
   }
   const free = runnerTokens.slice();
-  const recentOrders = [];
   let journeysDone = 0;
   async function journey() {
     const runner = free.pop();
@@ -241,7 +242,7 @@ async function stage(db, child, base, level, poolMax) {
     if (kind === "runnerTrips") return call("runnerTrips", runnerTokens[i % RUNNERS], "/deliveries/trips");
     if (kind === "status") {
       const id = recentOrders.length ? recentOrders[i % recentOrders.length] : null;
-      return id ? call("status", buyer, "/orders/" + id) : call("status", buyer, "/orders");
+      return id ? call("status", buyer, "/orders/" + id) : call("orderList", buyer, "/orders");
     }
     return journey();
   }
@@ -278,6 +279,7 @@ async function stage(db, child, base, level, poolMax) {
     }).finally(() => pending.delete(task));
     pending.add(task);
   }
+  const offeredSeconds = (performance.now()-start)/1000;
   await Promise.all(pending);
   if (!stopped) await sleep(Math.max(0, start + span * 1000 - performance.now()));
   const seconds = (performance.now() - start) / 1000;
@@ -298,11 +300,11 @@ async function stage(db, child, base, level, poolMax) {
     };
   }
   const peak = (f) => Math.max(...samples.map(f));
-  function isRead(r) { return ["admin","products", "status", "runnerTrips", "detail", "runnerAvailable", "runnerDetail", "login"].includes(r.name); }
+  function isRead(r) { return ["orderList","admin","products", "status", "runnerTrips", "detail", "runnerAvailable", "runnerDetail", "login"].includes(r.name); }
   const reads=stats.filter(isRead);
   const writes = stats.filter((r) => ["quote", "order", "pay", "callback", "merchantReady", "claim", "pickup", "depart", "upload", "complete"].includes(r.name));
   return {
-    stopped, span, level, ...model, targetRps, seconds: +seconds.toFixed(2), scheduledOps: scheduled, droppedOps: dropped, failedOps, journeysDone,
+    stopped, offeredSeconds, span, level, ...model, targetRps, seconds: +seconds.toFixed(2), scheduledOps: scheduled, droppedOps: dropped, failedOps, journeysDone,
     journeyErrors,
     overall: summary(stats),
     reads: summary(reads),
