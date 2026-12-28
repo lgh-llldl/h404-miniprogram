@@ -29,9 +29,9 @@ function installWx() {
     removeStorageSync: k => storage.delete(k),
     showToast: o => log.toasts.push(o && o.title),
     showModal: o => { log.modals.push(o); if (o && o.success) o.success({ confirm: true, cancel: false }); },
-    navigateTo: o => log.nav.push(o.url),
-    redirectTo: o => log.nav.push(o.url),
-    switchTab: o => log.nav.push(o.url),
+    navigateTo: o => { log.nav.push(o.url); o.complete?.(); },
+    redirectTo: o => { log.nav.push(o.url); o.complete?.(); },
+    switchTab: o => { log.nav.push(o.url); o.complete?.(); },
     navigateBack: () => {},
     request: o => { log.requests.push(o.url); if (o.fail) o.fail({ errMsg: 'network disabled in D05 simulation' }); },
   };
