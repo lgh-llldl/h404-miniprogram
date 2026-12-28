@@ -173,9 +173,10 @@ test('D01 API+PG: hot food cross-store and convenience orders persist; list/deta
   const env = installWx(f.url(), { storage: { h404_mock_base_url: f.url() } });
   customerApp();
   const ordersPage = loadPage('pages/orders/orders.js');
+  assert.equal(ordersPage.data.filter, "all");
   await ordersPage.onShow();
-  await settle(() => (ordersPage.data.orders || []).some(o => o.id === hot.orderId), 'orders page');
-  assert.ok((ordersPage.data.orders || []).some(o => o.id === conv.orderId));
+  await settle(() => (ordersPage.data.list || []).some(o => o.id === hot.orderId), 'orders page');
+  assert.ok((ordersPage.data.list || []).some(o => o.id === conv.orderId));
 
   const detailPage = loadPage('pages/order-detail/order-detail.js', { id: hot.orderId });
   await detailPage.load();
@@ -187,7 +188,7 @@ test('D01 API+PG: hot food cross-store and convenience orders persist; list/deta
   env.wx.clearStorageSync();
   env.wx.setStorageSync('h404_mock_base_url', f.url());
   await ordersPage.onShow();
-  await settle(() => (ordersPage.data.orders || []).some(o => o.id === hot.orderId), 'after clear');
+  await settle(() => (ordersPage.data.list || []).some(o => o.id === hot.orderId), 'after clear');
   assert.equal(env.wx.getStorageSync('h404_orders'), '');
 
   // (b) re-login with fresh session for the same demo customer (mock openid 'customer')
@@ -198,7 +199,7 @@ test('D01 API+PG: hot food cross-store and convenience orders persist; list/deta
   assert.ok(listAfterLogin.json.data.items.some(x => x.orderId === hot.orderId), 're-login restores orders');
   // page reload with cleared storage still uses vip mock token which is the same demo user
   await ordersPage.onShow();
-  await settle(() => (ordersPage.data.orders || []).some(o => o.id === hot.orderId), 'page after relogin');
+  await settle(() => (ordersPage.data.list || []).some(o => o.id === hot.orderId), 'page after relogin');
 
   // (c) backend restart against same PostgreSQL
   await f.restart('mock', '1');
