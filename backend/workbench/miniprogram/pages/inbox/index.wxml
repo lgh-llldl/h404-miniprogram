@@ -20,5 +20,5 @@
 <view wx:if="{{loading}}" class="hint">同步中…</view>
 <view wx:elif="{{error}}" class="hint" bindtap="refresh">{{error}} · 刷新</view>
 <view wx:elif="{{!matches}}" class="hint">{{query?'未找到匹配的订单消息':'暂无订单私信'}}</view>
-<button wx:if="{{cursor}}" bindtap="more" disabled="{{loading}}">更多会话</button>
+<button hover-class="none" wx:if="{{cursor}}" bindtap="more" loading="{{loading}}">更多会话</button>
 </view>
