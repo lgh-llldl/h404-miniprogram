@@ -12,6 +12,11 @@ const root = "/admin/finance/",
 const reason = "isolated fixture";
 async function fixture(t, legacy = false) {
   const ctx = await setup(t, "1", undefined, legacy);
+  // Current HTTP writers require the additive label schema while generating fixtures.
+  if (legacy) {
+    const labels = (await require("../migrate").filesIn()).find(f => f.version === "0028_display_numbers");
+    await ctx.db.query(labels.sql);
+  }
   const { api, db } = ctx;
   const config = (skuId = "sku_hot_a_800", priceFen = 307) =>
     api(admin, root + "price", { skuId, priceFen, reason, expectedRevision: 0 });
@@ -493,6 +498,8 @@ test("A07 prior week reissue defers both legs of cross-week refund", async t => 
 });
 
 async function upgradeIdentity(db) {
+  // Restore the isolated pre-0009 schema, including unlabeled historical orders.
+  await db.query("ALTER TABLE orders DROP COLUMN display_order_no, DROP COLUMN business_date; DROP TABLE daily_order_counters");
   for (const file of (await require("../migrate").filesIn()).slice(8))
     await db.withTransaction(tx => tx.query(file.sql));
 }
