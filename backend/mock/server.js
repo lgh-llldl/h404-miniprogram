@@ -349,7 +349,7 @@ function acceptMerchantOrder(row, method, actorId, requestId) {
       ruleVersion: row.acceptRuleVersion
     }
   });
-  emit({
+  if (row.channel === "hot_food") emit({
     eventId: id("evt"),
     eventType: "print.requested",
     aggregateType: "merchant_order",

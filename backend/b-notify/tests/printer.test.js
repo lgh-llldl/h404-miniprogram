@@ -46,17 +46,11 @@ test("T35 mixed acceptance, shop separation, explicit authorized copies, replay 
   assert.equal(await fresh.reprint(h.a, a.jobId, request), copy);
 });
 
-test("convenience quantities and specs, no membership disclosure", async t => {
+test("convenience never creates printer jobs", async t => {
   const { paid, w, handles: h } = await setup(t);
   await paid([], { channel: "convenience", items: [{ skuId: "shop-noodles::普通桶", quantity: 3 }], noodleQty: 2 });
   await w.sync();
-  const [job] = w.printStatus(h.store);
-  const text = await w.preview(h.store, job.jobId);
-  assert.match(text, /普通桶 ×3/);
-  assert.match(text, /冲泡 2 份/);
-  assert.match(text, /订单号  /);
-  assert.match(text, /送达    .*312寝/);
-  assert.doesNotMatch(text, /会员|免费|取餐码/);
+  assert.deepEqual(w.printStatus(h.store), []);
 });
 
 for (const outcomes of [["not_printed", "printed"], ["timeout", "printed"],

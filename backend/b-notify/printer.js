@@ -56,7 +56,7 @@ function enqueue(state, event) {
   const jobs = state.printJobs ||= [];
   if (jobs.some(j => j.merchantOrderId === event.merchantOrderId)) return;
   const { eventId, orderId, merchantId, merchantOrderId, occurredAt } = event;
-  jobs.push({ eventId, orderId, merchantId, merchantOrderId, acceptedAt: occurredAt,
+  jobs.push({ channel: "hot_food", eventId, orderId, merchantId, merchantOrderId, acceptedAt: occurredAt,
     jobId: randomUUID(), copy: false, status: "queued", history: [] });
 }
 
@@ -78,7 +78,7 @@ function createPrinter({ directory, journal, readOrder, simulate = ({ action }) 
     return job;
   }
   function active(job, view) {
-    return view.orderId === job.orderId && ["paid", "partially_refunded"].includes(view.paymentStatus) &&
+    return view.channel === "hot_food" && view.orderId === job.orderId && ["paid", "partially_refunded"].includes(view.paymentStatus) &&
       !["cancelled", "delivered"].includes(view.fulfillmentStatus) &&
       view.merchantOrders.some(s => s.merchantOrderId === job.merchantOrderId && s.merchantId === job.merchantId &&
         ["accepted", "preparing", "ready"].includes(s.kitchenStatus));

@@ -240,8 +240,7 @@ test("A02 小卖部普通订单可创建、模拟付款并在重启前查询", a
     "delivery.task_opened": 1,
     "merchant.accepted": 1,
     "merchant.order_created": 1,
-    "payment.succeeded": 1,
-    "print.requested": 1
+    "payment.succeeded": 1
   });
 
   const list = await request(port, "GET", "/api/v1/orders", undefined, auth(CUSTOMER));
@@ -280,8 +279,7 @@ test("A02 并发重复支付回调只结算一次，不重复扣库存、子单�
     "delivery.task_opened": 1,
     "merchant.accepted": 1,
     "merchant.order_created": 1,
-    "payment.succeeded": 1,
-    "print.requested": 1
+    "payment.succeeded": 1
   });
   t.diagnostic("concurrent callbacks=5 settled=1 duplicated=4 stock=999 merchantOrders=1 events=4");
 });

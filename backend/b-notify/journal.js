@@ -81,7 +81,7 @@ function openJournal({ file, consumer, directory, mockPrint, simulateFailure = (
         row.merchantId = e.merchantId;
         row.merchantOrderId = e.merchantOrderId;
         if (order) next.orders[index === -1 ? next.orders.length : index] = order;
-        if (mockPrint) require("./printer").enqueue(next, row);
+        if (mockPrint && order?.channel === "hot_food") require("./printer").enqueue(next, row);
         for (const plan of plans) attempt(next, row, plan);
       } else {
         // Replays never broaden recipients. Recheck bindings before a failed-only retry.

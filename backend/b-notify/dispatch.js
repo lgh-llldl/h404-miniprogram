@@ -110,6 +110,7 @@ function openQueue({ file, directory, adapters = createAdapters(), retryPolicy, 
     const next = structuredClone(state);
     const out = { created: 0, duplicate: 0 };
     for (const p of printJobs) {
+      if (p.channel !== "hot_food") continue;
       if (!["queued", "printed", "retryable", "unknown"].includes(p.status)) continue;
       const spec = { idempotencyKey: "print|" + p.jobId + "|cloud_print", adapter: "cloud_print",
         channel: "cloud_print", recipientRef: p.merchantId, eventId: p.eventId ?? null, orderId: p.orderId,
