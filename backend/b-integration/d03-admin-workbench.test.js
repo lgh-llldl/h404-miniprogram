@@ -392,6 +392,10 @@ test('D03-5: refund approve & reject in admin workbench + H404_ADMIN_RBAC_SEPARA
   await f.restart();
 
   const page = openWbPage('pages/admin/after-sales/index');
+  global.wx.showModal = options => {
+    assert.match(options.content, /退款单 .+\n金额 .+\n原因 .+/);
+    options.success({ confirm: true });
+  };
   await settle(() => !page.data.loading, 'after-sales rbac load');
   page.onReasonInput({ detail: { value: 'ops管理员越权尝试批准退款' } });
   await page.onApproveRefund({ currentTarget: { dataset: { refundId: refundId1 } } });
