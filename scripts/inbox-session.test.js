@@ -147,3 +147,57 @@ test('stable cursor survives a moving page boundary and counts unseen pages',asy
   const rest=await get(first.nextCursor)
   assert.deepEqual(rest.items.map(x=>x.threadId),['t20','t21','t22'])
 })
+
+test('history beyond 100 stays reachable through background refresh and returns to latest',async t=>{
+  const all=Array.from({length:243},(_,i)=>({...thread,threadId:'T'+i,unreadCount:i===242?1:0}))
+  const p=mount(t,session(async path=>{
+    if(path==='/messages')return {}
+    const params=new URL(path,'http://127.0.0.1').searchParams
+    const from=Number(params.get('cursor'))||0
+    const end=from+Math.min(100,Number(params.get('limit'))||20)
+    return {items:all.slice(from,end),nextCursor:end<all.length?String(end):null,counts:{runner:1}}
+  }))
+  await p.onShow()
+  for(let n=0;n<5;n++)await p.more()
+  const oldest=p.data.rows[p.data.rows.length-1].threadId
+  assert.equal(oldest,'T119')
+  p.onHide();await p.onShow()
+  assert.equal(p.data.rows[p.data.rows.length-1].threadId,oldest)
+  for(let i=0;i<12&&p.data.cursor;i++){
+    await p.more()
+    await p.refresh(false,true)
+  }
+  assert.equal(p.data.rows[p.data.rows.length-1].threadId,'T242')
+  assert.equal(p.data.groups.find(g=>g.id==='runner').count,1)
+  await p.newest()
+  assert.equal(p.data.rows[0].threadId,'T0')
+})
+
+test('lost response, process replacement and retyping cannot silently resend',async t=>{
+  let writes=0,confirmed=false
+  const stored=[]
+  const s=session(async(path,body)=>{
+    if(!body)return {thread,items:stored.slice()}
+    writes++
+    assert.equal(body.expectedSeq,stored.length)
+    stored.push({messageId:'M'+writes,seq:writes,threadId:'T',mine:true,text:body.text})
+    if(writes===1)throw Error('connection lost after commit')
+    return {thread,threadId:'T',message:stored[1]}
+  })
+  const first=mount(t,s,{threadId:'T'})
+  await first.onShow()
+  first.edit({detail:{value:'收到'}})
+  await first.send()
+  assert.ok(first.data.retry);first.onUnload()
+  const next=mount(t,s,{threadId:'T'})
+  wx.showModal=o=>o.success({confirm:confirmed})
+  await next.onShow()
+  assert.equal(next.data.draft,'')
+  assert.equal(next.data.messages.length,1)
+  next.edit({detail:{value:'收到'}})
+  await next.send()
+  assert.equal(writes,1)
+  confirmed=true
+  await next.send()
+  assert.equal(writes,2)
+})

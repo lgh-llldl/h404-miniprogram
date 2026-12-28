@@ -11,7 +11,9 @@ module.exports=(db,a,r,token)=>db.withTransaction(async tx=>{
       WHERE (x.action='reports' OR x.action LIKE 'review:%') AND t.staff_id<>$1 AND t.customer_id<>$1
       ORDER BY CASE x.action WHEN 'reports' THEN 0 WHEN 'review:reviewing' THEN 1 ELSE 2 END`,[user]),
     // One consistent statement for a foreground refresh, no per-thread lock cascade.
-    list:()=>tx.many(`SELECT t.*,jsonb_build_object(
+    list:()=>tx.many(`SELECT t.id,t.order_id,t.kind,t.staff_id,t.customer_id,t.epoch,t.scope_id,
+      jsonb_array_length(t.messages) AS total,t.messages->-1 AS last_message,
+      stats.replies,stats.unread,jsonb_build_object(
       'orderNo',o.order_no,'businessDate',o.business_date,'displayOrderNo',o.display_order_no,
       'customerId',o.customer_id,'channel',o.channel,'paymentStatus',o.payment_status,
       'fulfillmentStatus',o.fulfillment_status,
@@ -23,8 +25,15 @@ module.exports=(db,a,r,token)=>db.withTransaction(async tx=>{
       LEFT JOIN delivery_tasks d ON d.order_id=o.id AND d.id=t.scope_id AND t.kind='runner'
       LEFT JOIN order_support_grants g ON g.order_id=o.id AND g.id=t.scope_id AND t.kind='support'
         AND g.revoked_at IS NULL AND g.expires_at>statement_timestamp()
+      CROSS JOIN LATERAL (
+        SELECT count(*) FILTER (WHERE msg->>'side'='customer')::int AS replies,
+               count(*) FILTER (WHERE CASE WHEN $3::boolean THEN
+                 idx>t.customer_read AND msg->>'side'<>'customer'
+                 ELSE idx>t.staff_read AND msg->>'side'='customer' END)::int AS unread
+        FROM jsonb_array_elements(t.messages) WITH ORDINALITY AS m(msg,idx)
+      ) stats
       WHERE ${a.role==="customer"?"t.customer_id":"t.staff_id"}=$1
-        AND ($2::text IS NULL OR t.order_id=$2)`,[a.userId,r.query.get("orderId")]),
+        AND ($2::text IS NULL OR t.order_id=$2)`,[a.userId,r.query.get("orderId"),a.role==="customer"]),
     reported:(actor,ref,seq)=>tx.one("SELECT 1 FROM order_thread_actions WHERE actor=$1 AND ref=$2 AND seq=$3 AND action='reports' LIMIT 1",[actor,ref,seq]),
     thread:id=>tx.one("SELECT * FROM order_threads WHERE id=$1",[id]),
     async order(id,write){

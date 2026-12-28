@@ -63,7 +63,12 @@ for(const pg of [false,true]) test("order threads HTTP "+(pg?"PG":"memory"),asyn
   for(const bad of ["电话 138 0000 0000","https://example.invalid","加微信","a".repeat(201)])
     await api(buyer,msg,{text:bad},400);
   await api(buyer,msg,{text:"收到",photoUrl:"x"},400);
-  await api(buyer,msg,{text:"收到"});
+  const guarded={text:"收到",expectedSeq:1},requestKey=randomUUID();
+  const sent=await api(buyer,msg,guarded,200,requestKey);
+  assert.equal((await api(buyer,msg,guarded,200,requestKey)).message.messageId,sent.message.messageId);
+  await api(buyer,msg,guarded,409);
+  await api(merchant,first,{...body,expectedSeq:0},409);
+  await api(buyer,msg,{text:"收到",expectedSeq:-1},400);
   assert.equal((await api(merchant,msg)).items.length,2);
   const conv=await api(shop,"/orders/"+b.orderId+"/order-threads",{text,merchantOrderId:b.merchantOrderId});
   assert.equal(conv.thread.channel,"convenience");

@@ -54,14 +54,14 @@ function reason(t,o,customer) {
       ["assigned","picked_up","delivering"].includes(d.status)) ||
      t.kind==="merchant"&&!o.stores.some(m=>m.merchantOrderId===t.scope_id&&!["cancelled","completed","rejected"].includes(m.kitchenStatus)) ||
      t.kind==="support"&&!o.grants.some(g=>g.id===t.scope_id))return "ORDER_CLOSED";
-  if(t.messages.length>=60 || customer&&t.messages.filter(m=>m.side==="customer").length>=10)return "REPLY_LIMIT";
+  if((t.total??t.messages.length)>=60 || customer&&(t.replies??t.messages.filter(m=>m.side==="customer").length)>=10)return "REPLY_LIMIT";
   return null;
 }
 function view(t,o,customer) {
-  const last=t.messages.at(-1),readOnlyReason=reason(t,o,customer);
+  const last=t.last_message??t.messages.at(-1),readOnlyReason=reason(t,o,customer);
   return {threadId:t.id,orderId:t.order_id,orderNo:o.orderNo,...require("./display").fields(o),channel:o.channel,peerRole:t.kind,
     peerLabel:customer?labels[t.kind]:"顾客",lastText:last.text,updatedAt:last.createdAt,
-    unreadCount:t.messages.filter(m=>m.seq>(customer?t.customer_read:t.staff_read)&&
+    unreadCount:t.unread??t.messages.filter(m=>m.seq>(customer?t.customer_read:t.staff_read)&&
       (m.side==="customer")!==customer).length,canReply:!readOnlyReason,readOnlyReason};
 }
 function page(items,after,key,size=20) {
@@ -118,6 +118,11 @@ async function handle(store,a,r) {
   if(grant&&!allowedSupport(a)||first&&customer)fail("FORBIDDEN","无权限",403);
   const report=action==="reports";
   const keys=grant?[]:report?["seq"]:read?["throughSeq"]:first?["text",fields[kind]]:["text"];
+  const guarded=(first||action==="send")&&Object.hasOwn(body,"expectedSeq");
+  if(guarded){
+    if(!Number.isSafeInteger(body.expectedSeq)||body.expectedSeq<0||body.expectedSeq>60)invalid();
+    keys.push("expectedSeq");
+  }
   if(Object.keys(body).length!==keys.length||keys.some(k=>!Object.hasOwn(body,k)))invalid();
   let scope,epoch="";
   if(first){
@@ -167,6 +172,8 @@ async function handle(store,a,r) {
   if(prior)m=t.messages[prior.seq-1];
   else {
     if(reason(t,o,customer))closed();
+    // The parent lock serializes a late first attempt with a fresh process/key.
+    if(guarded&&body.expectedSeq!==t.messages.length)fail("THREAD_CHANGED","会话已更新，请重新核对",409);
     const text=review(body.text);
     if(await store.limited(actor,oid))fail("RATE_LIMITED","请稍后再试",429);
     m={messageId:randomUUID(),threadId:t.id,seq:t.messages.length+1,side:kind,text,createdAt:record.created_at};

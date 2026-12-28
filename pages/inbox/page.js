@@ -16,7 +16,7 @@ function card(t){
 function hint(e){
   return ({202:'等待审核，请刷新查看',400:'请修改内容，不要发送联系方式或链接',401:'登录已过期，请重新登录',403:'无权联系该订单',404:'会话不可用',409:'状态已变化，请刷新核对',429:'发送过于频繁，请稍后再试',503:'审核暂不可用，请稍后重试'})[e.statusCode]||'连接异常，请重试'
 }
-const empty={rows:[],groups:[],messages:[],note:null,draft:'',query:'',cursor:'',thread:null,loading:false,sending:false}
+const empty={rows:[],groups:[],messages:[],note:null,draft:'',query:'',cursor:'',older:false,thread:null,loading:false,sending:false}
 Page({
   data:{...empty,staff,group:'',detail:false,error:'',status:''},
   onLoad(q={}){
@@ -55,8 +55,9 @@ Page({
     this.pause()
     this.closed=true
     this.stop?.()
-    this.stop=this.attempt=this.read=this.session=this.source=this.id=this.counts=this.reportKey=null
+    this.lastOwn=this.stop=this.attempt=this.read=this.session=this.source=this.id=this.counts=this.reportKey=null
     this.history=false
+    this.startCursor=''
     this.opening=false
     this.setData({...empty,group:'',matches:0,anchor:'',status:'',retry:false,error:'身份已变化，请重新进入'})
   },
@@ -67,6 +68,7 @@ Page({
   },
   onPullDownRefresh(){return this.refresh().finally(()=>wx.stopPullDownRefresh())},
   more(){if(this.data.cursor)return this.refresh(true)},
+  newest(){return this.refresh('newest')},
   async refresh(more=false,quiet=false){
     if(this.closed||this.hidden||this.data.sending||this.loadToken)return
     clearTimeout(this.timer)
@@ -104,13 +106,21 @@ Page({
             else this.setData({note:{text:'通知同步失败，点击查看'}})
           })
         }
-        const path='/order-threads?'+(cursor?'cursor='+enc(cursor)+'&':'limit='+Math.max(20,this.data.rows.length)+'&')+'stable=1'
+        // Re-fetch the visible window, including permission changes. Never retain an
+        // older page solely because it fell outside the server's first 100 rows.
+        const reset=more==='newest'
+        const shift=cursor&&this.data.rows.length>=100
+        const start=reset?'':shift?cursor:this.startCursor||''
+        const after=cursor||start
+        const limit=cursor||reset?20:Math.max(20,this.data.rows.length)
+        const path='/order-threads?'+(after?'cursor='+enc(after)+'&':'')+'limit='+limit+'&stable=1'
         const r=await session.request(path)
         if(!current())return
-        const map=new Map((cursor?this.data.rows:[]).map(t=>[t.threadId,t]))
+        const map=new Map((cursor&&!shift?this.data.rows:[]).map(t=>[t.threadId,t]))
         for(const t of r.items)map.set(t.threadId,card(t))
         this.counts=r.counts
-        this.setData({rows:[...map.values()],cursor:r.nextCursor,error:''})
+        this.startCursor=start
+        this.setData({rows:[...map.values()],older:!!start,cursor:r.nextCursor,error:''})
         this.filter()
       }else{
         const base='/order-threads/'+enc(this.id)
@@ -121,6 +131,7 @@ Page({
         const bySeq=new Map((cursor?previous:[]).map(m=>[m.seq,m]))
         for(const m of r.items)bySeq.set(m.seq,{...m,when:time(m.createdAt)})
         const all=[...bySeq.values()].sort((a,b)=>a.seq-b.seq)
+        if(!cursor)this.lastOwn=all.slice().reverse().find(m=>m.mine)?.text
         const latest=all[all.length-1]?.seq
         const changed=latest!==previous[previous.length-1]?.seq
         if(cursor)this.history=true
@@ -128,7 +139,7 @@ Page({
         const next=messages.length<all.length?String(messages[0].seq):r.nextCursor
         const jump=!cursor&&!this.history&&(changed||!quiet)
         if(jump)this.setData({anchor:''})
-        let status=this.data.retry?'发送未确认，请重试':''
+        let status=this.data.retry?'发送未确认，请重试':this.data.status==='会话有更新，请核对后再发送'?this.data.status:''
         if(this.history&&r.thread.unreadCount)status='有新消息，点击查看'
         this.setData({thread:card(r.thread),messages,cursor:next,anchor:jump?'end':'',error:'',status})
         if(!this.history&&latest&&r.thread.unreadCount&&!cursor&&current()){
@@ -221,9 +232,23 @@ Page({
     this.setData({sending:true,error:'',status:'',retry:false})
     let reload=false
     try{
-      if(this.attempt?.text!==text)this.attempt={text,key:key(),grantKey:key(),source:this.source}
+      if(this.attempt?.text!==text){
+        const messages=this.data.messages
+        const previous=this.lastOwn||messages.slice().reverse().find(m=>m.mine)?.text
+        // No draft, hash of short user text, recipient or credential is stored on disk.
+        // After a restart, reconcile against the authorized server history first.
+        if(previous&&previous===(text.normalize?text.normalize('NFKC'):text)){
+          const confirmed=await new Promise(resolve=>{
+            if(!wx.showModal)return resolve(false)
+            wx.showModal({title:'相同消息已发送',content:'你上一条消息内容相同，仍要再发一次吗？',
+              confirmText:'再次发送',success:r=>resolve(r.confirm===true),fail:()=>resolve(false)})
+          })
+          if(!confirmed||this.hidden||!this.valid())return
+        }
+        this.attempt={text,key:key(),grantKey:key(),source:this.source,expectedSeq:messages[messages.length-1]?.seq||0}
+      }
       const a=this.attempt, q=this.attempt.source
-      const body={text}
+      const body={text,expectedSeq:a.expectedSeq}
       let path
       if(q){
         const root='/orders/'+enc(q.orderId)
@@ -246,9 +271,15 @@ Page({
       reload=true
     }catch(e){
       if(!this.valid())return
-      if(e.statusCode===409&&e.code==='THREAD_READ_ONLY')this.setData({'thread.canReply':false,'thread.state':'只读'})
-      this.setData({retry:true,status:'发送未确认，请重试'})
-      this.failure(e)
+      if(e.code==='THREAD_CHANGED'){
+        this.attempt=null
+        this.setData({retry:false,status:'会话有更新，请核对后再发送'})
+        reload=true
+      }else{
+        if(e.statusCode===409&&e.code==='THREAD_READ_ONLY')this.setData({'thread.canReply':false,'thread.state':'只读'})
+        this.setData({retry:true,status:'发送未确认，请重试'})
+        this.failure(e)
+      }
     }finally{if(!this.closed){this.setData({sending:false});this.schedule()}}
     if(reload)await this.refresh()
   }

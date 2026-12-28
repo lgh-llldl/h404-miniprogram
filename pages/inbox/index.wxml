@@ -3,6 +3,7 @@
 <navigator wx:if="{{!staff && !query}}" url="/pages/messages/messages" class="row">
  <view class="avatar noticeIcon"></view><view class="body">订单通知<view class="sub">{{note.text || '查看配送通知与送达照片'}}</view></view><view class="meta">{{note.when}}<view wx:if="{{note.count}}" class="dot">{{note.count}}</view></view>
 </navigator>
+<view wx:if="{{older}}" class="hint" bindtap="newest" aria-role="button">正在查看历史会话 · 返回最新</view>
 <block wx:for="{{groups}}" wx:key="id" wx:for-item="g">
 <view wx:if="{{!query || g.items.length}}" class="row" bindtap="toggle" data-id="{{g.id}}" aria-role="button" aria-expanded="{{group===g.id}}">
  <view class="avatar {{g.id}}"></view>
