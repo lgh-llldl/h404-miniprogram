@@ -40,7 +40,7 @@
     <view wx:elif="{{loading && !orders.length}}" class="empty">正在加载订单…</view>
     <view wx:elif="{{!orders.length}}" class="empty">当前门店暂无订单</view>
     <view wx:for="{{orders}}" wx:key="merchantOrderId" class="order-card">
-        <navigator wx:if="{{!loadError && item.orderId}}" url="/pages/inbox/detail?role=merchant&orderId={{item.orderId}}&orderNo={{item.orderNo}}&ref={{item.merchantOrderId}}" class="btn btn--secondary btn--small">发消息</navigator>
+        <navigator wx:if="{{!loadError && item.orderId}}" url="/pages/inbox/detail?role=merchant&orderId={{item.orderId}}&orderNo={{item.messageNo}}&ref={{item.merchantOrderId}}" class="btn btn--secondary btn--small">发消息</navigator>
       <view class="order-card__head">
         <view class="order-card__ids">
           <text class="order-card__pickup">订单号 {{item.orderNo}}</text>

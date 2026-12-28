@@ -1,6 +1,6 @@
 <view class="chat">
 <view wx:if="{{thread}}" class="card">
- <view class="body">{{thread.name}} · {{thread.business}}<view>订单 {{thread.orderNo}}</view><view class="red">{{thread.state}}</view></view>
+ <view class="body">{{thread.name}} · {{thread.business}}<view>订单 {{thread.shown}} {{thread.businessDate}}</view><view class="red">{{thread.state}}</view></view>
  <text class="red" bindtap="order" aria-role="button">{{staff?'返回列表':'查看订单'}} ›</text>
 </view>
 <scroll-view class="history" scroll-y scroll-into-view="{{anchor}}">

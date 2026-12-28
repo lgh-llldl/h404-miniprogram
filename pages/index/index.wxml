@@ -67,7 +67,7 @@
         <text>会员</text>
       </view>
       <view class="feature" hover-class="pressed" bindtap="goInbox" aria-role="button">
-        <image class="pack-icon" src="/assets/home/v2/chat.png" mode="aspectFit" />
+        <view class="pack-icon mail"></view>
         <text>消息</text>
       </view>
       <view class="feature" hover-class="pressed" bindtap="goWed" aria-role="button">

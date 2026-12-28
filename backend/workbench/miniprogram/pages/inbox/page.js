@@ -10,7 +10,7 @@ const time=value=>{
 const roles={support:'官方客服',merchant:'商家',runner:'配送员'}
 function card(t){
   const business={hot_food:'热食直达',convenience:'小卖部'}[t.channel]||''
-  return {...t,business,when:time(t.updatedAt),name:staff?'顾客':t.peerRole==='runner'?'配送员':t.peerLabel||roles[t.peerRole],
+  return {...t,shown:t.displayOrderNo||t.orderNo,business,when:time(t.updatedAt),name:staff?'顾客':t.peerRole==='runner'?'配送员':t.peerLabel||roles[t.peerRole],
     state:t.canReply?'可回复':t.readOnlyReason==='REPLY_LIMIT'?'回复次数已用完':'只读'}
 }
 function hint(e){
@@ -23,16 +23,18 @@ Page({
     this.id=q.threadId
     this.source=staff && !this.id && q.orderId && roles[q.role]?q:null
     const detail=!!(this.id||this.source)
-    this.setData({detail,thread:this.source?{orderNo:q.orderNo||q.orderId,name:roles[q.role],state:'仅限本单',canReply:true}:null})
+    this.setData({detail,thread:this.source?{shown:q.orderNo||q.orderId,name:'顾客',business:roles[q.role],state:'仅限本单',canReply:true}:null})
     if(detail) wx.setNavigationBarTitle({title:'订单消息'})
   },
   onShow(){
+    this.hidden=false
     if(!staff && !this.data.detail){
       if(this.getTabBar?.()) this.getTabBar().setData({selected: 1})
       if(this.closed)this.closed=false
     }
     return this.refresh()
   },
+  onHide(){this.hidden=true},
   onUnload(){this.closed=true;this.stop?.();this.attempt=null},
   invalidate(){
     this.stop?.()
@@ -59,6 +61,7 @@ Page({
         this.stop=this.session.watch?.(()=>this.invalidate())
       }
       if(!this.valid()||this.source)return
+      if(this.id && !more)this.setData({anchor:''})
       const cursor=more===true?this.data.cursor:''
       const base=this.id?'/order-threads/'+enc(this.id):'/order-threads'
       if(!staff&&!this.id&&!cursor){
@@ -67,14 +70,15 @@ Page({
           if(this.session===session&&this.valid())this.setData({note:{count:r.unreadCount,text:r.items?.[0]?.content||'暂无通知',when:time(r.items?.[0]?.createdAt)}})
         }).catch(()=>{if(this.session===session&&this.valid())this.setData({note:{text:'点此查看通知'}})})
       }
-      const r=await this.session.request(base+(this.id?'/messages':'')+(cursor?'?'+(this.id?'before':'cursor')+'='+enc(cursor):''))
-      if(!this.valid())return
+      const activeSession=this.session
+      const r=await activeSession.request(base+(this.id?'/messages':'')+(cursor?'?'+(this.id?'before':'cursor')+'='+enc(cursor):''))
+      if(this.session!==activeSession||!this.valid())return
       if(this.id){
         if(r.thread.threadId!==this.id||r.items.some(m=>m.threadId!==this.id))throw {statusCode:404}
         const messages=r.items.map(m=>({...m,when:time(m.createdAt)})).concat(cursor?this.data.messages:[])
         this.setData({thread:card(r.thread),messages,cursor:r.nextCursor,anchor:cursor?'':'end',status:''})
         const seq=messages[messages.length-1]?.seq
-        if(seq&&r.thread.unreadCount&&!cursor){
+        if(!this.hidden&&seq&&r.thread.unreadCount&&!cursor){
           if(this.read?.seq!==seq)this.read={seq,key:key()}
           try{await this.session.request(base+'/read',{throughSeq:seq},this.read.key)}
           catch(e){if([401,403,404].includes(e.statusCode))throw e
@@ -97,11 +101,11 @@ Page({
   },
   filter(){
     const q=this.data.query.trim().toLowerCase()
-    const rows=this.data.rows.filter(t=>[t.name,t.orderNo,t.lastText,t.business,roles[t.peerRole]].join(' ').toLowerCase().includes(q))
+    const rows=this.data.rows.filter(t=>[t.name,t.shown,t.businessDate,t.orderNo,t.lastText,t.business,roles[t.peerRole]].join(' ').toLowerCase().includes(q))
     const groups=['support','hot_food','convenience','runner'].map(id=>{
       const items=rows.filter(t=>(t.peerRole==='merchant'?t.channel:t.peerRole)===id)
       const name={support:'H404 官方客服',hot_food:'热食直达 · 商家',convenience:'小卖部 · 商家',runner:'配送员'}[id]
-      return {id,name,icon:name[0],items,last:items[0],count:items.reduce((s,t)=>s+t.unreadCount,0)}
+      return {id,name,items,last:items[0],count:items.reduce((s,t)=>s+t.unreadCount,0)}
     })
     this.setData({groups,matches:rows.length})
   },
@@ -141,13 +145,14 @@ Page({
       }else path='/order-threads/'+enc(this.id)+'/messages'
       const r=await this.session.request(path,body,a.key)
       if(!this.valid())return
-      if(!r.threadId||!r.message||(!q&&r.threadId!==this.id))throw Error()
+      if(!r.threadId||r.thread?.threadId!==r.threadId||r.message?.threadId!==r.threadId|| (q?r.thread.orderId!==q.orderId:r.threadId!==this.id))throw Error()
       this.id=r.threadId
       this.source=null
       this.attempt=null
       this.setData({draft:'',thread:card(r.thread),status:'已发送，正在同步'})
       reload=true
     }catch(e){
+      if(!this.valid())return
       if(e.statusCode===409&&e.code==='THREAD_READ_ONLY')this.setData({'thread.canReply':false,'thread.state':'只读'})
       this.failure(e)
     }finally{if(!this.closed)this.setData({sending:false})}
