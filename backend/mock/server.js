@@ -673,6 +673,24 @@ async function handle(req, res) {
       }
     }
   }
+  const threads=require("./lib/threads");
+  const threadRoute=threads.route(method,path);
+  if (threadRoute) {
+    const a=requireAuth(req,res,requestId,["customer","merchant","runner","admin"]);
+    if(!a)return;
+    try {
+      require("../db/runtime").simulationOnly();
+      if ((process.env.H404_WECHAT_LOGIN_MODE||"mock")!=="mock")
+        return send(res,503,envelope("REVIEW_UNAVAILABLE","审核暂不可用",null,requestId));
+      const r={...threadRoute,body,query:url.searchParams,key:req.headers["idempotency-key"]};
+      const token=/^Bearer (.+)$/.exec(req.headers.authorization)?.[1];
+      const data=persistence?await persistence.orderThreads(a,r,token):await threads.memory(state,a,r);
+      return send(res,200,envelope("OK","成功",data,requestId));
+    } catch(err) {
+      if(persistenceFailure(res,requestId,err))return;
+      throw err;
+    }
+  }
   if (method === "POST" && path.endsWith("/pay")) {
     try {
       require("../db/payment").guard(body || {}, req.headers["x-client-context"]);

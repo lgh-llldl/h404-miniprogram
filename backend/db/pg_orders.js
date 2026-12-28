@@ -1337,6 +1337,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
   }
 
   return {
+    orderThreads: (a,r,token)=>require("./pg_threads")(db,a,r,token),
     authenticate: token => authService.authenticate(db,token),
     authRoute: (method,path,b,a,token,requestId,key,hash,channel) =>
       authService.route(db,method,path,b,a,token,requestId,write => db.withTransaction(async tx => {

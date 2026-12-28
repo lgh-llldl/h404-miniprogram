@@ -1,0 +1,40 @@
+"use strict";
+const {handle}=require("../mock/lib/threads");
+module.exports=(db,a,r,token)=>db.withTransaction(async tx=>{
+  if(r.write)await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,11))",[a.userId]);
+  a=await require("./pg_auth").lockMerchantActor(tx,a,token);
+  return handle({
+    list:()=>tx.many(a.role==="customer"?"SELECT * FROM order_threads WHERE customer_id=$1":
+      "SELECT * FROM order_threads WHERE staff_id=$1",[a.userId]),
+    thread:id=>tx.one("SELECT * FROM order_threads WHERE id=$1",[id]),
+    async order(id,write){
+      const lock=write?" FOR UPDATE":" FOR SHARE";
+      const o=await tx.one(`SELECT id,order_no "orderNo",customer_id "customerId",channel,
+        payment_status "paymentStatus",fulfillment_status "fulfillmentStatus" FROM orders WHERE id=$1`+lock,[id]);
+      if(!o)return;
+      o.stores=await tx.many(`SELECT id "merchantOrderId",merchant_id "merchantId",kitchen_status "kitchenStatus"
+        FROM merchant_orders WHERE order_id=$1 ORDER BY id FOR SHARE`,[id]);
+      o.tasks=await tx.many(`SELECT id "taskId",runner_id "runnerId",status,messaging_epoch::text epoch
+        FROM delivery_tasks WHERE order_id=$1 ORDER BY id FOR SHARE`,[id]);
+      o.grants=await tx.many("SELECT * FROM order_support_grants WHERE order_id=$1 AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR SHARE",[id]);
+      return o;
+    },
+    find:b=>tx.one(`SELECT * FROM order_threads WHERE order_id=$1 AND staff_id=$2 AND kind=$3
+      AND scope_id=$4 AND epoch=$5`,[b.order_id,b.staff_id,b.kind,b.scope_id,b.epoch]),
+    prior:(actor,key)=>tx.one("SELECT * FROM order_thread_actions WHERE actor=$1 AND key_hash=$2",[actor,key]),
+    async limited(actor,oid){
+      const x=await tx.one(`SELECT count(*)>=20 OR count(*) FILTER(WHERE order_id=$2)>=6 AS limited
+        FROM order_thread_actions WHERE actor=$1 AND action IN ('send','order-threads')
+        AND created_at>clock_timestamp()-interval '60 seconds'`,[actor,oid]);
+      return x.limited;
+    },
+    grant:g=>tx.query("INSERT INTO order_support_grants(id,order_id,staff_id,expires_at) VALUES($1,$2,$3,$4)",
+      [g.id,g.order_id,g.staff_id,g.expires_at]),
+    save:t=>tx.query(`INSERT INTO order_threads(id,order_id,customer_id,staff_id,kind,scope_id,epoch,messages,customer_read,staff_read)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(id) DO UPDATE SET messages=excluded.messages,
+      customer_read=excluded.customer_read,staff_read=excluded.staff_read`,
+      [t.id,t.order_id,t.customer_id,t.staff_id,t.kind,t.scope_id,t.epoch,JSON.stringify(t.messages),t.customer_read,t.staff_read]),
+    log:x=>tx.query(`INSERT INTO order_thread_actions(actor,key_hash,digest,order_id,action,ref,seq)
+      VALUES($1,$2,$3,$4,$5,$6,$7)`,[x.actor,x.key_hash,x.digest,x.order_id,x.action,x.ref,x.seq])
+  },a,r);
+});

@@ -5,7 +5,7 @@ let manifest;
 async function baseline() {
   const files = (manifest ??= await filesIn());
   if (
-    files.length !== 26 ||
+    files.length !== 27 ||
     files.some((f, i) => Number(f.version.slice(0, 4)) !== i + 1)
   )
     throw Error("INVALID_BASELINE");
