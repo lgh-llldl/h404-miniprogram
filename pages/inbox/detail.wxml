@@ -4,7 +4,7 @@
  <text class="red" bindtap="order" aria-role="button">{{staff?'返回列表':'查看订单'}} ›</text>
 </view>
 <scroll-view class="history" scroll-y bindscrolltoupper="browsing" scroll-into-view="{{anchor}}">
-<view class="hint" bindtap="latest" aria-role="button">{{loading?'同步中…':'点击刷新 · 长按收到的消息举报'}}</view>
+<view class="hint" bindtap="latest" aria-role="button">{{ended?'返回消息列表':loading?'同步中…':'点击刷新 · 长按收到的消息举报'}}</view>
 <button wx:if="{{cursor}}" bindtap="more" disabled="{{loading}}">更早消息</button>
 <view wx:for="{{messages}}" wx:key="messageId">
  <view class="hint">{{item.when}}</view>

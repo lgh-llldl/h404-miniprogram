@@ -12,19 +12,19 @@
     <view class="tabs">
       <view class="tab {{filter==='all'?'on':''}}" data-f="all" aria-role="button" bindtap="setFilter">
         <view class="tab-t">全部</view>
-        <view class="tab-n">{{(loadError || vipError) || (loading && !orders.length) ? '—' : counts.all}}</view>
+        <view class="tab-n">{{(loadError || vipError) || (loading && !counts.all) ? '—' : counts.all}}</view>
       </view>
       <view class="tab {{filter==='active'?'on':''}}" data-f="active" aria-role="button" bindtap="setFilter">
         <view class="tab-t">进行中</view>
-        <view class="tab-n">{{(loadError) || (loading && !orders.length) ? '—' : counts.active}}</view>
+        <view class="tab-n">{{(loadError) || (loading && !counts.all) ? '—' : counts.active}}</view>
       </view>
       <view class="tab {{filter==='done'?'on':''}}" data-f="done" aria-role="button" bindtap="setFilter">
         <view class="tab-t">已送达</view>
-        <view class="tab-n">{{(loadError) || (loading && !orders.length) ? '—' : counts.done}}</view>
+        <view class="tab-n">{{(loadError) || (loading && !counts.all) ? '—' : counts.done}}</view>
       </view>
       <view class="tab {{filter==='membership'?'on':''}}" data-f="membership" aria-role="button" bindtap="setFilter">
         <view class="tab-t">会员</view>
-        <view class="tab-n">{{(vipError) || (loading && !orders.length) ? '—' : counts.membership}}</view>
+        <view class="tab-n">{{(vipError) || (loading && !counts.all) ? '—' : counts.membership}}</view>
       </view>
     </view>
   </view>

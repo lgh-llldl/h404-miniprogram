@@ -1,3 +1,4 @@
+const infoLink = require("../../utils/infoLink");
 const taste = require("../../utils/taste");
 const { statusText, closedNotice } = require("../../utils/hours");
 const { randomTip } = require("../../data/tips");
@@ -16,9 +17,9 @@ Page({
   },
   onShow(){ this.setData({ hoursText: statusText(),
     closed: closedNotice(), tip: randomTip() }); },
-  goMenu(){ wx.navigateTo({ url: "/pages/menu/menu" }); },
-  goHelp(){ wx.navigateTo({ url: "/pages/help/help" }); },
-  goCaptain(){ wx.navigateTo({ url: "/pages/captain/captain" }); },
+  goMenu(){ infoLink(this, "/pages/menu/menu"); },
+  goHelp(){ infoLink(this, "/pages/help/help"); },
+  goCaptain(){ infoLink(this, "/pages/captain/captain"); },
   onShareAppMessage(){
     return shareCard("packaging");
   }

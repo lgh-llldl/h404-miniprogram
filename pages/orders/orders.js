@@ -21,7 +21,6 @@ const { startReorder } = require("../../utils/reorder");
 
 Page({
   data: {
-    orders: [],
     list: [],
     filter: "all",
     unreadMessages: 0,
@@ -55,7 +54,7 @@ Page({
       vipError: passes ? "" : "会员订单未同步"
     });
   },
-  onUnload() { this._seq = -1; },
+  onUnload() { this._seq = -1; this._orders = []; },
   retry() { if (!this.data.loading) return this.onShow(); },
   async onPullDownRefresh() {
     try { await this.onShow(); } finally { wx.stopPullDownRefresh(); }
@@ -99,7 +98,8 @@ Page({
       active: goods.filter(o => o.status !== "delivered" && o.status !== "cancelled").length,
       done: goods.filter(o => o.status === "delivered").length
     };
-    this.applyFilter(this.data.filter, orders, { ...status, orders, counts, hoursText: statusText() });
+    this._orders = orders;
+    this.applyFilter(this.data.filter, orders, { ...status, counts, hoursText: statusText() });
   },
   navigate(url) {
     if (this._opening) return;
@@ -112,7 +112,7 @@ Page({
   openVip(e) { this.navigate("/pages/vip/vip?channel=" + (e.currentTarget.dataset.channel || "hot_food")); },
   cancelPass(e) {
     const id = e.currentTarget.dataset.id;
-    if (this.data.loading || this.data.cancelling || !this.data.orders.some(o =>
+    if (this.data.loading || this.data.cancelling || !(this._orders || []).some(o =>
       o.type === "membership" && o.id === id && o.paymentStatus === "unpaid")) return;
     this.setData({ cancelling: id });
     const release = () => { if (this._seq !== -1) this.setData({ cancelling: "" }); };
@@ -136,7 +136,7 @@ Page({
     const f = e.currentTarget.dataset.f;
     if (f !== this.data.filter) this.applyFilter(f);
   },
-  applyFilter(f, orders = this.data.orders, patch = {}) {
+  applyFilter(f, orders = (this._orders || []), patch = {}) {
     let list = orders;
     if (f === "membership") list = orders.filter(o => o.type === "membership");
     if (f === "active") list = orders.filter(o => o.type !== "membership" && o.status !== "delivered" && o.status !== "cancelled");
@@ -161,7 +161,7 @@ Page({
   },
   reorder(e) {
     const id = e.currentTarget.dataset.id;
-    const order = (this.data.orders || []).find((o) => o.id === id);
+    const order = (this._orders || []).find((o) => o.id === id);
     startReorder(order);
   },
   goMenu() { this.navigate("/pages/menu/menu"); }

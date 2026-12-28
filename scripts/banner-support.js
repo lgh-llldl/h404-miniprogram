@@ -2,12 +2,35 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 require("./mock-mini").run(async ({ mount, routes, app }) => {
   wx.setNavigationBarTitle = () => {};
-  wx.switchTab = wx.navigateTo;
+  wx.switchTab = options => { wx.navigateTo(options); options.complete?.(); };
   const home = mount("index");
   home.onShow();
   assert(home.data.adPlaying);
+  for (const current of [1,2,3,0,3,2,1,0]) {
+    home.onAdChange({ detail:{current,source:"touch"} });
+    assert.equal(home.data.adIndex,current);
+  }
+  home.onHide();
+  home.onAdChange({detail:{current:1}});
+  assert(!home.data.adPlaying);
+  home.onShow();
+  assert(home.data.adPlaying && home.data.adIndex===1);
+  console.log("PASS synthetic change events in both directions and hide/show");
+  const adTap = {currentTarget:{dataset:{pair:1,row:1}}};
+  home.onHide();
+  home.openAd(adTap);
+  assert.equal(routes.length,0);
+  home.onShow();
+  const navigate = wx.navigateTo;
+  let failures = 0;
+  wx.navigateTo = o=>{failures++;o.fail()};
+  home.openAd(adTap);
+  assert.equal(failures,1);
+  wx.navigateTo = navigate;
   const ids = new Set();
   for (const [pair, slide] of home.data.ad.pairs.entries()) {
+    home.onAdChange({detail:{current:pair,source:"autoplay"}});
+    assert.equal(home.data.adIndex,pair);
     for (const [row, item] of slide.rows.entries()) {
       const tap = { currentTarget: { dataset: { pair, row } } };
       home.openAd(tap);
@@ -28,6 +51,10 @@ require("./mock-mini").run(async ({ mount, routes, app }) => {
   }
   assert.equal(ids.size, 8);
   home.hideAd();
+  home.openAd(adTap);
+  home.onAdChange({detail:{current:0}});
+  assert.equal(routes.length,0);
+  console.log("PASS hidden / closed taps ignored, failed navigation releases and autoplay selects current pair");
   home.onHide();
   home.onShow();
   assert(!home.data.adPlaying && !home.data.ad);

@@ -1,7 +1,8 @@
 const taste = require("../../utils/taste");
 const { storeOnly, calcTotal, calcCount, changeQty } = require("../../utils/cart");
 const { isOpen, closedNotice, emptyCartGuide } = require("../../utils/hours");
-const { toMenu } = require("../../utils/nav");
+const infoLink = require("../../utils/infoLink");
+const { menuBackDelta } = require("../../utils/nav");
 
 Page({
   data: {
@@ -54,7 +55,7 @@ Page({
     this.sync();
   },
   clearCart() {
-    if (this._clearing || this._opening || !this.data.count) return;
+    if (this._followingLink || this._clearing || this._opening || !this.data.count) return;
     this._clearing = true;
     const that = this;
     wx.showModal({
@@ -71,14 +72,16 @@ Page({
     });
   },
   goMenu() {
-    if (this.data.storeOnly) return wx.navigateTo({ url: "/pages/store/store" });
-    toMenu();
+    if (this._clearing || this._opening) return;
+    const stack = typeof getCurrentPages === "function" ? getCurrentPages() : [];
+    if (this.data.storeOnly) return infoLink(this, "/pages/store/store", { keepPage: true });
+    infoLink(this, "/pages/menu/menu", { back: menuBackDelta(stack.map(p => p.route)), keepPage: true });
   },
   goBed() {
-    wx.navigateTo({ url: "/pages/address/address" });
+    if (!this._opening) infoLink(this, "/pages/address/address", { keepPage: true });
   },
   checkout() {
-    if (this._clearing || this._opening || !this.data.count) return;
+    if (this._followingLink || this._clearing || this._opening || !this.data.count) return;
     const notice = closedNotice();
     if (!notice.open) {
       wx.showModal({ title: notice.title, content: notice.content, showCancel: false });

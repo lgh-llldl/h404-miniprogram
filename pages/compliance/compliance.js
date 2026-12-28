@@ -1,3 +1,4 @@
+const infoLink = require("../../utils/infoLink");
 const compliance = require("../../data/compliance");
 
 Page({
@@ -12,9 +13,9 @@ Page({
   onShow() {
     this.setData({ slots: compliance.operatorSlots(), configured: compliance.operatorConfigured() });
   },
-  goOrders() { wx.switchTab({ url: "/pages/orders/orders" }); },
-  goPrivacy() { wx.navigateTo({ url: "/pages/privacy/privacy" }); },
-  goAgreement() { wx.navigateTo({ url: "/pages/vip-agreement/vip-agreement" }); },
-  goHelp() { wx.navigateTo({ url: "/pages/help/help" }); },
+  goOrders() { infoLink(this, "/pages/orders/orders", { tab: true }); },
+  goPrivacy() { infoLink(this, "/pages/privacy/privacy"); },
+  goAgreement() { infoLink(this, "/pages/vip-agreement/vip-agreement"); },
+  goHelp() { infoLink(this, "/pages/help/help"); },
   onShareAppMessage() { return { title: "H404 主体资质与投诉", path: "/pages/compliance/compliance" }; }
 });

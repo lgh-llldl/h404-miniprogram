@@ -59,7 +59,7 @@ Page({
     this.history=false
     this.startCursor=''
     this.opening=false
-    this.setData({...empty,group:'',matches:0,anchor:'',status:'',retry:false,error:'身份已变化，请重新进入'})
+    this.setData({...empty,ended:true,group:'',matches:0,anchor:'',status:'',retry:false,error:'身份已变化，请重新进入'})
   },
   valid(){
     if(this.closed)return false
@@ -174,7 +174,19 @@ Page({
     }
   },
   browsing(){if(this.data.messages.length>4)this.history=true},
-  latest(){this.history=false;this.setData({status:''});return this.refresh()},
+  retryList(){
+    if(this.closed)return this.leaveThread()
+    return this.refresh()
+  },
+  leaveThread(){
+    if(this.hidden||this.disposed||this.leaving)return
+    this.leaving=true
+    const fail=()=>{this.leaving=false;wx.showToast({title:'返回失败，请重试',icon:'none'})}
+    return wx.reLaunch({url:'/pages/entry/index',fail})
+  },
+  latest(){
+    if(this.closed)return this.leaveThread()
+    this.history=false;this.setData({status:''});return this.refresh()},
   report(e){
     const seq=Number(e.currentTarget.dataset.seq)
     const session=this.session
@@ -217,16 +229,20 @@ Page({
     const id=e.currentTarget.dataset.id
     if(!id)return
     this.opening=true
-    wx.navigateTo({url:'/pages/inbox/detail?threadId='+enc(id),complete:()=>{this.opening=false}})
+    wx.navigateTo({url:'/pages/inbox/detail?threadId='+enc(id),fail:()=>wx.showToast({title:'打开失败，请重试',icon:'none'}),complete:()=>{this.opening=false}})
   },
   order(){
-    if(!this.valid())return
-    if(staff)wx.navigateBack()
-    else wx.navigateTo({url:'/pages/order-detail/order-detail?id='+enc(this.data.thread.orderId)})
+    if(this.hidden||this.opening||!this.valid())return
+    this.opening=true
+    wx.navigateBack({
+      fail:()=>wx.showToast({title:'返回失败，请重试',icon:'none'}),
+      complete:()=>{this.opening=false}
+    })
   },
   edit(e){if(!this.closed&&!this.data.sending)this.setData({draft:e.detail.value,retry:false,status:''})},
   async send(){
     const text=this.data.draft.trim()
+    if(!text&&this.data.draft&&!this.hidden&&!this.closed)return wx.showToast({title:'消息不能只含空格',icon:'none'})
     if(this.hidden||!text||this.data.sending||this.data.loading||!this.data.thread?.canReply||!this.valid())return
     this.pause()
     this.setData({sending:true,error:'',status:'',retry:false})

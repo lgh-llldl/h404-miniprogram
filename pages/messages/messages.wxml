@@ -32,8 +32,8 @@
 
       <view class="msg-bubble">
         <view class="msg-text">{{item.content}}</view>
-        <view wx:if="{{item.displayOrderNo || item.orderNo}} {{item.businessDate}}" class="msg-order-link" data-order-id="{{item.orderId}}" bindtap="openOrder">
-          <text>订单号 {{item.displayOrderNo || item.orderNo}} {{item.businessDate}}</text>
+        <view wx:if="{{item.orderId}}" class="msg-order-link" data-order-id="{{item.orderId}}" bindtap="openOrder">
+          <text wx:if="{{item.displayOrderNo || item.orderNo}}">订单号 {{item.displayOrderNo || item.orderNo}} {{item.businessDate}}</text>
           <text class="msg-arrow">查看订单 ›</text>
         </view>
         <view wx:if="{{item.resolvedPhotoUrl}}" class="msg-photo-wrap" data-url="{{item.resolvedPhotoUrl}}" bindtap="previewPhoto">

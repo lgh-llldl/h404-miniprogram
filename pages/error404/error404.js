@@ -1,3 +1,4 @@
+const infoLink = require("../../utils/infoLink");
 const taste = require("../../utils/taste");
 const { randomTip } = require("../../data/tips");
 Page({
@@ -6,7 +7,7 @@ Page({
     dormTip: randomTip()
   },
   onShow(){ this.setData({ dormTip: randomTip() }); },
-  goHome() { wx.switchTab({ url: "/pages/index/index" }); },
-  goPackaging(){ wx.navigateTo({ url: "/pages/packaging/packaging" }); },
+  goHome() { infoLink(this, "/pages/index/index", { tab: true }); },
+  goPackaging(){ infoLink(this, "/pages/packaging/packaging"); },
   onShareAppMessage(){ return { title: "H404 宿舍专送", path: "/pages/index/index" }; }
 });
