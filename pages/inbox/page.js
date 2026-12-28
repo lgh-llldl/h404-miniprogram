@@ -30,7 +30,7 @@ Page({
     this.hidden=false
     if(this.disposed)return
     if(!staff&&!this.data.detail){
-      this.getTabBar?.()?.setData({selected:1})
+      if(this.getTabBar?.())this.getTabBar().setData({selected: 1})
       this.closed=false
     }
     this.failures=0
