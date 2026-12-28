@@ -27,7 +27,9 @@ const { values } = parseArgs({
 const duration = Number(values.duration ?? 30);
 const concurrency = Number(values.concurrency ?? 128);
 const levels = (values.levels ?? "daily,peak,burst,stress800,stress1200").split(",");
+const drill = values.label === "e11";
 const models = {
+  mid: { online: 1000, think: 10, rps: 100 },
   daily: { online: 500, think: 10, rps: 50 },
   peak: { online: 2000, think: 10, rps: 200 },
   burst: { online: 2000, think: 4, rps: 500 },
@@ -125,6 +127,7 @@ async function main() {
       const { samples, topQueriesByTotalTime, topQueriesByMeanTime, ...rest } = s;
       console.log(JSON.stringify(rest));
       fs.writeFileSync(values.out, JSON.stringify(report, null, 2) + "\n");
+      if (drill && (s.stopped || s.failedOps || s.droppedOps || s.reads.p95>=500 || s.writes.p95>=1000 || s.overall.rps<0.95*s.targetRps)) break;
     }
     report.consistency = await consistency(db);
     console.log("consistency", JSON.stringify(report.consistency));
@@ -230,6 +233,7 @@ async function stage(db, child, base, level, poolMax) {
     }
   }
   async function operation(i) {
+    if (drill && i % pattern.length === pattern.indexOf("browse")) return call("admin","mock-admin-adm_demo","/admin/merchants");
     const kind = pattern[i % pattern.length];
     if (kind === "login") return call("login", null, "/auth/wechat", { code: "customer" });
     if (kind === "browse") return call("products", buyer, "/products?channel=" + (i % 2 ? "hot_food" : "convenience"));
@@ -245,11 +249,26 @@ async function stage(db, child, base, level, poolMax) {
   await db.query("SELECT pg_stat_statements_reset()");
   start = performance.now();
   await sample();
-  const total = Math.ceil(duration * opRate);
+  const span = drill ? (level === "peak" ? 1200 : 30) : duration;
+  const total = Math.ceil(span * opRate);
+  let since = start, offset = 0, stopped = null;
   for (let i = 0; i < total; i++) {
     const delay = start + (i * 1000) / opRate - performance.now();
     if (delay > 0) await sleep(delay);
     if (performance.now() - last >= 1000) await sample();
+    if (drill && performance.now()-since >= 5000) {
+      const window = stats.slice(offset);
+      const read = summary(window.filter(r=>isRead(r)),5);
+      const write = summary(window.filter(r=>!isRead(r)),5);
+      const rss = samples.at(-1).node.rssMiB;
+      console.log("WINDOW",level,Math.round((performance.now()-start)/1000),window.length,read.p95,write.p95,rss);
+      if (read.p95>=500 || write.p95>=1000 || dropped || failedOps ||
+          rss>1024 || window.some(r=>r.error) || window.length < targetRps*4) {
+        stopped="latency/error/resource/throughput";
+        break;
+      }
+      since=performance.now(); offset=stats.length;
+    }
     scheduled++;
     if (pending.size >= concurrency) { dropped++; continue; }
     const task = operation(i).catch((e) => {
@@ -260,29 +279,30 @@ async function stage(db, child, base, level, poolMax) {
     pending.add(task);
   }
   await Promise.all(pending);
-  await sleep(Math.max(0, start + duration * 1000 - performance.now()));
+  if (!stopped) await sleep(Math.max(0, start + span * 1000 - performance.now()));
   const seconds = (performance.now() - start) / 1000;
   await sample();
   const qbase = "FROM pg_stat_statements WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database()) AND query NOT ILIKE '%pg_stat%' ";
   const slow = await db.many("SELECT calls, round(total_exec_time::numeric,1) total_ms, round(mean_exec_time::numeric,2) mean_ms, round(max_exec_time::numeric,2) max_ms, left(regexp_replace(query, '\\s+', ' ', 'g'), 160) query " + qbase + "ORDER BY total_exec_time DESC LIMIT 8").catch((e) => [{ error: e.code }]);
   const slowest = await db.many("SELECT calls, round(mean_exec_time::numeric,2) mean_ms, round(max_exec_time::numeric,2) max_ms, left(regexp_replace(query, '\\s+', ' ', 'g'), 160) query " + qbase + "AND calls>=5 ORDER BY mean_exec_time DESC LIMIT 5").catch((e) => [{ error: e.code }]);
-  function summary(rows) {
+  function summary(rows,elapsed=seconds) {
     const times = rows.map((r) => r.ms).sort((a, b) => a - b);
     const p = (q) => (times.length ? +times[Math.min(times.length - 1, Math.ceil(q * times.length) - 1)].toFixed(2) : null);
     const errors = rows.filter((r) => r.error);
     return {
       requests: rows.length,
-      rps: +(rows.length / seconds).toFixed(2),
+      rps: +(rows.length / elapsed).toFixed(2),
       errorRate: rows.length ? +(errors.length / rows.length).toFixed(5) : null,
       errors: Object.fromEntries(Object.entries(Object.groupBy(errors, (r) => r.error)).map(([k, v]) => [k, v.length])),
       p50: p(0.5), p95: p(0.95), p99: p(0.99), max: p(1),
     };
   }
   const peak = (f) => Math.max(...samples.map(f));
-  const reads = stats.filter((r) => ["products", "status", "runnerTrips", "detail", "runnerAvailable", "runnerDetail", "login"].includes(r.name));
+  function isRead(r) { return ["admin","products", "status", "runnerTrips", "detail", "runnerAvailable", "runnerDetail", "login"].includes(r.name); }
+  const reads=stats.filter(isRead);
   const writes = stats.filter((r) => ["quote", "order", "pay", "callback", "merchantReady", "claim", "pickup", "depart", "upload", "complete"].includes(r.name));
   return {
-    level, ...model, targetRps, seconds: +seconds.toFixed(2), scheduledOps: scheduled, droppedOps: dropped, failedOps, journeysDone,
+    stopped, span, level, ...model, targetRps, seconds: +seconds.toFixed(2), scheduledOps: scheduled, droppedOps: dropped, failedOps, journeysDone,
     journeyErrors,
     overall: summary(stats),
     reads: summary(reads),

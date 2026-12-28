@@ -37,7 +37,11 @@ if [[ ${E10_DRILL:-0} == 1 ]]; then
     export DATABASE_URL="postgresql://b031_test:$TEST_PASS@127.0.0.1:$PGPORT/h404_pgtest_c05"
     export H404_PG_TEST_DATABASE_URL="$DATABASE_URL" H404_MOCK_HOST=127.0.0.1 H404_PAYMENT_PROVIDER=mock H404_LIVE_PAYMENT_ENABLED=0
     unset PGUSER PGPASSWORD PGHOST PGPORT TEST_PASS
+    if [[ ${E11_CAPACITY:-0} == 1 ]]; then
+      node backend/db/checks/c05_load.js --label e11 --pgdata "$D/data" --levels daily,mid,peak,burst --duration 30 --concurrency 64 --out "$D/perf.json"
+    else
     node backend/db/checks/c05_load.js --pgdata "$D/data" --levels daily --duration 10 --concurrency 12 --out "$D/perf.json"
+    fi
   )
   pg_dump -Fc -d h404_pgtest_c05 -f "$D/test.dump"
   sha256sum "$D/test.dump"
