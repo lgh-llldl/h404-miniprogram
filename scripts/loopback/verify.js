@@ -31,13 +31,14 @@ async function exercise(root,invites,passwords,internal){
     assert.equal((await get(p)).statusCode,403);
   assert.equal((await rpc({method:"POST",path:"/api/v1/auth/wechat",invite:random(32)})).statusCode,403);
   const store=new Map();
-  let lastComplete,id="qa_buyer", direct=0;
+  let creation,lastComplete,id="qa_buyer", direct=0;
   const files=new Map();
   global.wx={env:{USER_DATA_PATH:"wxfile://usr"},getFileSystemManager:()=>({
     writeFileSync:(name,b64)=>files.set(name,b64),unlinkSync:name=>files.delete(name)}),
     showActionSheet:o=>o.success({tapIndex:0}),request(o){
       assert.equal(o.url,"http://127.0.0.1:18112/private-test");
       assert.equal(o.method,"POST");direct++;
+      if(o.data.path==="/api/v1/orders"&&o.data.method==="POST")creation=o.data;
       if(o.data.path.endsWith("/complete")) lastComplete=o.data;
       rpc(o.data).then(data=>o.success({statusCode:200,data}),o.fail)
     },login(){assert.fail("real login")},
@@ -63,6 +64,9 @@ async function exercise(root,invites,passwords,internal){
     assert.equal(auth.getSession().userId,"qa_buyer");
     const {orderId,status}=await vip.pay({},{quoteId:q.quoteId,agreed:true},q.totalFen);
     assert.equal(status,"succeeded");
+    const replay=await rpc(creation);
+    assert.ok([200,201].includes(replay.statusCode));
+    assert.equal(replay.data.data.orderId,orderId);
     await login(shop);
     const row=(await merchant.getOrders()).data.items.find(r=>r.orderId===orderId);
     assert.equal(row.kitchenStatus,"pending");
@@ -89,6 +93,7 @@ async function exercise(root,invites,passwords,internal){
     const threadId=await chat(wb+"pages/inbox/detail",{orderId,role:"merchant",ref:row.merchantOrderId},"商品已备好");
     appId=buyerId;
     await chat(customer+"pages/inbox/detail",{threadId},"谢谢");
+    assert.equal((await vip.request("/order-threads/"+threadId+"/reports",{seq:1},random(16))).received,true);
     appId=staffId;
     const messages=await require(wb+"api/request").request({url:"/order-threads/"+threadId+"/messages?limit=10"});
     assert.deepEqual(messages.data.items.map(x=>x.text),["商品已备好","谢谢"]);
@@ -110,7 +115,19 @@ async function exercise(root,invites,passwords,internal){
     assert.equal((await rpc({...lastComplete,key:random(16)})).statusCode,409);
     const admin=require(wb+"api/admin");
     await assert.rejects(admin.getFinanceLedger(),e=>e.statusCode===403);
+    const req=require(wb+"api/request").request;
+    const pending=()=>req({url:"/thread-reports",query:{status:"pending"}});
+    await assert.rejects(pending(),e=>e.statusCode===403);
     await login("qa_admin");
+    const queue=(await pending()).data.items;
+    assert.equal(queue.length,1);
+    assert.doesNotMatch(JSON.stringify(queue),/商品已备好|谢谢|qa_buyer/);
+    for(const status of ["reviewing","archived"]){
+      const decision={method:"POST",url:"/thread-reports/"+queue[0].id,data:{status},headers:{"Idempotency-Key":random(16)}};
+      for(let i=0;i<2;i++)assert.equal((await req(decision)).data.status,status);
+    }
+    assert.equal((await pending()).data.items.length,0);
+    console.log("order replay same ID, report runner denied, admin review/archive replay OK");
     assert.ok((await admin.getOrders()).data.items.some(o=>o.orderId===orderId));
     const ledger=(await admin.getFinanceLedger()).data.items;
     assert.equal(ledger.filter(o=>o.entry_type==="runner_payable").length,++completed);
