@@ -1,0 +1,1 @@
+仅静态生成，独立 ZIP 含完整源码。基于 c88e419 LAN 交付的 templates 和 container 复制。overlay.patch 记录同路径文件的文本差异（零上下文），另从 container/backend/db/workbench_password.js 去掉 DEMO_ACCOUNTS 内所有演示盐和校验值，保留空数组。排除 Dockerfile、.dockerignore、backend/db/health.js 和 backend/deploy 下除 config、phone、phone-gateway、probes、redact 外的文件。顶层放置本目录的 loopback.js、三个 cmd、test.env、00-READ-FIRST.md。未更改 LAN 原件。不要执行任何项目文件，待确认。

@@ -1,0 +1,191 @@
+--- a/container/backend/deploy/phone-gateway.js
++++ b/container/backend/deploy/phone-gateway.js
+@@ -18 +18,2 @@
+-function gateway({port, persistence, rows, pool}) {
++function gateway({loopbackKey,port, persistence, rows, pool}) {
++  if(typeof loopbackKey!=="string"||!/^[a-f0-9]{64}$/.test(loopbackKey))throw Error("LOCAL_ONLY");
+@@ -48 +49 @@
+-      const headers={"content-type":"application/json"};
++      const headers={"content-type":"application/json","x-h404-internal":loopbackKey};
+--- a/container/backend/deploy/phone.js
++++ b/container/backend/deploy/phone.js
+@@ -2 +1,0 @@
+-const {accounts,gateway}=require("./phone-gateway");
+@@ -6,27 +4,0 @@
+-function validate(e) {
+-  require("../db/runtime").simulationOnly(e);
+-  require("./config").checkModes(e);
+-  if (e.APP_ENV!=="test" || e.H404_PHONE_ACCESS!=="PRIVATE_TEST" ||
+-      e.H404_WORKBENCH_ACCOUNTS!=="database" || e.H404_WECHAT_APP_ID!=="phone-test" ||
+-      e.DATABASE_URL || e.H404_MOCK_PORT!=="18080" || e.H404_WECHAT_LOGIN_ENABLED!=="0" ||
+-      !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(e.TEST_PG_IP) ||
+-      require("node:net").isIPv4(e.TEST_PG_IP)!==true ||
+-      !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(e.TEST_PG_TLS_NAME||"") ||
+-      !e.TEST_PG_CA?.includes("BEGIN CERTIFICATE") || !(e.TEST_PG_PASSWORD?.length>=24) ||
+-      !/^[1-9]\d{0,4}$/.test(e.PORT) || +e.PORT>65535 || +e.PORT===18080)
+-    throw Error("PRIVATE_TEST_CONFIG");
+-  return accounts(e.TEST_ACCOUNTS);
+-}
+-
+-function connect(e) {
+-  validate(e);
+-  const {Pool}=require(require.resolve("pg",{paths:[require("node:path").join(__dirname,"../db")]}));
+-  const pool=new Pool({...require("../db/pool").poolOptions(e), host:e.TEST_PG_IP,port:5432,
+-    database:"h404_phone_test",user:"h404_phone_test",password:e.TEST_PG_PASSWORD,
+-    ssl:{ca:e.TEST_PG_CA,servername:e.TEST_PG_TLS_NAME,rejectUnauthorized:true},
+-    options:"-c timezone=UTC -c search_path=public"});
+-  pool.on("error",()=>console.error("TEST_POOL_UNAVAILABLE"));
+-  return pool;
+-}
+-
+-// Explicit one-time bootstrap, never part of serving traffic. No upserts or default passwords.
+@@ -55,22 +27 @@
+-async function main() {
+-  const e=process.env, rows=validate(e);
+-  if (e.TEST_BOOTSTRAP_PASSWORDS && process.argv[2]!=="init") throw Error("REMOVE_BOOTSTRAP");
+-  const pool=connect(e);
+-  if (process.argv[2]==="init") {
+-    await require("../db/migrate").migrate(pool);
+-    await provision(pool,rows,JSON.parse(e.TEST_BOOTSTRAP_PASSWORDS));
+-    return pool.end();
+-  }
+-  if (!await require("./probes").check(pool,"/readyz")) throw Error("TEST_SCHEMA");
+-  const internal=await require("../mock/server").start(18080,{phonePool:pool});
+-  const persistence=require("../db/pg_orders").createOrderPersistence({db:createDal(pool)});
+-  const front=gateway({port:18080,persistence,rows,pool});
+-  front.listen(+e.PORT,"0.0.0.0");
+-  process.once("SIGTERM",()=>front.close(()=>internal.close()));
+-}
+-if (require.main===module) {
+-  const stop=()=>{console.error("PHONE_TEST_UNAVAILABLE");process.exit(1);};
+-  process.on("uncaughtException",stop);
+-  main().catch(stop);
+-}
+-module.exports={validate,connect,provision};
++module.exports={provision};
+--- a/container/backend/mock/server.js
++++ b/container/backend/mock/server.js
+@@ -11 +11 @@
+-const HOST = process.env.H404_MOCK_HOST || "127.0.0.1";
++const HOST = "127.0.0.1";
+@@ -1608,3 +1608,5 @@
+-  if (options.phonePool) require("../deploy/phone").validate(process.env);
+-  else if (process.env.APP_ENV && !options.testSchema)
+-    require("../deploy/config").validate();
++  if (!options.testSchema || !/^[0-9a-f]{64}$/.test(options.loopbackKey||"") ||
++      process.env.APP_ENV!=="test" || process.env.H404_DB_MODE!=="postgres" ||
++      process.env.H404_MOCK_FIXTURES!=="0" || process.env.H404_WORKBENCH_ACCOUNTS!=="database")
++    throw Error("LOOPBACK_TEST_ONLY");
++  require("../db/runtime").simulationOnly();
+@@ -1639,0 +1642,4 @@
++    if(req.socket.remoteAddress!==HOST || req.headers.host!==HOST+":"+req.socket.localPort ||
++       req.headers["x-h404-internal"]!==options.loopbackKey) {
++      res.writeHead(403);res.end();return;
++    }
+--- a/templates/customer/project.config.json
++++ b/templates/customer/project.config.json
+@@ -268 +268 @@
+-  "projectname": "h404-lan-customer",
++  "projectname": "h404-local-customer",
+--- a/templates/customer/utils/phoneTest.js
++++ b/templates/customer/utils/phoneTest.js
+@@ -3 +3 @@
+-const target={appId:"__APPID__",url:"http://__LAN_IP__:18111/private-test"};
++const target={appId:"__APPID__",url:"http://127.0.0.1:18112/private-test"};
+@@ -5 +5 @@
+-const scope=":lan:__RUN__";
++const scope=":local:customer_utils_phoneTest.js:__RUN__";
+@@ -8 +8 @@
+-    title:"私有 TEST · 仅限合成数据",editable:true,placeholderText:"粘贴个人测试授权码",
++    title:"本机 TEST · 仅限合成数据",editable:true,placeholderText:"粘贴个人测试授权码",
+@@ -25 +25 @@
+-      if(r.statusCode!==200||!Number.isInteger(r.data?.statusCode)||!r.data.data)return reject(Error("LAN_RESPONSE"));
++      if(r.statusCode!==200||!Number.isInteger(r.data?.statusCode)||!r.data.data)return reject(Error("LOCAL_RESPONSE"));
+@@ -32 +32 @@
+-  send(api,o).then(o.success,()=>o.fail({errMsg:"私有 TEST 连接或授权失败"}));
++  send(api,o).then(o.success,()=>o.fail({errMsg:"本机 TEST 连接或授权失败"}));
+--- a/templates/dual/lan/start.json
++++ b/templates/dual/lan/start.json
+@@ -1 +1 @@
+-{"navigationBarTitleText":"H404 · LAN TEST"}
+\ No newline at end of file
++{"navigationBarTitleText":"H404 · LOCAL TEST"}
+\ No newline at end of file
+--- a/templates/dual/lan/start.wxml
++++ b/templates/dual/lan/start.wxml
+@@ -1 +1 @@
+-<view style="padding:120rpx 48rpx"><view style="font-size:46rpx;font-weight:bold">H404 私网联调</view><view style="margin:32rpx 0 80rpx">仅限合成数据 · 模拟支付</view><button bindtap="buy" style="background:#db1326;color:white">顾客下单</button><button bindtap="work" style="margin-top:32rpx">工作台登录</button></view>
+\ No newline at end of file
++<view style="padding:120rpx 48rpx"><view style="font-size:46rpx;font-weight:bold">H404 本机联调</view><view style="margin:32rpx 0 80rpx">仅限合成数据 · 模拟支付</view><button bindtap="buy" style="background:#db1326;color:white">顾客下单</button><button bindtap="work" style="margin-top:32rpx">工作台登录</button></view>
+\ No newline at end of file
+--- a/templates/dual/project.config.json
++++ b/templates/dual/project.config.json
+@@ -268 +268 @@
+-  "projectname": "h404-lan-dual",
++  "projectname": "h404-local-dual",
+--- a/templates/dual/staff/phoneTest.js
++++ b/templates/dual/staff/phoneTest.js
+@@ -3 +3 @@
+-const target={appId:"__APPID__",url:"http://__LAN_IP__:18111/private-test"};
++const target={appId:"__APPID__",url:"http://127.0.0.1:18112/private-test"};
+@@ -5 +5 @@
+-const scope=":lan:__RUN__";
++const scope=":local:dual_staff_phoneTest.js:__RUN__";
+@@ -8 +8 @@
+-    title:"私有 TEST · 仅限合成数据",editable:true,placeholderText:"粘贴个人测试授权码",
++    title:"本机 TEST · 仅限合成数据",editable:true,placeholderText:"粘贴个人测试授权码",
+@@ -25 +25 @@
+-      if(r.statusCode!==200||!Number.isInteger(r.data?.statusCode)||!r.data.data)return reject(Error("LAN_RESPONSE"));
++      if(r.statusCode!==200||!Number.isInteger(r.data?.statusCode)||!r.data.data)return reject(Error("LOCAL_RESPONSE"));
+@@ -32 +32 @@
+-  send(api,o).then(o.success,()=>o.fail({errMsg:"私有 TEST 连接或授权失败"}));
++  send(api,o).then(o.success,()=>o.fail({errMsg:"本机 TEST 连接或授权失败"}));
+--- a/templates/dual/staff/session/cache.js
++++ b/templates/dual/staff/session/cache.js
+@@ -8 +8 @@
+-const BUSINESS_CACHE_PREFIX = 'h404_workbench_business_cache_v1';
++const BUSINESS_CACHE_PREFIX = 'h404_workbench_business_cache_v1' + require('../phoneTest').scope;
+--- a/templates/dual/utils/phoneTest.js
++++ b/templates/dual/utils/phoneTest.js
+@@ -3 +3 @@
+-const target={appId:"__APPID__",url:"http://__LAN_IP__:18111/private-test"};
++const target={appId:"__APPID__",url:"http://127.0.0.1:18112/private-test"};
+@@ -5 +5 @@
+-const scope=":lan:__RUN__";
++const scope=":local:dual_utils_phoneTest.js:__RUN__";
+@@ -8 +8 @@
+-    title:"私有 TEST · 仅限合成数据",editable:true,placeholderText:"粘贴个人测试授权码",
++    title:"本机 TEST · 仅限合成数据",editable:true,placeholderText:"粘贴个人测试授权码",
+@@ -25 +25 @@
+-      if(r.statusCode!==200||!Number.isInteger(r.data?.statusCode)||!r.data.data)return reject(Error("LAN_RESPONSE"));
++      if(r.statusCode!==200||!Number.isInteger(r.data?.statusCode)||!r.data.data)return reject(Error("LOCAL_RESPONSE"));
+@@ -32 +32 @@
+-  send(api,o).then(o.success,()=>o.fail({errMsg:"私有 TEST 连接或授权失败"}));
++  send(api,o).then(o.success,()=>o.fail({errMsg:"本机 TEST 连接或授权失败"}));
+--- a/templates/workbench/miniprogram/phoneTest.js
++++ b/templates/workbench/miniprogram/phoneTest.js
+@@ -3 +3 @@
+-const target={appId:"__APPID__",url:"http://__LAN_IP__:18111/private-test"};
++const target={appId:"__APPID__",url:"http://127.0.0.1:18112/private-test"};
+@@ -5 +5 @@
+-const scope=":lan:__RUN__";
++const scope=":local:workbench_miniprogram_phoneTest.js:__RUN__";
+@@ -8 +8 @@
+-    title:"私有 TEST · 仅限合成数据",editable:true,placeholderText:"粘贴个人测试授权码",
++    title:"本机 TEST · 仅限合成数据",editable:true,placeholderText:"粘贴个人测试授权码",
+@@ -25 +25 @@
+-      if(r.statusCode!==200||!Number.isInteger(r.data?.statusCode)||!r.data.data)return reject(Error("LAN_RESPONSE"));
++      if(r.statusCode!==200||!Number.isInteger(r.data?.statusCode)||!r.data.data)return reject(Error("LOCAL_RESPONSE"));
+@@ -32 +32 @@
+-  send(api,o).then(o.success,()=>o.fail({errMsg:"私有 TEST 连接或授权失败"}));
++  send(api,o).then(o.success,()=>o.fail({errMsg:"本机 TEST 连接或授权失败"}));
+--- a/templates/workbench/miniprogram/session/cache.js
++++ b/templates/workbench/miniprogram/session/cache.js
+@@ -8 +8 @@
+-const BUSINESS_CACHE_PREFIX = 'h404_workbench_business_cache_v1';
++const BUSINESS_CACHE_PREFIX = 'h404_workbench_business_cache_v1' + require('../phoneTest').scope;
+--- a/templates/workbench/project.config.json
++++ b/templates/workbench/project.config.json
+@@ -3 +3 @@
+-  "projectname": "h404-lan-workbench",
++  "projectname": "h404-local-workbench",
