@@ -73,7 +73,7 @@ function createPrinter({ directory, journal, readOrder, simulate = ({ action }) 
   function list(handle) {
     const p = actor(directory, handle);
     check(["merchant", "admin"].includes(p.role), "FORBIDDEN");
-    return jobs().filter(j => allowed(p, j)).map(({ orderId, ...rest }) => rest);
+    return jobs().filter(j => allowed(p, j)).map(({ orderId, xpyunRef, ...rest }) => rest);
   }
   function get(handle, jobId, write = false) {
     const p = actor(directory, handle);
@@ -116,7 +116,10 @@ function createPrinter({ directory, journal, readOrder, simulate = ({ action }) 
         ticket = render(job, view);
         record(job, "submit", "unknown");
       }
-      const result = await invoke({ ticket, action: query ? "query" : "submit", jobId: job.jobId, copy: job.copy });
+      const result = await invoke({ ticket, action: query ? "query" : "submit", jobId: job.jobId, copy: job.copy,
+        channel: job.channel, merchantId: job.merchantId, xpyunRef: job.xpyunRef });
+      if (!query && result?.accepted && typeof result.accepted === "string" &&
+          /^[A-Za-z0-9_-]{1,100}$/.test(result.accepted)) job.xpyunRef = result.accepted;
       const status = result === "printed" ? "printed" :
         result === "not_printed" ? "retryable" : "unknown";
       record(job, query ? "query" : "receipt", status);
@@ -151,7 +154,7 @@ function createPrinter({ directory, journal, readOrder, simulate = ({ action }) 
     const view = await readOrder(original.orderId);
     get(handle, jobId, true);
     check(active(original, view), "ORDER_CLOSED");
-    const copy = { ...original, jobId: randomUUID(), originalId: jobId, copy: true, operator, reason,
+    const copy = { ...original, xpyunRef: undefined, jobId: randomUUID(), originalId: jobId, copy: true, operator, reason,
       requestId: key, status: "queued", printedAt: null, history: [] };
     record(copy, "authorized_reprint", "queued");
     await run(copy);
