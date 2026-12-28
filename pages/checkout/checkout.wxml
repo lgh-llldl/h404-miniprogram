@@ -23,7 +23,11 @@
         <view class="more" bindtap="goCart">共{{count}}件 · 修改<view class="arrow"></view></view>
       </view>
       <view class="product" wx:for="{{cart}}" wx:key="cartKey">
-        <image wx:if="{{item.image}}" class="photo" src="{{item.image}}" mode="aspectFill"/>
+        <view wx:if="{{item.image && (storeOnly || item.id === 'hot-suanmeitang')}}" class="photo" style="overflow:hidden">
+          <store-photo wx:if="{{storeOnly}}" src="{{item.image}}"/>
+          <menu-photo wx:else src="{{item.image}}"/>
+        </view>
+        <image wx:elif="{{item.image}}" class="photo" src="{{item.image}}" mode="aspectFill"/>
         <view wx:else class="photo missing">H404</view>
         <view class="grow">
           <view class="product-name">{{item.name}}</view>
