@@ -218,7 +218,11 @@ async function runFulfillmentFlow(t, mode) {
   const printJobs = consumer.printStatus(hMerch);
   assert.equal(printJobs.length, 1);
   const ticketText = await consumer.preview(hMerch, printJobs[0].jobId);
-  assert.ok(ticketText.includes(orderNo), "printer ticket must contain orderNo");
+  const { displayOrderNo, businessDate } = orderDetail.body.data;
+  assert.match(displayOrderNo, /^[5-9][0-9]{2}$/);
+  assert.ok(ticketText.split("\n").includes("订单号  " + displayOrderNo));
+  assert.ok(ticketText.split("\n").includes("营业日  " + businessDate));
+  assert.ok(!ticketText.includes(orderNo), "ticket must not mix the internal and daily numbers");
   assert.match(ticketText, /送达    .*312/);
   assert.doesNotMatch(ticketText, /取餐码/);
 
