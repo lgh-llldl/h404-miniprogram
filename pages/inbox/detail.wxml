@@ -1,0 +1,21 @@
+<view class="chat">
+<view wx:if="{{thread}}" class="card">
+ <view class="body">{{thread.name}} · {{thread.business}}<view>订单 {{thread.shown}} {{thread.businessDate}}</view><view class="red">{{thread.state}}</view></view>
+ <text class="red" bindtap="order" aria-role="button">{{staff?'返回列表':'查看订单'}} ›</text>
+</view>
+<scroll-view class="history" scroll-y scroll-into-view="{{anchor}}">
+<view class="hint" bindtap="refresh" aria-role="button">{{loading?'同步中…':'仅用于本单沟通 · 点击刷新'}}</view>
+<button wx:if="{{cursor}}" bindtap="more" disabled="{{loading}}">更早消息</button>
+<view wx:for="{{messages}}" wx:key="messageId">
+ <view class="hint">{{item.when}}</view>
+ <view class="line {{item.mine?'mine':''}}"><view class="bubble">{{item.text}}</view></view>
+</view>
+<view id="end" style="height:16px"></view>
+</scroll-view>
+<view wx:if="{{status || error}}" class="hint red" bindtap="refresh">{{error || status}}</view>
+<view class="compose" wx:if="{{thread.canReply}}">
+ <input maxlength="200" cursor-spacing="24" bindinput="edit" value="{{draft}}" disabled="{{sending}}" placeholder="输入消息，最多200字" aria-label="订单消息"/>
+ <button bindtap="send" disabled="{{sending || loading || !draft}}" loading="{{sending}}">{{error?'重试':'发送'}}</button>
+</view>
+<view wx:elif="{{thread}}" class="hint">{{thread.state}} · 无法继续发送</view>
+</view>

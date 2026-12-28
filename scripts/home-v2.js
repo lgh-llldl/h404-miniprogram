@@ -47,7 +47,7 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
   assert.match(homeWxml, /class="headline"[^>]+bindtap="goMenu"/);
   assert.match(homeWxml, /第一顿<text class="hot">热食/);
   const hits = [...homeWxml.matchAll(/class="(?:entry|feature)\b[^"]*"[^>]*bindtap="(\w+)"/g)];
-  assert.deepStrictEqual(hits.map(m => m[1]), ["goMenu", "goStore", "showChatOptions", "goProfile", "goPackaging", "goWed"]);
+  assert.deepStrictEqual(hits.map(m => m[1]), ["goMenu", "goStore", "showChatOptions", "goProfile", "goInbox", "goWed"]);
   const ad = homeWxml.slice(homeWxml.indexOf('class="v2-ad"'), homeWxml.indexOf('class="member"'));
   assert.match(ad, /wx:if="{{ad}}"/);
   assert.match(ad, /binderror="hideAd"/);

@@ -1,0 +1,24 @@
+<view class="inbox">
+<input class="search" placeholder="搜索消息或订单号" aria-label="搜索消息" bindinput="search" value="{{query}}"/>
+<navigator wx:if="{{!staff && !query}}" url="/pages/messages/messages" class="row">
+ <view class="avatar noticeIcon"></view><view class="body">订单通知<view class="sub">{{note.text || '查看配送通知与送达照片'}}</view></view><view class="meta">{{note.when}}<view wx:if="{{note.count}}" class="dot">{{note.count}}</view></view>
+</navigator>
+<block wx:for="{{groups}}" wx:key="id" wx:for-item="g">
+<view wx:if="{{!query || g.items.length}}" class="row" bindtap="toggle" data-id="{{g.id}}" aria-role="button" aria-expanded="{{group===g.id}}">
+ <view class="avatar {{g.id}}"></view>
+ <view class="body">{{g.name}}<view class="sub">{{g.last.lastText || '暂无会话'}}</view><text class="tag" wx:if="{{g.last}}">{{g.id==='runner'?g.last.business+' · ':''}}订单 {{g.last.shown}}</text></view>
+ <view class="meta">{{g.last.when}}<view class="dot" wx:if="{{g.count}}">{{g.count}}</view></view>
+</view>
+<view wx:if="{{query || group===g.id}}">
+ <view class="hint" wx:if="{{!g.items.length && !query}}">暂无可查看的订单消息</view>
+ <view wx:for="{{g.items}}" wx:key="threadId" class="card" aria-role="button" data-id="{{item.threadId}}" bindtap="open">
+ <view class="body">{{item.name}} · {{item.business}}<view class="sub">订单 {{item.shown}} {{item.businessDate}} · {{item.state}}</view><view class="sub">{{item.lastText}}</view></view>
+ <view class="meta">{{item.when}}<view class="dot" wx:if="{{item.unreadCount}}">{{item.unreadCount}}</view> ›</view>
+ </view>
+</view>
+</block>
+<view wx:if="{{loading}}" class="hint">同步中…</view>
+<view wx:elif="{{error}}" class="hint" bindtap="refresh">{{error}} · 刷新</view>
+<view wx:elif="{{!matches}}" class="hint">{{query?'未找到匹配的订单消息':'暂无订单私信'}}</view>
+<button wx:if="{{cursor}}" bindtap="more" disabled="{{loading}}">更多会话</button>
+</view>

@@ -2,6 +2,7 @@
   <brand-header title="管理员工作台">
     <session-bar actionText="退出 / 切换" bind:action="onLogout" />
   </brand-header>
+  <navigator url="/pages/inbox/index" class="btn btn--secondary btn--small">订单消息</navigator>
 
   <view wx:if="{{loadError}}" class="notice notice--error">{{loadError}}</view>
   <view wx:if="{{loadError}}" class="btn btn--secondary btn--small retry-btn" bindtap="onRefresh">重新加载</view>
@@ -115,6 +116,7 @@
     <view wx:if="{{loading && !orders.length}}" class="empty">正在加载订单…</view>
     <view wx:elif="{{!orders.length}}" class="empty">{{loadError && !loadedOnce ? '订单加载失败，请重试' : '暂无订单'}}</view>
     <view wx:for="{{orders}}" wx:key="key" class="admin-order">
+        <navigator wx:if="{{!loadError && item.orderId}}" url="/pages/inbox/detail?role=support&orderId={{item.orderId}}&orderNo={{item.messageNo}}" class="btn btn--secondary btn--small">发消息</navigator>
       <view class="admin-order__head">
         <view class="admin-order__ids">
           <text class="admin-order__no mono">订单号 {{item.orderNo}}</text>

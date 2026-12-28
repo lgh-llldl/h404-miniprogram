@@ -321,6 +321,7 @@ Page({
   goVip() { wx.navigateTo({ url: "/pages/vip/vip" }); },
   goMember() { wx.navigateTo({ url: "/pages/member/member" }); },
   goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
+  goInbox() { wx.switchTab({url:"/pages/inbox/index"}); },
   goPackaging() { wx.navigateTo({ url: "/pages/packaging/packaging" }); },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
   goProfile(e) {

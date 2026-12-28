@@ -1,6 +1,8 @@
 {
   "pages": [
     "pages/index/index",
+    "pages/inbox/index",
+    "pages/inbox/detail",
     "pages/play/play",
     "pages/goods/goods",
     "pages/member/member",
@@ -41,8 +43,8 @@
         "text": "首页"
       },
       {
-        "pagePath": "pages/forum/forum",
-        "text": "公告"
+        "pagePath": "pages/inbox/index",
+        "text": "信息"
       },
       {
         "pagePath": "pages/play/play",

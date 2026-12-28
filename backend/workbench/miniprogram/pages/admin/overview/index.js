@@ -83,6 +83,7 @@ function mapOrder(order, index) {
   return {
     key: String(raw.orderId || index),
     orderId: displayValue(raw.orderId),
+    messageNo: raw.displayOrderNo || raw.orderNo || raw.orderId,
     orderNo: displayValue(raw.orderNo),
     channelLabel: format.channelLabel(raw.channel),
     totalText: format.formatCurrencyFen(raw.totalFen),

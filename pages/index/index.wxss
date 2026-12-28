@@ -521,3 +521,5 @@ page {
 
 .member-heading { display: flex; align-items: center; justify-content: space-between; gap: 6rpx; }
 .vip-link { flex: none; font-size: 22rpx; color: #81521f; font-weight: 700; background: #ffedce; border-radius: 22rpx; padding: 4rpx 14rpx; }
+
+.mail{background:transparent url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3MiA3MiIgZmlsbD0id2hpdGUiIHN0cm9rZT0iI2RkMTAxZSIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHJlY3QgeD0iNyIgeT0iMTQiIHdpZHRoPSI1OCIgaGVpZ2h0PSI0NCIgcng9IjEwIiBmaWxsPSIjZmYzODQxIi8+PHBhdGggc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSI1IiBkPSJNMTUgMjRsMjEgMTYgMjEtMTYiLz48L3N2Zz4=") center/contain no-repeat}
