@@ -32,6 +32,17 @@ Page({
     if(!staff&&!this.data.detail){
       if(this.getTabBar?.())this.getTabBar().setData({selected: 1})
       this.closed=false
+      const state=typeof getApp==='function' && getApp()?.globalData
+      if(state?.openSupport){
+        state.openSupport=false
+        this.failures=0
+        this.startCursor=''
+        this.counts=null
+        this.setData({group:'support',query:'',rows:[],cursor:'',older:false})
+        this.filter()
+        wx.pageScrollTo?.({scrollTop:0,duration:0})
+        return this.newest()
+      }
     }
     this.failures=0
     return this.refresh()
@@ -59,7 +70,9 @@ Page({
     this.history=false
     this.startCursor=''
     this.opening=false
-    this.setData({...empty,group:'',matches:0,anchor:'',status:'',retry:false,error:'身份已变化，请重新进入'})
+    const group=!staff&&!this.data.detail&&this.data.group==='support'?'support':''
+    this.setData({...empty,group,matches:0,anchor:'',status:'',retry:false,error:'身份已变化，请重新进入'})
+    if(group&&!this.disposed)this.filter()
   },
   valid(){
     if(this.closed)return false
@@ -68,6 +81,11 @@ Page({
   },
   onPullDownRefresh(){return this.refresh().finally(()=>wx.stopPullDownRefresh())},
   more(){if(this.data.cursor)return this.refresh(true)},
+  retryList(){
+    if(this.disposed||this.hidden||this.data.detail)return
+    if(!staff&&this.closed)return this.onShow()
+    return this.refresh()
+  },
   newest(){return this.refresh('newest')},
   async refresh(more=false,quiet=false){
     if(this.closed||this.hidden||this.data.sending||this.loadToken)return

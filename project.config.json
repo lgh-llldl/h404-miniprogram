@@ -2,6 +2,8 @@
   "description": "H404 宿舍专送小程序（对标公开点餐 IA，无第三方商标）",
   "packOptions": {
     "ignore": [
+      {"type":"file","value":"assets/home/v2/sauces.jpg"},
+      {"type":"folder","value":"components/button-contact"},
       {"type":"file","value":"assets/home/promo-food.jpg"},
       {"type":"file","value":"assets/home/promo-chicken-pop.png"},
       {"type":"file","value":"assets/talk.jpg"},

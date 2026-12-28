@@ -11,7 +11,7 @@
  <view class="meta">{{g.last.when}}<view class="dot" wx:if="{{g.count}}">{{g.count}}</view></view>
 </view>
 <view wx:if="{{query || group===g.id}}">
- <view class="hint" wx:if="{{!g.items.length && !query}}">暂无可查看的订单消息</view>
+ <view class="hint" wx:if="{{!g.items.length && !query}}">{{g.id!=='support'?'暂无可查看的订单消息':error?'登录并同步后可查看客服消息':loading?'正在获取客服消息':cursor?'本页暂无客服消息，可加载更多':'暂无客服消息，收到官方客服的订单消息后可在这里回复'}}</view>
  <view wx:for="{{g.items}}" wx:key="threadId" class="card" aria-role="button" data-id="{{item.threadId}}" bindtap="open">
  <view class="body">{{item.name}} · {{item.business}}<view class="sub">订单 {{item.shown}} {{item.businessDate}} · {{item.state}}</view><view class="sub">{{item.lastText}}</view></view>
  <view class="meta">{{item.when}}<view class="dot" wx:if="{{item.unreadCount}}">{{item.unreadCount}}</view> ›</view>
@@ -19,7 +19,7 @@
 </view>
 </block>
 <view wx:if="{{loading}}" class="hint">同步中…</view>
-<view wx:elif="{{error}}" class="hint" bindtap="refresh">{{error}} · 刷新</view>
-<view wx:elif="{{!matches}}" class="hint">{{query?'未找到匹配的订单消息':'暂无订单私信'}}</view>
+<view wx:elif="{{error}}" class="hint" bindtap="retryList" aria-role="button">{{error}} · 刷新</view>
+<view wx:elif="{{!matches && (!group || query)}}" class="hint">{{query?'未找到匹配的订单消息':'暂无订单私信'}}</view>
 <button wx:if="{{cursor}}" bindtap="more" disabled="{{loading}}">更多会话</button>
 </view>
