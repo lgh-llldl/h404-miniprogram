@@ -39,6 +39,13 @@ JS
   node --test --test-name-pattern="A11 本机专库" backend/db/tests/a11_deploy.test.js
   if grep -Eqi 'Bearer |postgres(ql)?://|BEGIN .*PRIVATE KEY|password|dataBase64' "$A11_LOG"; then exit 1; fi
   echo "log scan clean $(wc -l < "$A11_LOG") lines"
+  mkdir "$D/baseline"
+  git archive 9aa10b46889de5ae79dd1216f9e7b6654e5d36c0 backend data pages/store/catalog.js docs/contracts | tar xf - -C "$D/baseline"
+  for module in db mock; do
+    cmp backend/$module/package-lock.json "$D/baseline/backend/$module/package-lock.json"
+    ln -s "$PWD/backend/$module/node_modules" "$D/baseline/backend/$module/node_modules"
+  done
+  node scripts/e11-rollback.js "$D/baseline"
   node backend/deploy/backup.js "$D/backup" >/dev/null
 )
 dump=$(find "$D/backup" -name '*.dump' -type f)
