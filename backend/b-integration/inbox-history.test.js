@@ -45,4 +45,35 @@ test("PG scoped inbox 320 threads x 40 messages, stable pages and unread",async 
   assert.equal((await s.api(admin,path)).items.length,0);
   await s.api(buyer,"/order-threads/hist-1/read",{throughSeq:40});
   assert.equal((await get()).counts.support,319);
+
+  // Page lifecycle with the real customer HTTP client pointed at the private PG server.
+  const store=new Map();
+  global.wx={
+    getAccountInfoSync:()=>({miniProgram:{envVersion:"develop"}}),
+    setStorageSync:(k,v)=>store.set(k,v),getStorageSync:k=>store.get(k),
+    request:({url,success,fail,header})=>{
+      const target=new URL(url);
+      fetch(new URL(s.url()).origin+target.pathname+target.search,{headers:header})
+        .then(async res=>({statusCode:res.status,data:await res.json()})).then(success,fail);
+    }
+  };
+  require("../../utils/auth").saveSession({token:buyer,userId:"usr_customer_demo"});
+  let page;
+  global.Page=p=>{page=p};
+  require("../../pages/inbox/index");
+  page.setData=d=>Object.assign(page.data,d);
+  t.after(()=>{page.onUnload();delete global.wx;delete global.Page;});
+  page.onLoad();
+  await page.onShow();
+  for(let i=0;i<15;i++){
+    await page.more();
+    if(i===6){page.onHide();await page.onShow();}
+    assert.equal(page.data.error,"");
+    assert.ok(page.data.rows.length<=100);
+  }
+  assert.equal(page.data.rows.at(-1).threadId,"hist-1");
+  assert.equal(page.data.cursor,null);
+  assert.equal(page.data.groups.find(g=>g.id==="support").count,319);
+  await page.newest();
+  assert.equal(page.data.rows[0].threadId,"hist-320");
 });

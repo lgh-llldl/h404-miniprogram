@@ -583,7 +583,7 @@ function withClaimLock(fn) {
   return run;
 }
 
-async function handle(req, res) {
+async function handle(req, res, reviewGate) {
   const requestId = requestIdOf(req);
   const url = new URL(req.url, "http://" + (req.headers.host || "127.0.0.1"));
   const path = url.pathname;
@@ -685,7 +685,7 @@ async function handle(req, res) {
       require("../db/runtime").simulationOnly();
       if ((process.env.H404_WECHAT_LOGIN_MODE||"mock")!=="mock")
         return send(res,503,envelope("REVIEW_UNAVAILABLE","审核暂不可用",null,requestId));
-      const r={...threadRoute,body,query:url.searchParams,key:req.headers["idempotency-key"]};
+      const r={...threadRoute,reviewGate,body,query:url.searchParams,key:req.headers["idempotency-key"]};
       const token=/^Bearer (.+)$/.exec(req.headers.authorization)?.[1];
       const data=persistence?await persistence.orderThreads(a,r,token):await threads.memory(state,a,r);
       return send(res,200,envelope("OK","成功",data,requestId));
@@ -1599,6 +1599,10 @@ async function persistenceRoute(req, res, requestId, url, body) {
 async function start(port, options = {}) {
   if (process.env.H404_WORKBENCH_ACCOUNTS && (process.env.H404_DB_MODE !== "postgres" || process.env.H404_MOCK_FIXTURES !== "0" || process.env.H404_WORKBENCH_ACCOUNTS !== "database")) throw Error("INVALID_ACCOUNT_MODE");
   require("../db/payment").serverAdapter();
+  // Only isolated, ephemeral TEST instances accept injected simulations.
+  if(options.threadReview!==undefined&&port!==0)throw Error("INVALID_THREAD_REVIEW_CONFIG");
+  const reviewGate=require("./lib/thread_review").createGate(
+    options.threadReview===undefined?{simulate:()=>"allow"}:options.threadReview);
   if (!["127.0.0.1", "localhost", "::1"].includes(HOST))
     throw new Error("Mock requires loopback H404_MOCK_HOST");
   if (process.env.APP_ENV && !options.testSchema)
@@ -1628,7 +1632,7 @@ async function start(port, options = {}) {
       });
       await initialized;
     }
-    return handle(req, res);
+    return handle(req, res, reviewGate);
   }
   const windows = new Map();
   const server = http.createServer((req, res) => {

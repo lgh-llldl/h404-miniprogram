@@ -19,7 +19,7 @@ function route(method,path) {
   if(method==="GET" && (action==="list"||action==="messages"))return {action,tid:m[1]};
   if(method==="POST" && action!=="list")return {action:action==="messages"?"send":action,tid:m[1],oid:m[3],write:true};
 }
-function review(raw) {
+function validateText(raw) {
   if(typeof raw!=="string")invalid();
   const text=raw.normalize("NFKC").trim();
   if(!text || [...text].length>200)invalid();
@@ -174,8 +174,9 @@ async function handle(store,a,r) {
     if(reason(t,o,customer))closed();
     // The parent lock serializes a late first attempt with a fresh process/key.
     if(guarded&&body.expectedSeq!==t.messages.length)fail("THREAD_CHANGED","会话已更新，请重新核对",409);
-    const text=review(body.text);
+    const text=validateText(body.text);
     if(await store.limited(actor,oid))fail("RATE_LIMITED","请稍后再试",429);
+    if(!r.reviewGate||await r.reviewGate(text)!==true)fail("REVIEW_UNAVAILABLE","审核暂不可用",503);
     m={messageId:randomUUID(),threadId:t.id,seq:t.messages.length+1,side:kind,text,createdAt:record.created_at};
     t.messages.push(m);
     await store.save(t);

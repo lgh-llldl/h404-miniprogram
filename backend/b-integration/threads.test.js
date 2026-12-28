@@ -3,11 +3,14 @@ const test=require("node:test"),assert=require("node:assert/strict");
 const {randomUUID}=require("node:crypto");
 const {start}=require("../mock/server");
 for(const pg of [false,true]) test("order threads HTTP "+(pg?"PG":"memory"),async t=>{
-  let origin,s;
+  let origin,s,verdict="allow",checks=0;
   const env={};
   if(pg)s=await require("../db/tests/workbench_server").setup(t,"1",undefined,false,env);
   else{
-    const server=await start(0);
+    const server=await start(0,{threadReview:{simulate:args=>{
+      assert.deepEqual(Object.keys(args).sort(),["signal","text"]);
+      checks++;return verdict;
+    }}});
     t.after(()=>server.close());
     origin="http://127.0.0.1:"+server.address().port+"/api/v1";
   }
@@ -49,8 +52,19 @@ for(const pg of [false,true]) test("order threads HTTP "+(pg?"PG":"memory"),asyn
   await api(shop,first,{text,merchantOrderId:b.merchantOrderId},404);
   await api(merchant,first,{...body,recipient:"any"},400);
   await api(merchant,first,body,400,null);
+  if(!pg){
+    assert.equal(checks,0);
+    verdict="pending";
+    await api(merchant,first,body,503);
+    verdict="reject";
+    await api(merchant,first,body,400);
+    assert.deepEqual((await api(buyer,list)).items,[]);
+    verdict="allow";
+    checks=0;
+  }
   const key=randomUUID();
   const results=await Promise.all(Array.from({length:4},()=>api(merchant,first,body,200,key)));
+  if(!pg)assert.equal(checks,1);
   assert.equal(results[0].thread.displayOrderNo,"500");
   assert.equal(new Set(results.map(x=>x.message.messageId)).size,1);
   await api(merchant,first,{...body,text:"另一个请求"},409,key);
