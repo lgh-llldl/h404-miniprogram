@@ -24,10 +24,17 @@ for(const pg of [false,true]) test("order threads HTTP "+(pg?"PG":"memory"),asyn
   async function place(channel,skuId,staff){
     const b={channel,addressId:"addr_demo_001",items:[{skuId,quantity:2}]};
     const q=await api(buyer,"/checkout/quote",b);
-    const {orderId}=await api(buyer,"/orders",{...b,quoteId:q.quoteId,agreed:true});
+    const key=randomUUID(), input={...b,quoteId:q.quoteId,agreed:true};
+    const created=await api(buyer,"/orders",input,200,key);
+    const {orderId,displayOrderNo,businessDate}=created;
+    assert.deepEqual(await api(buyer,"/orders",input,200,key),created);
+    assert.equal(displayOrderNo,channel==="hot_food"?"500":"000");
+    assert.match(businessDate,/^\d{4}-\d{2}-\d{2}$/);
     const p=await api(buyer,"/orders/"+orderId+"/pay",{payChannel:"wechat_mock",mock:true});
     await api(buyer,"/mock/payments/"+p.paymentId+"/succeed",{});
     const mo=(await api(staff,"/merchant/orders")).items.find(m=>m.orderId===orderId);
+    assert.equal(mo.displayOrderNo,displayOrderNo);
+    assert.equal(mo.businessDate,businessDate);
     return {orderId,merchantOrderId:mo.merchantOrderId};
   }
   const a=await place("hot_food","sku_hot_a_800",merchant);
@@ -42,6 +49,7 @@ for(const pg of [false,true]) test("order threads HTTP "+(pg?"PG":"memory"),asyn
   await api(merchant,first,body,400,null);
   const key=randomUUID();
   const results=await Promise.all(Array.from({length:4},()=>api(merchant,first,body,200,key)));
+  assert.equal(results[0].thread.displayOrderNo,"500");
   assert.equal(new Set(results.map(x=>x.message.messageId)).size,1);
   await api(merchant,first,{...body,text:"另一个请求"},409,key);
   const thread=list+"/"+results[0].threadId,msg=thread+"/messages";

@@ -32,7 +32,7 @@ async function listTrips(db, { runnerId, campusId }) {
                WHERE f.channel=t.channel AND f.order_count=c.n
                ORDER BY f.pricing_revision DESC LIMIT 1
             ) ELSE t.reward_fen END AS reward_fen,
-            t.task_id,t.order_id,o.order_no,t.task_status,
+            t.task_id,t.order_id,o.order_no,o.business_date::text business_day,o.display_order_no,t.task_status,
             i.id AS item_id,i.pickup_status,mo.id AS merchant_order_id,
             m.id AS merchant_id,m.name AS merchant_name
        FROM trip_tasks t
@@ -57,7 +57,7 @@ async function listTrips(db, { runnerId, campusId }) {
     const tasks = items.at(-1).tasks;
     if (tasks.at(-1)?.taskId !== row.task_id) {
       tasks.push({
-        taskId: row.task_id, orderId: row.order_id, orderNo: row.order_no, status: row.task_status,
+        taskId: row.task_id, orderId: row.order_id, orderNo: row.order_no, businessDate: row.business_day, displayOrderNo: row.display_order_no, status: row.task_status,
         pickedStores: [], pendingStores: [],
       });
     }

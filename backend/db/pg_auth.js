@@ -377,7 +377,7 @@ async function addresses(tx, user, match, method, b) {
 
 async function delivery(db, a, taskId, orderId, channel) {
   const rows = await db.many(
-    `SELECT t.id "taskId",t.order_id "orderId",o.order_no "orderNo",t.status,t.channel,t.campus_id "campusId",
+    `SELECT t.id "taskId",t.order_id "orderId",o.order_no "orderNo",o.business_date::text "businessDate",o.display_order_no "displayOrderNo",t.status,t.channel,t.campus_id "campusId",
     (SELECT count(*)::int FROM delivery_items WHERE task_id=t.id) "merchantCount",
     t.quoted_reward_fen "quotedRewardFen",
     CASE WHEN t.runner_id=$1 THEN t.trip_id END "tripId",

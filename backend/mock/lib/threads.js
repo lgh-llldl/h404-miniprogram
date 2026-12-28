@@ -30,8 +30,10 @@ function review(raw) {
   return text;
 }
 function allowedSupport(a) {
-  return a.role==="admin" && (process.env.H404_THREAD_SUPPORT_USERS?.split(",").includes(a.userId) ||
-    (a.userId==="adm_demo" && a.fixture!==false && process.env.H404_MOCK_FIXTURES!=="0"));
+  if (a.role !== "admin") return false;
+  const allow = process.env.H404_THREAD_SUPPORT_USERS;
+  if (allow !== undefined) return allow.split(",").includes(a.userId);
+  return a.userId==="adm_demo" && a.fixture!==false && process.env.H404_MOCK_FIXTURES!=="0";
 }
 function active(o) {
   return o.paymentStatus==="paid" && ["paid","preparing","ready","delivering"].includes(o.fulfillmentStatus);
@@ -54,7 +56,7 @@ function reason(t,o,customer) {
 }
 function view(t,o,customer) {
   const last=t.messages.at(-1),readOnlyReason=reason(t,o,customer);
-  return {threadId:t.id,orderId:t.order_id,orderNo:o.orderNo,channel:o.channel,peerRole:t.kind,
+  return {threadId:t.id,orderId:t.order_id,orderNo:o.orderNo,...require("./display").fields(o),channel:o.channel,peerRole:t.kind,
     peerLabel:customer?labels[t.kind]:"顾客",lastText:last.text,updatedAt:last.createdAt,
     unreadCount:t.messages.filter(m=>m.seq>(customer?t.customer_read:t.staff_read)&&
       (m.side==="customer")!==customer).length,canReply:!readOnlyReason,readOnlyReason};

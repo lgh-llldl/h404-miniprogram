@@ -233,9 +233,9 @@ test('D05-6: vip, vip-confirm and checkout open full agreement/privacy pages; ch
 
 test('D05-7: integrity — migrations 0001-0024, menu.js and standards unchanged; PROD_LOCKED active', () => {
   const migs = fs.readdirSync(path.join(ROOT, 'backend/db/migrations')).filter(n => n.endsWith('.sql')).sort();
-  assert.equal(migs.length, 27);
+  assert.equal(migs.length, 28);
   assert.equal(migs[0], '0001_init.sql');
-  assert.equal(migs[migs.length - 1], '0027_order_threads.sql');
+  assert.equal(migs[migs.length - 1], '0028_display_numbers.sql');
   assert.equal(execFileSync('git',['diff','1b5ef96','--','data/vip-config.js'],{cwd:ROOT}).length,0);
   const baselineMigs = migs.filter(n => n < '0025_').map(n => 'backend/db/migrations/' + n);
   assert.equal(baselineMigs.length, 24);

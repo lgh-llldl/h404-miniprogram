@@ -9,7 +9,7 @@ module.exports=(db,a,r,token)=>db.withTransaction(async tx=>{
     thread:id=>tx.one("SELECT * FROM order_threads WHERE id=$1",[id]),
     async order(id,write){
       const lock=write?" FOR UPDATE":" FOR SHARE";
-      const o=await tx.one(`SELECT id,order_no "orderNo",customer_id "customerId",channel,
+      const o=await tx.one(`SELECT id,order_no "orderNo",business_date::text "businessDate",display_order_no "displayOrderNo",customer_id "customerId",channel,
         payment_status "paymentStatus",fulfillment_status "fulfillmentStatus" FROM orders WHERE id=$1`+lock,[id]);
       if(!o)return;
       o.stores=await tx.many(`SELECT id "merchantOrderId",merchant_id "merchantId",kitchen_status "kitchenStatus"

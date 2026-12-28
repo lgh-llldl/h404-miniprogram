@@ -82,8 +82,8 @@ async function checkTripRecovery(port, { customer, merchantA, merchantB, runner1
       { skuId: "sku_hot_a_800", quantity: 1 }, { skuId: "sku_hot_b_800", quantity: 1 }
     ]);
     const orderPath = "/api/v1/orders/" + orderId;
-    const { deliveryTaskId, orderNo } = (await get(customer, orderPath)).body.data;
-    return { orderId, orderNo, taskId: deliveryTaskId, orderPath };
+    const { deliveryTaskId, orderNo, businessDate, displayOrderNo } = (await get(customer, orderPath)).body.data;
+    return { orderId, orderNo, businessDate, displayOrderNo, taskId: deliveryTaskId, orderPath };
   }
   async function uploadProof(taskId) {
     const up = await post(runner1, "/api/v1/uploads/delivery-proof", {
@@ -128,6 +128,7 @@ async function checkTripRecovery(port, { customer, merchantA, merchantB, runner1
     data: { items: [{
       tripId, channel: "hot_food", status: "locked", orderCount: 1, rewardFen: 150,
       tasks: [{
+        businessDate: original.businessDate, displayOrderNo: original.displayOrderNo,
         taskId, orderId, orderNo: original.orderNo, status: "assigned",
         pickedStores: [{ ...first.store, pickupStatus: "picked_up" }],
         pendingStores: [{ ...second.store, pickupStatus: "pending" }]

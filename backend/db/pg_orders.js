@@ -576,6 +576,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
       const expiresAt = q.expires_at;
 
       const membershipId = fresh.membershipId;
+      const display = await require("./display")(tx, fresh.channel);
       await insertWithUniqueCode(() => {
         const orderNo = "H" + crypto.randomBytes(7).toString("hex").toUpperCase();
         return tx.one(
@@ -583,15 +584,15 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
             quote_id, coupon_id, subtotal_fen, discount_fen, delivery_fee_fen,
             noodle_service_fee_fen, total_fen, pricing_revision, membership_id,
             member_active_snapshot, payment_status, fulfillment_status,
-            delivery_code_hash, submitted_at)
+            delivery_code_hash, submitted_at, business_date, display_order_no)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-            'unpaid', 'pending_payment', $17, now())
+            'unpaid', 'pending_payment', $17, now(), $18, $19)
            ON CONFLICT (order_no) DO NOTHING RETURNING id`,
           [orderId, orderNo, userId, CAMPUS_ID, fresh.addressId, fresh.channel,
             quoteId, fresh.couponId || null, fresh.subtotalFen, fresh.discountFen,
             fresh.deliveryFeeFen, fresh.noodleServiceFeeFen, fresh.goodsTotalFen,
             fresh.pricingRevision, membershipId, fresh.memberActive,
-            sha256(deliveryCode + ":" + orderId)]
+            sha256(deliveryCode + ":" + orderId), display.businessDate, display.displayOrderNo]
         );
       });
 
@@ -624,6 +625,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
       if (membershipId) await passes.post(tx, membershipId, "reserve", fresh.noodleFreeQty, orderId, requestId);
       const data = {
         orderId,
+        ...display,
         membershipPurchaseId: purchase?.purchaseId,
         paymentStatus: "unpaid",
         totalFen: fresh.totalFen,
@@ -1083,7 +1085,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
   }
 
   async function loadOrder(orderId) {
-    const order = await db.one(`SELECT o.*, dt.id delivery_task_id, dt.status delivery_status, b.name building_name, p.id purchase_id,coalesce(p.price_fen,0) pass_fen
+    const order = await db.one(`SELECT o.*, o.business_date::text business_day, dt.id delivery_task_id, dt.status delivery_status, b.name building_name, p.id purchase_id,coalesce(p.price_fen,0) pass_fen
       FROM orders o LEFT JOIN buildings b ON b.id=o.address_snapshot->>'buildingId'
       LEFT JOIN LATERAL (
         SELECT id,status FROM delivery_tasks WHERE order_id=o.id
@@ -1124,6 +1126,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
     return {
       orderId: order.id,
       orderNo: order.order_no,
+      displayOrderNo: order.display_order_no, businessDate: order.business_day,
       channel: order.channel,
       paymentStatus: order.payment_status,
       fulfillmentStatus: order.fulfillment_status,
@@ -1162,6 +1165,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
       merchantOrderId: row.id,
       orderId: row.order_id,
       orderNo: order.order_no,
+      displayOrderNo: order.display_order_no, businessDate: order.business_day,
       merchantId: row.merchant_id,
       channel: row.channel,
       pickupCode: row.pickup_code,
@@ -1216,7 +1220,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
 
   async function listMerchantOrders(merchantId) {
     const rows = await db.many(
-      `SELECT m.*, o.order_no, o.address_snapshot, b.name building_name FROM merchant_orders m
+      `SELECT m.*, o.order_no, o.display_order_no, o.business_date::text business_day, o.address_snapshot, b.name building_name FROM merchant_orders m
        JOIN orders o ON o.id=m.order_id LEFT JOIN buildings b ON b.id=o.address_snapshot->>'buildingId'
        WHERE m.merchant_id = $1 ORDER BY m.created_at DESC, m.id DESC`,
       [merchantId]
@@ -1231,6 +1235,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
         merchantOrderId: row.id,
         orderId: row.order_id,
         orderNo: row.order_no,
+        displayOrderNo: row.display_order_no, businessDate: row.business_day,
         kitchenStatus: row.kitchen_status,
         pickupCode: row.pickup_code,
         acceptMode: row.accept_mode_snapshot,

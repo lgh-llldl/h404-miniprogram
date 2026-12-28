@@ -1,4 +1,5 @@
 "use strict";
+const displayFields = require("./lib/display").fields;
 
 const http = require("http");
 const crypto = require("crypto");
@@ -61,6 +62,7 @@ function createState() {
     merchants,
     quotes: new Map(),
     orders: new Map(),
+    dailyCounters: new Map(),
     merchantOrders: new Map(),
     payments: new Map(),
     membershipPurchases: new Map(),
@@ -183,7 +185,7 @@ function emit(event) {
 // Mock writes run synchronously. Stage the outbox until auto-accept and all other writes succeed.
 function transaction(fn) {
   const before = {};
-  for (const key of ["quotes", "orders", "payments", "memberships", "membershipPurchases",
+  for (const key of ["dailyCounters", "quotes", "orders", "payments", "memberships", "membershipPurchases",
     "entitlements", "merchantOrders", "tasks", "trips", "refunds"]) before[key] = state[key];
   Object.assign(state, structuredClone(before));
   state.staged = [];
@@ -236,6 +238,7 @@ function publicOrder(order, auth) {
   const task = [...state.tasks.values()].find((row) => row.orderId === order.orderId && row.status !== "cancelled");
   const view = {
     orderId: order.orderId,
+    ...displayFields(order),
     orderNo: order.orderNo,
     channel: order.channel,
     paymentStatus: order.paymentStatus,
@@ -464,7 +467,7 @@ function listRunnerTrips(runnerId) {
     const trip = trips.get(tripId);
     if (!trip || owner !== runnerId || status === "cancelled") continue;
     const orderNo = state.orders.get(orderId)?.orderNo || null;
-    const task = { taskId, orderId, orderNo, status, pickedStores: [], pendingStores: [] };
+    const task = { ...displayFields(state.orders.get(orderId)), taskId, orderId, orderNo, status, pickedStores: [], pendingStores: [] };
     for (const { itemId, merchantOrderId, pickupStatus } of items) {
       if (!["picked_up", "pending"].includes(pickupStatus)) continue;
       const { merchantId } = state.merchantOrders.get(merchantOrderId);
@@ -901,13 +904,13 @@ async function handle(req, res) {
     if (auth.role === "merchant") {
       const mine = [...state.merchantOrders.values()].find((row) => row.orderId === order.orderId && row.merchantId === auth.merchantId);
       if (!mine) return send(res, 403, envelope("FORBIDDEN", "不能查看其他商家订单", null, requestId));
-      return send(res, 200, envelope("OK", "成功", { ...mine, orderNo: order.orderNo }, requestId));
+      return send(res, 200, envelope("OK", "成功", { ...mine, ...displayFields(order), orderNo: order.orderNo }, requestId));
     }
     if (auth.role === "runner") {
       const task = [...state.tasks.values()].find(x => x.orderId === order.orderId && x.runnerId === auth.runnerId);
       if (!task) return send(res, 403, envelope("FORBIDDEN", "未领取该任务", null, requestId));
       const { merchantOrders, address } = publicOrder(order, auth);
-      return send(res, 200, envelope("OK", "成功", { task, orderNo: order.orderNo, merchantOrders, address }, requestId));
+      return send(res, 200, envelope("OK", "成功", { task, ...displayFields(order), orderNo: order.orderNo, merchantOrders, address }, requestId));
     }
     return send(res, 200, envelope("OK", "成功", publicOrder(order, auth), requestId));
   }
@@ -920,6 +923,7 @@ async function handle(req, res) {
       .map((row) => ({
         merchantOrderId: row.merchantOrderId,
         orderId: row.orderId,
+        ...displayFields(state.orders.get(row.orderId)),
         orderNo: state.orders.get(row.orderId)?.orderNo || null,
         kitchenStatus: row.kitchenStatus,
         pickupCode: row.pickupCode,
@@ -1017,6 +1021,7 @@ async function handle(req, res) {
       .map((task) => ({
         taskId: task.taskId,
         orderId: task.orderId,
+        ...displayFields(state.orders.get(task.orderId)),
         orderNo: state.orders.get(task.orderId)?.orderNo || null,
         channel: task.channel,
         campusId: task.campusId,

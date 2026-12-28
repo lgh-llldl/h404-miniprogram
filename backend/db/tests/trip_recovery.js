@@ -95,6 +95,7 @@ async function firstPickup(ctx) {
   return {
     tripId, channel: hot, status: "locked", orderCount: 1, rewardFen: 150,
     tasks: [{
+      businessDate: available.businessDate, displayOrderNo: available.displayOrderNo,
       taskId: available.taskId, orderId, orderNo, status: "assigned",
       pickedStores: [{ ...first, pickupStatus: "picked_up" }], pendingStores: [second],
     }],

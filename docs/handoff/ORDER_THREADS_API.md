@@ -11,3 +11,5 @@ POST /order-threads/:id/read {throughSeq:number} -> {threadId,throughSeq,unreadC
 文字 1–200 字，拒绝联系方式/链接/附件。错误 400 VALIDATION_ERROR 或 CONTENT_REJECTED，401 UNAUTHORIZED，403 FORBIDDEN，404 NOT_FOUND，409 THREAD_READ_ONLY 或 IDEMPOTENCY_CONFLICT，429 RATE_LIMITED，503 REVIEW_UNAVAILABLE。仅 TEST 模拟审核。保留 /messages 系统通知。
 
 编号兼容增量：订单及 T 将增加 displayOrderNo:string|null、businessDate:YYYY-MM-DD|null。前端仅显示 displayOrderNo ?? orderNo，历史回退 orderNo。所有 API 路由仍传 orderId，业务核对继续使用原 orderNo，严禁短号替代。
+
+0028 样例：channel=convenience 第1/500/501单 displayOrderNo="000"/"499"/"1000"，hot_food 对应 "500"/"999"/"1500"。businessDate="2026-06-01"（北京时间）。每渠道第5001单起短号为空，日期非空，展示原 orderNo。创建、客户订单、商户子单、跑腿任务、会话沿用此字段；不传短号给写接口。
