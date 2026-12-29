@@ -1,0 +1,23 @@
+.trip, .task {
+  padding: 24rpx 12rpx;
+  border-top: 2rpx solid #eee6e3;
+  font-size: 27rpx;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.heading { font-size: 30rpx; font-weight: bold; }
+.meta { font-size: 24rpx; color: #71625f; margin: 10rpx 0; }
+.tabs { display: flex; gap: 16rpx; }
+.tabs button { flex: 1; }
+button { margin: 16rpx 10rpx 0 0; font-size: 27rpx; }
+.primary { background: #b71824; color: white; }
+button[disabled] { opacity: .55; }
+.selected, .detail { background: #fff3ed; border-radius: 16rpx; }
+.detail { padding: 20rpx; }
+.done { color: #176d50; }
+
+.task-actions { display:flex; align-items:center; justify-content:space-between; gap:12rpx; margin-top:12rpx }
+.task-actions button { margin:0; font-size:28rpx }
+.task button,.tabs button { min-height:44px; min-width:44px; display:flex; align-items:center; justify-content:center }
+.task .detail { margin-top:12rpx }
+.selection { margin-left:20rpx; color:#b71824; font-size:26rpx }

@@ -3,5 +3,10 @@
   "navigationBarBackgroundColor": "#FFFFFF",
   "navigationBarTextStyle": "black",
   "backgroundColor": "#F5F5F5",
-  "usingComponents": { "pack-bar": "/components/pack-bar/pack-bar" }
+  "usingComponents": {
+    "pack-bar": "/components/pack-bar/pack-bar",
+    "menu-photo": "/pages/menu/photo",
+    "store-photo": "/pages/store/photo"
+  },
+  "componentPlaceholder": { "menu-photo": "view", "store-photo": "view" }
 }

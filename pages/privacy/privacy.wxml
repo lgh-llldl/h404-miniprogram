@@ -1,0 +1,21 @@
+<view class="page warm legal">
+  <view class="hero">
+    <view class="hero-kicker">H404 宿舍专送</view>
+    <view class="hero-title">{{title}}</view>
+    <view class="hero-sub">信息收集、使用目的、角色隔离与你的权利</view>
+  </view>
+
+  <view class="card legal-intro">{{intro}}</view>
+
+  <view class="card legal-section" wx:for="{{sections}}" wx:key="id" id="{{item.id}}">
+    <view class="legal-heading">{{item.title}}</view>
+    <view class="legal-p" wx:for="{{item.paragraphs}}" wx:for-item="para" wx:key="*this">{{para}}</view>
+  </view>
+
+  <view class="card links">
+    <view class="link" bindtap="goOrders"><view class="link-ico">单</view><view class="link-t">查看订单与售后</view><view class="link-ar">›</view></view>
+    <view class="link" bindtap="goCompliance"><view class="link-ico">诉</view><view class="link-t">主体资质与投诉</view><view class="link-ar">›</view></view>
+  </view>
+
+  <view class="legal-note">{{filingNote}}</view>
+</view>

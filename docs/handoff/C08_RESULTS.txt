@@ -1,0 +1,101 @@
+H404 C08 FINAL LAUNCH ACCEPTANCE & SMALL PILOT PLAN — ACTUAL COMMANDS & RESULTS
+=============================================================================
+Date: 2026-12-27 (UTC+8)
+Branch: feat/c08-launch-acceptance (local only)
+Baseline: feat/c07-ux-ops-acceptance 68299d13635ffc8b53c37716c18fd4077d2e599a
+Untouched: main bdaad70, A12 02eafd5, B b5dea03, C02 c6f9697, C03 4d59fb2, C04 4df4c60, C05 4893a0d, C06 f8bc8f7, C07 68299d1
+Environment: Grok Bot cloud computer (Linux), Node v24.24.0, temporary PostgreSQL 17.12 on 127.0.0.1:55508, ssl=on, SCRAM-SHA-256, non-superuser c08_test
+PROD_LOCKED: ACTIVE
+GitHub push: NOT PUSHED
+Launched / published / charged: NO
+
+Setup:
+  git switch -c feat/c08-launch-acceptance 68299d13635ffc8b53c37716c18fd4077d2e599a
+  initdb + pg_ctl: temporary cluster /tmp/h404-c08-pg-vAKMIV, port 55508, local test CA for PG TLS
+  databases: h404_pgtest_c08, h404_pgtest_b031, h404_pgtest_c02, h404_pgtest_c04, h404_pgtest_c07
+  credentials only in /tmp/h404-c08-pg-vAKMIV/env.sh (0600), not committed
+
+FULL REGRESSION (re-run in C08):
+  CMD: (cd backend/db && npm test)   [H404_PG_TEST_DATABASE_URL -> h404_pgtest_c08, H404_C06_PG_TLS_PORT=55508]
+  RESULT: 294 pass, 0 fail, 0 skipped (duration_ms 47413.7)
+  CMD: (cd backend/mock && npm run check:sql)
+  RESULT: PASS (0001..0022 applied, "sql migration check ok")
+  CMD: PYTHONPATH=/tmp/h404-c02-pg/pyyaml/extract/usr/lib/python3/dist-packages (cd backend/mock && npm run check:contracts)
+  RESULT: PASS ("openapi yaml parse ok", "contract files ok")
+  CMD: (cd backend/mock && npm test)            RESULT: PASS ("contract tests ok")
+  CMD: (cd backend/mock && node tests/membership.test.js)  RESULT: PASS ("membership tests ok")
+  CMD: H404_MOCK_SERVER=$PWD/backend/mock/server.js node --test backend/workbench/tests/*.test.js
+  RESULT: 13 pass, 0 fail, 0 skipped
+  CMD: node --test backend/b-notify/tests/flow.test.js backend/b-notify/tests/lease.test.js backend/b-notify/tests/recovery.test.js backend/b-notify/tests/rules.test.js
+  RESULT: 33 pass, 0 fail, 0 skipped
+  CMD: node --test backend/b-notify/tests/printer.test.js
+  RESULT: 9 pass, 0 fail, 0 skipped
+  CMD: node --test backend/b-notify/tests/c04_notify.test.js
+  RESULT: 11 pass, 0 fail, 0 skipped
+  CMD: H404_PG_TEST_DATABASE_URL=$H404_B031_DATABASE_URL node --test backend/b-integration/first-order.test.js
+  RESULT: 4 pass, 0 fail, 0 skipped
+  CMD: H404_PG_TEST_DATABASE_URL=$H404_C02_DATABASE_URL node --test backend/b-integration/c02-integrated.test.js
+  RESULT: 5 pass, 0 fail, 0 skipped
+  CMD: H404_PG_TEST_DATABASE_URL=$H404_C04_DATABASE_URL node --test backend/b-integration/c04-notify.test.js   (3 runs)
+  RESULT: run 1: 5/0/0; run 2: 5/0/0; run 3: 5/0/0
+  CMD: H404_PG_TEST_DATABASE_URL=$H404_C07_DATABASE_URL node --test backend/b-integration/c07-ux-ops.test.js   (6 runs)
+  RESULT: run 1: 10 pass, 1 fail; runs 2-6: 11 pass, 0 fail each
+  run 1 failure: "C07 multi-store isolation & privacy RBAC across merchant, runner, customer and admin"
+    AssertionError doesNotMatch /roomNo|bedLabel|contactName|contactPhone|deliveryCode|312/i
+    matched random pickup code "pickupCode":"P631262"; remark masked as "寝室***"; no room/bed/phone/delivery code present.
+    Same class of over-broad "312" assertion as the C05-recorded C04 PG flake. Test not modified.
+
+  TOTAL node --test when all suites pass: 294+13+33+9+11+4+5+5+11 = 385 pass, 0 fail, 0 skipped.
+  TOTAL on the first combined pass (C07 run 1): 384 pass, 1 fail (flaky assertion above).
+  C05 load test: NOT re-run in C08; capacity figures cited from C05 report.
+
+LOCAL LAUNCH-CHECKLIST DRY RUN (bash /workspace/h404/c08-dryrun.sh):
+## D1 branch/baseline
+feat/c08-launch-acceptance
+68299d13635ffc8b53c37716c18fd4077d2e599a
+baseline is ancestor: yes
+## D2 protected paths unchanged vs C07 baseline
+(empty above = unchanged)
+migrations: 22 files, last: 0022_payment_callback_audit.sql
+migrations 0001-0022 identical to baseline
+## D3 production lock
+APP_ENV=prod -> PROD_LOCKED
+APP_ENV=production -> PROD_LOCKED
+NODE_ENV=production -> PROD_LOCKED
+H404_PROD_UNLOCK=1 -> INVALID_DEPLOY_CONFIG
+NODE_TLS_REJECT_UNAUTHORIZED=0 -> INVALID_DEPLOY_CONFIG
+PGSSLMODE=require -> INVALID_DEPLOY_CONFIG
+APP_ENV=test -> allowed (local/test only)
+## D4 prod env template keeps live switches off
+APP_ENV=prod
+PG_POOL_MAX=5
+H404_PAYMENT_PROVIDER=DISABLED
+H404_LIVE_PAYMENT_ENABLED=0
+H404_LIVE_SETTLEMENT=0
+H404_NOTIFICATION_MODE=test
+H404_WECHAT_LOGIN_MODE=DISABLED
+PGSSLMODE=verify-full
+H404_PRINT_MODE=mock
+H404_VOICE_MODE=mock
+H404_WECOM_MODE=mock
+## D5 C07 customer/admin gaps still present (read-only grep)
+39:    const orders = (wx.getStorageSync("h404_orders") || []).map((o) => ({
+116:    const order = (wx.getStorageSync("h404_orders") || []).find((o) => o.id === id);
+26:    <view class="btn-primary in-card" wx:if="{{canAdvance}}" bindtap="advance">看看下一步</view>
+72:    const tickets = wx.getStorageSync("h404_tickets") || [];
+5:  const fallback = "http://172.20.10.7:18080/api/v1";
+17:  token: "mock-customer-usr_customer_demo",
+## D6 migration checksums
+63af1fc3c48be93c3744ff112a24556761fd1b941615f7cef508f7d617f85bae  -
+## D7 remote
+(git ls-remote --heads origin feat/c08-launch-acceptance printed nothing: branch not on origin)
+
+45-ITEM MATRIX: 真实验证 0 / 部分验证 42 / 未验证 3 (T23, T33, T45)
+
+ENVIRONMENT COVERAGE:
+- Mock: VERIFIED (local simulation)
+- Real local isolated PG 17.12: VERIFIED
+- Real cloud TEST/PROD, production TLS, off-site backup custody: 未验证
+- WeChat DevTools, iOS, Android, real 4-role screenshots: 未验证
+- Real payment, WeCom, print, voice: 未验证 (PROD_LOCKED)
+- Qualifications, payment review, domain/ICP, platform review: 未验证 / owner-blocked

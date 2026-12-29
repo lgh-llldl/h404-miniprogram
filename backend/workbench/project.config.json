@@ -1,0 +1,28 @@
+{
+  "miniprogramRoot": "miniprogram/",
+  "projectname": "h404-workbench",
+  "description": "H404 独立工作台（本地测试）",
+  "appid": "touristappid",
+  "packOptions": {
+    "ignore": [
+      {"type": "folder", "value": "node_modules"},
+      {"type": "folder", "value": "tests"},
+      {"type": "folder", "value": "logs"},
+      {"type": "folder", "value": "coverage"},
+      {"type": "folder", "value": ".github"},
+      {"type": "suffix", "value": ".log"},
+      {"type": "suffix", "value": ".bundle"},
+      {"type": "suffix", "value": ".tar.gz"},
+      {"type": "suffix", "value": ".zip"}
+    ]
+  },
+  "setting": {
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "urlCheck": false,
+    "es6": true,
+    "postcss": true,
+    "minified": true
+  },
+  "compileType": "miniprogram"
+}

@@ -1,8 +1,8 @@
 <view class="warm warm-root">
 <block wx:if="{{order}}">
   <view class="hero od-hero">
-    <view class="hero-kicker">宿舍送达凭证</view>
-    <view class="cred">{{order.cred || order.id}}</view>
+    <view class="hero-kicker">订单号 {{order.businessDate}}</view>
+    <view class="cred">{{order.displayOrderNo || order.orderNo || order.id}}</view>
     <view class="od-status">{{phrase || order.statusText}}</view>
     <view class="od-sub">{{addressText}}</view>
     <view class="od-sub" wx:if="{{timeText}}">下单 {{timeText}}</view>
@@ -14,6 +14,17 @@
     <view class="tip-t">{{tip}}</view>
   </view>
 
+  <view class="card" wx:if="{{order.resolvedProofUrl}}">
+    <view class="h">送达凭证照片</view>
+    <view class="muted">跑腿已上传食物与寝室门牌合照，点击查看大图</view>
+    <image style="width:100%;height:360rpx;border-radius:14rpx;margin-top:16rpx;" src="{{order.resolvedProofUrl}}" mode="aspectFill" bindtap="previewProof" />
+  </view>
+
+  <view class="card" bindtap="goMessages">
+    <view class="h">配送消息<text wx:if="{{unreadMessages}}" style="color:#e10613;margin-left:12rpx;">({{unreadMessages}} 未读)</text></view>
+    <view class="muted">查看跑腿送达通知与照片 ›</view>
+  </view>
+
   <view class="card">
     <view class="h">送到哪一步</view>
     <view class="muted">{{hint}}</view>
@@ -23,7 +34,6 @@
         <view class="tl-lab">{{item.label}}</view>
       </view>
     </view>
-    <view class="btn-primary in-card" wx:if="{{canAdvance}}" bindtap="advance">看看下一步</view>
   </view>
 
   <view class="card">
@@ -46,10 +56,15 @@
     <view class="btn-ghost in-card" bindtap="copyInvite">复制邀请文案</view>
   </view>
 
+  <view class="card" wx:if="{{afterSales.length}}">
+    <view class="h">售后记录</view>
+    <view class="muted" wx:for="{{afterSales}}" wx:key="ticketId">{{item.status}} · {{item.description}}</view>
+  </view>
+
   <view class="card issue">
     <view class="h">少了餐 / 要退补</view>
     <view class="muted">说明缺什么，班长会跟进补送或退款</view>
-    <textarea class="area" placeholder="例如：少了薯条一份 / 酱渗了" value="{{issueText}}" bindinput="onIssue" maxlength="120" />
+    <textarea cursor-spacing="24" aria-label="售后问题说明" disabled="{{submitting}}" class="area" placeholder="例如：少了薯条一份 / 酱渗了" value="{{issueText}}" bindinput="onIssue" maxlength="120" />
     <view class="btn-primary warn in-card" bindtap="reportMissing">提交少餐退补</view>
   </view>
 

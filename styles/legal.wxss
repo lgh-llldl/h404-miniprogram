@@ -1,0 +1,20 @@
+/* D05 compliance pages: privacy policy, membership agreement, operator qualification & complaints. */
+.legal .card { margin: 20rpx 24rpx 0; padding: 28rpx 28rpx; background: #fff; border-radius: 24rpx; }
+.legal .legal-intro { position: relative; z-index: 2; margin-top: -64rpx; font-size: 26rpx; line-height: 1.8; color: #4a4340; }
+.legal-focus { margin-top: 12rpx; font-size: 24rpx; color: var(--h404-red); font-weight: 700; }
+.legal-heading { font-size: 30rpx; font-weight: 800; color: #1e1a19; margin-bottom: 14rpx; }
+.legal-p { font-size: 26rpx; line-height: 1.8; color: #4a4340; margin-top: 10rpx; }
+.legal-note { margin: 28rpx 32rpx 0; font-size: 22rpx; line-height: 1.7; color: #8a7f7a; }
+.plan-summary .plan-row { display: flex; justify-content: space-between; font-size: 26rpx; padding: 10rpx 0; color: #4a4340; }
+.plan-summary .plan-name { font-weight: 700; color: #1e1a19; }
+.pending-banner { padding: 16rpx 20rpx; border-radius: 16rpx; background: #fff6e6; color: #865520; font-size: 24rpx; line-height: 1.6; margin-bottom: 12rpx; }
+.slot { display: flex; justify-content: space-between; gap: 20rpx; padding: 18rpx 0; border-bottom: 1rpx solid #f1ebe7; font-size: 26rpx; }
+.slot:last-child { border-bottom: none; }
+.slot-label { flex: none; color: #1e1a19; font-weight: 600; }
+.slot-value { text-align: right; color: #4a4340; word-break: break-all; }
+.slot-value.pending { color: #a08a7a; }
+.legal .links .link { display: flex; align-items: center; gap: 16rpx; padding: 22rpx 0; border-bottom: 1rpx solid #f1ebe7; }
+.legal .links .link:last-child { border-bottom: none; }
+.legal .links .link-ico { width: 48rpx; height: 48rpx; border-radius: 14rpx; background: #fff0e8; color: var(--h404-red); font-size: 24rpx; font-weight: 800; text-align: center; line-height: 48rpx; }
+.legal .links .link-t { flex: 1; font-size: 27rpx; color: #1e1a19; }
+.legal .links .link-ar { color: #b3a7a1; font-size: 32rpx; }

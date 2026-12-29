@@ -5,7 +5,7 @@
     <text class="qty">×1</text>
   </view>
   <view class="group pair">
-    <text>会员账号</text><text class="account">{{account || '正在核对账号'}}</text>
+    <text>会员账号</text><text class="account">{{error ? '暂未确认' : account || '正在核对账号'}}</text>
   </view>
   <view class="group">
     <view class="heading">商品金额</view>
@@ -23,13 +23,16 @@
       <view class="box {{agreed?'checked':''}}">{{agreed?'✓':''}}</view>我已阅读并同意
     </view>
     <text class="vip-red" bindtap="openAgreement">《H404付费会员服务协议》</text>
+    <text class="vip-red" bindtap="openPrivacy">《隐私政策》</text>
   </view>
   <view wx:if="{{message}}" class="message">{{message}}</view>
-  <view wx:if="{{error}}" class="message" bindtap="onShow">{{error}} · 点击重试</view>
+  <view wx:if="{{error}}" class="message" aria-role="button" bindtap="retry">{{error}} · 点击重试</view>
   <view class="message" wx:if="{{success || active}}">{{success ? '开通成功' : '会员生效中'}} {{expiry}}</view>
   <view class="vip-dock">
     <view class="dock-price">¥<text>{{plan.price}}</text></view>
-    <view wx:if="{{success || active}}" class="vip-action" bindtap="back">查看权益</view>
+    <view wx:if="{{loading}}" class="vip-action inactive" aria-disabled="true">正在核对…</view>
+    <view wx:elif="{{error}}" class="vip-action" aria-role="button" bindtap="retry">重新查询</view>
+    <view wx:elif="{{success || active}}" class="vip-action" aria-role="button" bindtap="back">查看权益</view>
     <view wx:else class="vip-action {{!agreed || paying || loading || error ? 'inactive' : ''}}" bindtap="pay" aria-role="button">
       {{paying ? '处理中…' : pending ? '查询付款结果' : '立即支付'}}
     </view>

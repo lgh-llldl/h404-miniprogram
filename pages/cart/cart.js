@@ -1,7 +1,8 @@
 const taste = require("../../utils/taste");
 const { storeOnly, calcTotal, calcCount, changeQty } = require("../../utils/cart");
 const { isOpen, closedNotice, emptyCartGuide } = require("../../utils/hours");
-const { toMenu } = require("../../utils/nav");
+const infoLink = require("../../utils/infoLink");
+const { menuBackDelta } = require("../../utils/nav");
 
 Page({
   data: {
@@ -16,7 +17,7 @@ Page({
     closedBanner: "",
     needBed: false
   },
-  onShow() { this.sync(); },
+  onShow() { this._opening = false; this.sync(); },
   sync() {
     const cart = (getApp().globalData.cart || []).map((i) => ({
       ...i,
@@ -54,12 +55,16 @@ Page({
     this.sync();
   },
   clearCart() {
+    if (this._followingLink || this._clearing || this._opening || !this.data.count) return;
+    this._clearing = true;
     const that = this;
     wx.showModal({
       title: "清空袋子",
       content: "已选的餐会全部拿掉",
       confirmText: "清空",
+      fail: () => { this._clearing = false; },
       success(res) {
+        that._clearing = false;
         if (!res.confirm) return;
         getApp().saveCart([]);
         that.sync();
@@ -67,23 +72,28 @@ Page({
     });
   },
   goMenu() {
-    if (this.data.storeOnly) return wx.navigateTo({ url: "/pages/store/store" });
-    toMenu();
+    if (this._clearing || this._opening) return;
+    const stack = typeof getCurrentPages === "function" ? getCurrentPages() : [];
+    if (this.data.storeOnly) return infoLink(this, "/pages/store/store", { keepPage: true });
+    infoLink(this, "/pages/menu/menu", { back: menuBackDelta(stack.map(p => p.route)), keepPage: true });
   },
   goBed() {
-    wx.navigateTo({ url: "/pages/address/address" });
+    if (!this._opening) infoLink(this, "/pages/address/address", { keepPage: true });
   },
   checkout() {
+    if (this._followingLink || this._clearing || this._opening || !this.data.count) return;
     const notice = closedNotice();
     if (!notice.open) {
       wx.showModal({ title: notice.title, content: notice.content, showCancel: false });
       return;
     }
-    const a = getApp().globalData.address;
-    if (!a) {
-      wx.navigateTo({ url: "/pages/address/address?next=checkout" });
-      return;
-    }
-    wx.navigateTo({ url: "/pages/checkout/checkout" });
+    this._opening = true;
+    wx.navigateTo({
+      url: getApp().globalData.address ? "/pages/checkout/checkout" : "/pages/address/address?next=checkout",
+      fail: () => {
+        this._opening = false;
+        wx.showToast({ title: "打开失败，请重试", icon: "none" });
+      }
+    });
   }
 });

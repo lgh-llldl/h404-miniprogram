@@ -9,6 +9,9 @@ const { receiptFor, verifyReceipt } = require("./payment/mock");
 const { guard, serverAdapter } = require("./payment");
 const { paymentInput } = require("./payment/shared");
 const { lifecycle, record } = require("./payment/records");
+const { persistCallbackAudit } = require("./payment/callback_audit");
+const { createAfterSales } = require("./pg_after_sales");
+const { createMessagesService } = require("./pg_messages");
 
 const authService = require("./pg_auth");
 const SESSION_MS = 5 * 60000;
@@ -66,7 +69,7 @@ function allocateDiscountFen(items, discountFen) {
   return allocations;
 }
 
-function createOrderPersistence({ db, adapter = serverAdapter() }) {
+function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport }) {
   if (!db || typeof db.withTransaction !== "function") {
     throw new Error("PG_ORDER_DB_REQUIRED");
   }
@@ -187,7 +190,10 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     if (data?.paymentId) paymentInput(await tx.one("SELECT * FROM payments WHERE id=$1", [data.paymentId]), adapter);
     if (data?.refundId) {
       const current = await passes.currentRefund(data.refundId);
-      if (wx) existing.response_body.data = current;
+      // A lost application response may be retried after an independent review.
+      // Refresh only refund views, never a payment exception carrying a refundId.
+      if (wx || (data.status === "pending_review" && data.review === true))
+        existing.response_body.data = current;
     }
     return { status: existing.http_status || 200, body: existing.response_body, replayed: true };
   }
@@ -198,6 +204,62 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
        WHERE actor_id = $1 AND idempotency_key = $2`,
       [actorId, key, status, body.code, body]
     );
+  }
+
+
+  const messages = createMessagesService(db);
+  const afterSales = createAfterSales({ db, beginIdempotency, finishIdempotency, envelope });
+
+  function customerItems(items) {
+    return items.map(row => ({
+      ...itemView(row),
+      remark: row.remark || null,
+      spec: row.spec_snapshot || ""
+    }));
+  }
+
+  function mapStudentStatus(order, deliveryStatus) {
+    const pay = order.payment_status;
+    const ful = order.fulfillment_status;
+    const del = deliveryStatus || null;
+    if (pay === "unpaid" || ful === "pending_payment") return { status: "unpaid", statusText: "待支付" };
+    if (ful === "cancelled" || pay === "closed") return { status: "cancelled", statusText: "已取消" };
+    if (ful === "delivered" || del === "delivered") return { status: "delivered", statusText: "已交到床位" };
+    if (del === "delivering") return { status: "building", statusText: "进楼了，准备当面交" };
+    if (del === "picked_up" || del === "assigned") return { status: "picked", statusText: "骑手已取，在路上" };
+    if (ful === "ready" || ful === "delivering") return { status: "picked", statusText: "骑手已取，在路上" };
+    if (ful === "preparing") return { status: "cooking", statusText: "正在做，还没出楼" };
+    if (pay === "refund_pending") return { status: "paid", statusText: "售后中" };
+    if (ful === "paid" || pay === "paid" || pay === "partially_refunded" || pay === "refunded") {
+      return { status: "paid", statusText: pay === "refunded" ? "已退款" : pay === "partially_refunded" ? "部分退款" : "已付款，等出餐" };
+    }
+    return { status: ful || "paid", statusText: "处理中" };
+  }
+
+  function customerOrderListItem(record, auth, tickets) {
+    const base = publicOrder(record, auth);
+    const student = mapStudentStatus(record.order, record.order.delivery_status);
+    return {
+      ...base,
+      items: customerItems(record.items),
+      createdAt: iso(record.order.created_at),
+      updatedAt: iso(record.order.updated_at),
+      address: record.order.address_snapshot,
+      studentStatus: student.status,
+      studentStatusText: student.statusText,
+      afterSalesSummary: afterSales.summaryOf(tickets)
+    };
+  }
+
+  async function customerOrderDetail(record, auth) {
+    const tickets = await afterSales.listForOrder(record.order.id);
+    const history = await afterSales.statusHistory(record.order.id);
+    const base = customerOrderListItem(record, auth, tickets);
+    return {
+      ...base,
+      afterSales: tickets,
+      statusHistory: history
+    };
   }
 
   async function reserveInventory(tx, orderId, orderItemId, skuId, quantity, unitPriceFen, expiresAt) {
@@ -312,20 +374,28 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
 
   async function operation({ userId, key, hash, requestId, refundFen, auth, token }, action, ...args) {
     require("./payment/shared").requireOutsideTransaction(db, adapter);
-    const response = await withExpiryCleanup(requestId, async (tx, lock) => {
-      const authorize = action === "approve" ? async () => {
+    let response;
+    try {
+      response = await withExpiryCleanup(requestId, async (tx, lock) => {
+      const authorize = (action === "approve" || action === "reject") ? async () => {
         if (auth?.role !== "admin" || auth.userId !== userId || args[2] !== userId)
           fail("FORBIDDEN", "无审批权限", 403);
         await authService.lockMerchantActor(tx, auth, token);
+        require("./admin_rbac").enforceAdminSeparation({
+          auth,
+          actionKey: action === "reject" ? "refund:reject" : "refund:approve",
+          businessId: args[0],
+          requestId,
+        });
       } : null;
       if (key) {
         const replay = await beginIdempotency(tx, userId, key, hash, false, authorize);
         if (replay) return replay;
       } else if (authorize) await authorize();
-      if (action === "approve" || action === "refund")
+      if (action === "approve" || action === "reject" || action === "refund")
         await tx.query("SELECT pg_advisory_xact_lock_shared(404,708)");
       let owner = args[0];
-      if (action === "approve") {
+      if (action === "approve" || action === "reject") {
         const target = await tx.one(`SELECT coalesce(o.customer_id,p.user_id) AS owner FROM refunds r
           LEFT JOIN orders o ON o.id=r.order_id LEFT JOIN membership_purchases p ON p.id=r.membership_purchase_id
           WHERE r.id=$1`, [args[0]]);
@@ -339,7 +409,11 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
       const body = envelope("OK", "成功", data, requestId);
       if (key) await finishIdempotency(tx, userId, key, 200, body);
       return outcome.dispatch ? { dispatch: outcome.dispatch } : { status: 200, body };
-    });
+      });
+    } catch (err) {
+      await require("./admin_rbac").recordDeniedAudit(db, err);
+      throw err;
+    }
     if (!response.dispatch) return response;
     const data = await passes.dispatchRefund(response.dispatch, requestId);
     return { status: 200, body: envelope("OK", "成功", data, requestId) };
@@ -500,10 +574,11 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
       if (couponFen !== q.pricing_snapshot.couponFen || !isDeepStrictEqual(comparable, pricing)) fail("QUOTE_CHANGED", "报价变化，请重新确认");
       if (!fresh.eligible) fail("MIN_SUBTOTAL_NOT_MET", "未达起送金额", 400);
       const orderId = id("ord");
-      const deliveryCode = String(crypto.randomInt(100000, 1000000));
+      const deliveryCode = String(crypto.randomInt(1000, 10000));
       const expiresAt = q.expires_at;
 
       const membershipId = fresh.membershipId;
+      const display = await require("./display")(tx, fresh.channel);
       await insertWithUniqueCode(() => {
         const orderNo = "H" + crypto.randomBytes(7).toString("hex").toUpperCase();
         return tx.one(
@@ -511,15 +586,15 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
             quote_id, coupon_id, subtotal_fen, discount_fen, delivery_fee_fen,
             noodle_service_fee_fen, total_fen, pricing_revision, membership_id,
             member_active_snapshot, payment_status, fulfillment_status,
-            delivery_code_hash, submitted_at)
+            delivery_code_hash, submitted_at, business_date, display_order_no)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-            'unpaid', 'pending_payment', $17, now())
+            'unpaid', 'pending_payment', $17, now(), $18, $19)
            ON CONFLICT (order_no) DO NOTHING RETURNING id`,
           [orderId, orderNo, userId, CAMPUS_ID, fresh.addressId, fresh.channel,
             quoteId, fresh.couponId || null, fresh.subtotalFen, fresh.discountFen,
             fresh.deliveryFeeFen, fresh.noodleServiceFeeFen, fresh.goodsTotalFen,
             fresh.pricingRevision, membershipId, fresh.memberActive,
-            sha256(deliveryCode + ":" + orderId)]
+            sha256(deliveryCode + ":" + orderId), display.businessDate, display.displayOrderNo]
         );
       });
 
@@ -552,6 +627,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
       if (membershipId) await passes.post(tx, membershipId, "reserve", fresh.noodleFreeQty, orderId, requestId);
       const data = {
         orderId,
+        ...display,
         membershipPurchaseId: purchase?.purchaseId,
         paymentStatus: "unpaid",
         totalFen: fresh.totalFen,
@@ -852,6 +928,27 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
       const payment = await tx.one("SELECT * FROM payments WHERE id = $1 FOR UPDATE", [receipt.paymentId]);
       if ((!order && !pass) || !payment) fail("NOT_FOUND", "支付单不存在", 404);
       paymentInput(payment, adapter);
+      const auditProvider = receipt.notifyId ? "alipay" : (wx ? "wechat_v3" : "mock");
+      const auditTs = Number.isSafeInteger(receipt.timestamp)
+        ? receipt.timestamp
+        : (receipt.notifyTime || Date.now());
+      const auditCallbackId = [
+        auditProvider,
+        payment.id,
+        receipt.channelTradeNo || "none",
+        receipt.result || "unknown",
+        String(auditTs),
+        receipt.signature || receipt.notifyId || "nosig",
+      ].join(":");
+      await persistCallbackAudit(tx, {
+        provider: auditProvider,
+        channel: payment.channel,
+        paymentId: payment.id,
+        raw: receipt,
+        result: "accepted",
+        callbackId: auditCallbackId,
+        headerTimestamp: new Date(auditTs),
+      });
       const commonMatch = receipt.currency === "CNY"
         && receipt.channel === channel && payment.channel === channel
         && normalizeNullable(receipt.orderId) === payment.order_id
@@ -989,26 +1086,41 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     return callback(receipt, payment.channel, requestId);
   }
 
-  async function loadOrder(orderId) {
-    const order = await db.one(`SELECT o.*, dt.id delivery_task_id, dt.status delivery_status, b.name building_name, p.id purchase_id,coalesce(p.price_fen,0) pass_fen
+  // One statement snapshot per read. Keep the owner predicate on the parent;
+  // never join child collections to each other (that would multiply lines).
+  const lines = `SELECT i.sku_id,i.merchant_id,i.product_name_snapshot,i.quantity,i.unit_price_fen,
+    i.line_subtotal_fen,i.noodle_service_qty,i.noodle_free_qty,i.noodle_paid_qty,
+    i.remark,i.spec_snapshot FROM order_items i`;
+  async function readOrders(scope, id) {
+    const list = scope === "customer";
+    const where = scope === "admin" ? "" : list ? "WHERE o.customer_id=$1" : "WHERE o.id=$1";
+    const rows = await db.many(`SELECT o.*, o.business_date::text business_day,
+      dt.id delivery_task_id, dt.status delivery_status, b.name building_name,
+      p.id purchase_id,coalesce(p.price_fen,0) pass_fen,
+      (SELECT id FROM payments WHERE order_id=o.id
+        ORDER BY (status='succeeded') DESC, created_at DESC LIMIT 1) AS selected_payment,
+      ARRAY(SELECT row_to_json(line) FROM (${lines} WHERE i.order_id=o.id ORDER BY i.created_at,i.id) line) AS line_rows,
+      ARRAY(SELECT json_build_object('id',m.id,'merchant_id',m.merchant_id,
+        'kitchen_status',m.kitchen_status,'pickup_code',m.pickup_code,'accept_mode_snapshot',m.accept_mode_snapshot,
+        'accept_rule_version',m.accept_rule_version,'version',m.version,'created_at',m.created_at)
+        FROM merchant_orders m WHERE m.order_id=o.id ORDER BY m.created_at,m.id) AS store_rows
+      ${list ? `,ARRAY(SELECT json_build_object('ticketId',a.id,'status',a.status)
+        FROM after_sales_tickets a WHERE a.order_id=o.id ORDER BY a.created_at DESC,a.id DESC) AS ticket_rows` : ""}
       FROM orders o LEFT JOIN buildings b ON b.id=o.address_snapshot->>'buildingId'
       LEFT JOIN LATERAL (
         SELECT id,status FROM delivery_tasks WHERE order_id=o.id
         ORDER BY (status='cancelled'), created_at DESC, id DESC LIMIT 1
       ) dt ON true
-      LEFT JOIN membership_purchases p ON p.order_id=o.id WHERE o.id=$1`, [orderId]);
-    if (!order) return null;
-    const items = await db.many("SELECT * FROM order_items WHERE order_id = $1 ORDER BY created_at, id", [orderId]);
-    const merchantOrders = await db.many(
-      "SELECT * FROM merchant_orders WHERE order_id = $1 ORDER BY created_at, id",
-      [orderId]
-    );
-    const payment = await db.one(
-      `SELECT * FROM payments WHERE order_id = $1
-       ORDER BY (status = 'succeeded') DESC, created_at DESC LIMIT 1`,
-      [orderId]
-    );
-    return { order, items, merchantOrders, payment };
+      LEFT JOIN membership_purchases p ON p.order_id=o.id ${where}
+      ORDER BY o.created_at DESC,o.id DESC`, scope === "admin" ? [] : [id]);
+    return rows.map(({line_rows, store_rows, selected_payment, ticket_rows, ...order}) => ({
+      order, items:line_rows, merchantOrders:store_rows, tickets:ticket_rows,
+      payment:selected_payment ? {id:selected_payment} : null
+    }));
+  }
+
+  async function loadOrder(orderId) {
+    return (await readOrders("detail", orderId))[0] || null;
   }
 
   function itemView(row) {
@@ -1031,6 +1143,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     return {
       orderId: order.id,
       orderNo: order.order_no,
+      displayOrderNo: order.display_order_no, businessDate: order.business_day,
       channel: order.channel,
       paymentStatus: order.payment_status,
       fulfillmentStatus: order.fulfillment_status,
@@ -1054,7 +1167,9 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
         pickupCode: canSeePickup ? row.pickup_code : undefined
       })),
       deliveryTaskId: order.delivery_task_id,
-      deliveryStatus: order.delivery_status
+      deliveryStatus: order.delivery_status,
+      deliveryProofUrl: order.delivery_proof_url || null,
+      deliveryProofUploadedAt: iso(order.delivery_proof_uploaded_at)
     };
   }
 
@@ -1066,6 +1181,8 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     return {
       merchantOrderId: row.id,
       orderId: row.order_id,
+      orderNo: order.order_no,
+      displayOrderNo: order.display_order_no, businessDate: order.business_day,
       merchantId: row.merchant_id,
       channel: row.channel,
       pickupCode: row.pickup_code,
@@ -1091,48 +1208,36 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
       return merchantOrderView(mine, items, record.order);
     }
     if (auth.role === "runner") return authService.delivery(db,auth,null,orderId);
+    if (auth.role === "customer") return customerOrderDetail(record, auth);
     return {...publicOrder(record, auth),address:record.order.address_snapshot};
   }
 
   async function listOrdersForCustomer(userId, auth) {
-    const rows = await db.many(
-      "SELECT id FROM orders WHERE customer_id = $1 ORDER BY created_at DESC, id DESC",
-      [userId]
-    );
-    const items = [];
-    for (const row of rows) {
-      const record = await loadOrder(row.id);
-      if (record) items.push(publicOrder(record, auth));
-    }
-    return { items };
+    const records = await readOrders("customer", userId);
+    return { items: records.map(record => customerOrderListItem(record, auth, record.tickets)) };
   }
 
   async function listOrdersForAdmin(auth) {
-    const rows = await db.many("SELECT id FROM orders ORDER BY created_at DESC, id DESC");
-    const items = [];
-    for (const row of rows) {
-      const record = await loadOrder(row.id);
-      if (record) items.push(publicOrder(record, auth));
-    }
-    return { items };
+    const records = await readOrders("admin");
+    return { items: records.map(record => publicOrder(record, auth)) };
   }
 
   async function listMerchantOrders(merchantId) {
     const rows = await db.many(
-      `SELECT m.*, o.address_snapshot, b.name building_name FROM merchant_orders m
-       JOIN orders o ON o.id=m.order_id LEFT JOIN buildings b ON b.id=o.address_snapshot->>'buildingId'
+      `SELECT m.*, o.order_no, o.display_order_no, o.business_date::text business_day, o.address_snapshot, b.name building_name,
+       ARRAY(SELECT row_to_json(line) FROM (${lines} WHERE i.merchant_order_id=m.id ORDER BY i.created_at,i.id) line) AS line_rows
+       FROM merchant_orders m JOIN orders o ON o.id=m.order_id LEFT JOIN buildings b ON b.id=o.address_snapshot->>'buildingId'
        WHERE m.merchant_id = $1 ORDER BY m.created_at DESC, m.id DESC`,
       [merchantId]
     );
     const items = [];
     for (const row of rows) {
-      const rowItems = await db.many(
-        "SELECT * FROM order_items WHERE merchant_order_id = $1 ORDER BY created_at, id",
-        [row.id]
-      );
+      const rowItems = row.line_rows;
       items.push({
         merchantOrderId: row.id,
         orderId: row.order_id,
+        orderNo: row.order_no,
+        displayOrderNo: row.display_order_no, businessDate: row.business_day,
         kitchenStatus: row.kitchen_status,
         pickupCode: row.pickup_code,
         acceptMode: row.accept_mode_snapshot,
@@ -1239,6 +1344,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
   }
 
   return {
+    orderThreads: (a,r,token)=>require("./pg_threads")(db,a,r,token),
     authenticate: token => authService.authenticate(db,token),
     authRoute: (method,path,b,a,token,requestId,key,hash,channel) =>
       authService.route(db,method,path,b,a,token,requestId,write => db.withTransaction(async tx => {
@@ -1250,7 +1356,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
           return replay.body.data;
         }
         const data = await write(tx);
-        if (path.startsWith("/deliveries/") && data?.error) {
+        if ((path.startsWith("/deliveries/") || path.startsWith("/delivery-tasks/")) && data?.error) {
           const {code, message, status} = data.error;
           await finishIdempotency(tx,a.userId,key,status,envelope(code,message,null,requestId));
           return data;
@@ -1258,7 +1364,7 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
         const cached = path.endsWith("/delivery-code/rotate") ? {orderId:data.orderId,rotated:true} : data;
         await finishIdempotency(tx,a.userId,key,200,envelope("OK","成功",cached,requestId));
         return data;
-      }), channel),
+      }), channel, loginTransport),
     ...lifecycle(db, adapter, applyReceipt),
     syncRefund: passes.syncRefund,
     retryExceptionRefund: passes.retryExceptionRefund,
@@ -1276,7 +1382,15 @@ function createOrderPersistence({ db, adapter = serverAdapter() }) {
     getOrder,
     listOrdersForCustomer,
     listOrdersForAdmin,
+    createAfterSale: afterSales.createTicket,
+    listAfterSales: afterSales.listTickets,
+    listAdminAfterSales: afterSales.listAllTickets,
+    decideAfterSale: afterSales.decideTicket,
     listMerchantOrders,
+    uploadDeliveryProof: messages.uploadDeliveryProof,
+    getDeliveryProof: messages.getDeliveryProof,
+    listMessages: messages.listMessages,
+    markMessageRead: messages.markMessageRead,
     listOutboxEvents,
     consumeOutbox: require("./pg_outbox")(db, outboxScope, eventEnvelope),
     loadOrder

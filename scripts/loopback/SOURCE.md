@@ -1,0 +1,3 @@
+仅静态生成，独立 ZIP 含完整源码。基于 c88e419 LAN 交付的 templates 和 container 复制。overlay.patch 记录同路径文件的文本差异（零上下文），另从 container/backend/db/workbench_password.js 去掉 DEMO_ACCOUNTS 内所有演示盐和校验值，保留空数组。排除 Dockerfile、.dockerignore、backend/db/health.js 和 backend/deploy 下除 config、phone、phone-gateway、probes、redact 外的文件。顶层放置本目录的 loopback.js、三个 cmd、test.env、00-READ-FIRST.md。未更改 LAN 原件。不要执行任何项目文件，待确认。
+
+联合版以当前源码 node scripts/lan/pack.js 输出至新目录，按 overlay.patch 应用回环差异，沿用上述容器白名单与空演示数组。覆盖顶层文件时使用本目录 test.env.example 复制为 test.env。仅 TEST 的 qa_admin 绑定 ops_admin，启用分权，未开放资金审批。verify.js normal timeout conflict seed cancel 使用真实隔离 PG 和本机 HTTP，需设置 LOCAL_PACKAGE 和 PG_BIN。此版云端已获准动态验证，Windows 仍待确认。

@@ -30,7 +30,8 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     assert.ok(!p.popSrc && p.focus.length === 2 && p.focus.every(n => n >= 0 && n <= 100));
     if (p.foodId) assert.ok(findFood(p.foodId));
   });
-  asset(bg.ad.src);
+  assert.strictEqual(bg.ad.pairs.length, 4);
+  bg.ad.pairs.forEach(pair => pair.rows.forEach(row => asset(row.src)));
   for (const icon of ["hot-box", "store", "crown"]) {
     const src = "/assets/home/v2/" + icon + ".png";
     asset(src);
@@ -47,12 +48,13 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
   assert.match(homeWxml, /class="headline"[^>]+bindtap="goMenu"/);
   assert.match(homeWxml, /第一顿<text class="hot">热食/);
   const hits = [...homeWxml.matchAll(/class="(?:entry|feature)\b[^"]*"[^>]*bindtap="(\w+)"/g)];
-  assert.deepStrictEqual(hits.map(m => m[1]), ["goMenu", "goStore", "showChatOptions", "goProfile", "goPackaging", "goWed"]);
+  assert.deepStrictEqual(hits.map(m => m[1]), ["goMenu", "goStore", "showChatOptions", "goProfile", "goInbox", "goWed"]);
   const ad = homeWxml.slice(homeWxml.indexOf('class="v2-ad"'), homeWxml.indexOf('class="member"'));
   assert.match(ad, /wx:if="{{ad}}"/);
   assert.match(ad, /binderror="hideAd"/);
   assert.match(ad, /catchtap="hideAd"/);
-  assert.doesNotMatch(ad, /bindtap|navigator|goFood|goMenu/);
+  assert.match(ad, /bindtap="openAd"/);
+  assert.match(ad, /autoplay="{{adPlaying}}" circular/);
   assert.match(homeWxml, /class="v2-character" catchtap="tapCharacter"/);
   assert.match(homeWxml, /switchMode !== 'off' && canSwitch/);
   assert.match(homeRule(".v2-stage"), /overflow:\s*hidden/);

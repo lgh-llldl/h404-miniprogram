@@ -4,7 +4,8 @@ const { fail } = require("../mock/lib/quote");
 const { listTrips, deliveryRequest } = require("./pg_delivery");
 const hash = (token) => createHash("sha256").update(token).digest("hex");
 const mock = () => (process.env.H404_WECHAT_LOGIN_MODE || "mock") === "mock";
-const fixtures = () => mock() && process.env.H404_MOCK_FIXTURES === "1";
+const accounts = require("./accounts");
+const fixtures = () => !process.env.H404_WORKBENCH_ACCOUNTS && mock() && process.env.H404_MOCK_FIXTURES === "1";
 const mockAppId = () => {
   const app = process.env.H404_WECHAT_APP_ID;
   return !app || app === "mock" ? "mock" : "mock:" + app;
@@ -19,20 +20,16 @@ const missing = () => fail("NOT_FOUND", "记录不存在", 404);
 const required = (v) =>
   typeof v === "string" && v.trim() && v.length <= 128 && !v.includes("\0") ? v.trim() : invalid();
 
-async function identity(code) {
+async function identity(code, loginTransport) {
   if (mock()) return [mockAppId(), code];
   const {
     H404_WECHAT_LOGIN_MODE: mode,
     H404_WECHAT_APP_ID: appid,
-    H404_WECHAT_APP_SECRET: secret,
   } = process.env;
-  if (mode !== "wechat" || !appid || !secret || appid === "mock" || appid.startsWith("mock:"))
+  if (mode !== "wechat" || !appid || !loginTransport || appid === "mock" || appid.startsWith("mock:"))
     fail("LOGIN_DISABLED", "微信登录未配置", 503);
-  const query = new URLSearchParams({ appid, secret, js_code: code, grant_type: "authorization_code" });
-  const res = await fetch("https://api.weixin.qq.com/sns/jscode2session?" + query, {
-    signal: AbortSignal.timeout(5000),
-    redirect: "error",
-  });
+  // 仅供隔离测试注入身份响应，不向测试适配器传入任何应用密钥。
+  const res = await loginTransport({ appid, code });
   const data = await res.json();
   if (!res.ok || data.errcode || !data.openid) fail("UNAUTHORIZED", "微信登录失败", 401);
   return [appid, data.openid];
@@ -136,8 +133,8 @@ async function lockMerchantActor(tx, auth, token) {
   return current;
 }
 
-async function login(db, path, b, auth, sourceToken) {
-  const wx = path === "/auth/wechat" ? await identity(required(b.code)) : null;
+async function login(db, path, b, auth, sourceToken, loginTransport) {
+  const wx = path === "/auth/wechat" ? await identity(required(b.code), loginTransport) : null;
   return db.withTransaction(async (tx) => {
     let user = auth?.userId,
       role = b.role;
@@ -174,15 +171,56 @@ async function login(db, path, b, auth, sourceToken) {
     const a = await tx.one(subject + " AND r.user_id=$1 AND r.role=$2", [user, role]);
     if (!a || (!wx && b.actorId && ![user, a.actorId].includes(b.actorId))) denied();
     const token = (mock() ? "test." : "wx.") + randomBytes(32).toString("hex");
-    await tx.query(
-      "INSERT INTO sessions(token_hash,role_id,auth_mode,app_id,fixture,expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '8 hours')",
+    const sess = await tx.one(
+      "INSERT INTO sessions(token_hash,role_id,auth_mode,app_id,fixture,expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '8 hours') RETURNING expires_at",
       [hash(token), a.roleId, ...environment(), !wx && (!auth || auth.fixture)],
     );
     const address = await tx.one(
       "SELECT id FROM addresses WHERE user_id=$1 AND status='active' ORDER BY is_default DESC,created_at LIMIT 1",
       [user],
     );
-    return { ...a, token, addressId: address?.id || null, mock: mock() };
+    const expiresAt = sess?.expires_at ? new Date(sess.expires_at).toISOString() : null;
+    return { ...a, token, expiresAt, addressId: address?.id || null, mock: mock() };
+  });
+}
+
+async function passwordLogin(db, b) {
+  const passwords = require("./workbench_password");
+  if (!b || typeof b !== "object" || Array.isArray(b)) invalid();
+  if (typeof b.username !== "string" || typeof b.password !== "string" || !b.username.trim() || !b.password) invalid();
+  if (process.env.H404_WORKBENCH_ACCOUNTS) {
+    return accounts.login(db,b,subject,async (tx,a,username)=>{
+      const token=(mock()?"test.":"wx.")+randomBytes(32).toString("hex");
+      const row=await tx.one(`INSERT INTO sessions(token_hash,role_id,auth_mode,app_id,fixture,expires_at)
+        VALUES($1,$2,$3,$4,false,clock_timestamp()+interval '720 hours') RETURNING expires_at`,
+        [hash(token),a.roleId,...environment()]);
+      return {...a,token,username,displayName:username,sessionExpiresAt:new Date(row.expires_at).toISOString(),
+        expiresIn:passwords.REMEMBERED_SESSION_SECONDS,remembered:true,mock:mock()};
+    });
+  }
+  // 演示账号只在隔离测试开关（mock 模式 + H404_MOCK_FIXTURES=1）下可用。
+  const account = fixtures() ? passwords.verifyCredentials(b.username, b.password) : null;
+  if (!account) fail("UNAUTHORIZED", "账号名称或密码错误", 401);
+  return db.withTransaction(async (tx) => {
+    const user = ["merchant", "runner"].includes(account.role) ? "usr_" + account.actorId : account.actorId;
+    const a = await tx.one(subject + " AND r.user_id=$1 AND r.role=$2", [user, account.role]);
+    if (!a || ![user, a.actorId].includes(account.actorId)) denied();
+    const issued = (mock() ? "test." : "wx.") + randomBytes(32).toString("hex");
+    const sess = await tx.one(
+      "INSERT INTO sessions(token_hash,role_id,auth_mode,app_id,fixture,expires_at) VALUES($1,$2,$3,$4,true,now()+interval '30 days') RETURNING expires_at",
+      [hash(issued), a.roleId, ...environment()],
+    );
+    const sessionExpiresAt = new Date(sess.expires_at).toISOString();
+    return {
+      ...a,
+      token: issued,
+      username: account.username,
+      displayName: account.displayName,
+      sessionExpiresAt,
+      expiresIn: passwords.REMEMBERED_SESSION_SECONDS,
+      remembered: true,
+      mock: mock(),
+    };
   });
 }
 
@@ -339,7 +377,7 @@ async function addresses(tx, user, match, method, b) {
 
 async function delivery(db, a, taskId, orderId, channel) {
   const rows = await db.many(
-    `SELECT t.id "taskId",t.order_id "orderId",t.status,t.channel,t.campus_id "campusId",
+    `SELECT t.id "taskId",t.order_id "orderId",o.order_no "orderNo",o.business_date::text "businessDate",o.display_order_no "displayOrderNo",t.status,t.channel,t.campus_id "campusId",
     (SELECT count(*)::int FROM delivery_items WHERE task_id=t.id) "merchantCount",
     t.quoted_reward_fen "quotedRewardFen",
     CASE WHEN t.runner_id=$1 THEN t.trip_id END "tripId",
@@ -369,16 +407,22 @@ async function delivery(db, a, taskId, orderId, channel) {
   return taskId || orderId ? rows[0] || denied() : { items: rows };
 }
 
-async function route(db, method, path, b, a, token, requestId, authorizedWrite, channel) {
+async function route(db, method, path, b, a, token, requestId, authorizedWrite, channel, loginTransport) {
   const post = method === "POST",
     read = method === "GET";
-  if (post && ["/auth/wechat", "/auth/workbench"].includes(path)) return login(db, path, b, a, token);
+  if (post && path === "/admin/workbench/accounts") {
+    if (!a || a.role!=="admin") denied();
+    return authorizedWrite(tx=>accounts.manage(tx,a,b,requestId));
+  }
+  if (post && path === "/auth/workbench" && process.env.H404_WORKBENCH_ACCOUNTS) denied();
+  if (post && path === "/auth/workbench/login") return passwordLogin(db, b);
+  if (post && ["/auth/wechat", "/auth/workbench"].includes(path)) return login(db, path, b, a, token, loginTransport);
   if (read && path === "/deliveries/trips") {
     if (!a) fail("UNAUTHORIZED", "未登录", 401);
     if (a.role !== "runner") denied();
     return listTrips(db, a);
   }
-  if (post && (path.startsWith("/deliveries/") ||
+  if (post && (path.startsWith("/deliveries/") || path.startsWith("/delivery-tasks/") ||
       /^\/(orders\/[^/]+\/delivery-code\/rotate|admin\/deliveries\/[^/]+\/resume)$/.test(path)))
     return deliveryRequest(path, b, a, requestId, authorizedWrite);
   const config = path.match(/^\/admin\/config\/([^/]+)$/);
@@ -387,11 +431,13 @@ async function route(db, method, path, b, a, token, requestId, authorizedWrite, 
     if (a.role !== "admin") denied();
     const key = required(decodeURIComponent(config[1]));
     if (read) {
-      if (key !== "demo") invalid();
+      if (key !== "demo" && key !== "runner_multi_trip_mode") invalid();
       const row = await latestConfig(db, key);
       const value = row?.value_type === "int"
         ? Number(row.value_int)
-        : row?.value_bool ?? row?.value_text ?? null;
+        : row?.value_type === "text"
+          ? row.value_text
+          : row?.value_bool ?? row?.value_text ?? null;
       return { key, value, revision: row?.revision ?? 0 };
     }
     return authorizedWrite((tx) => changeConfig(tx, a, key, b, requestId));
@@ -461,8 +507,11 @@ function latestConfig(tx, key) {
 }
 async function changeConfig(tx, actor, key, { value, reason, expectedRevision }, requestId) {
   if (closed.has(key) && value !== false) denied();
-  if (!closed.has(key) && key !== "demo") invalid();
+  if (!closed.has(key) && key !== "demo" && key !== "runner_multi_trip_mode") invalid();
   reason = required(reason);
+  if (key === "runner_multi_trip_mode") {
+    if (value !== "single_active_trip" && value !== "allow_multi_trip") invalid();
+  }
   const type =
     value === null
       ? "null"
@@ -475,7 +524,7 @@ async function changeConfig(tx, actor, key, { value, reason, expectedRevision },
             : invalid();
   await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["config:" + key]);
   const before = await latestConfig(tx, key);
-  if (key === "demo") {
+  if (key === "demo" || key === "runner_multi_trip_mode") {
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) invalid();
     if (expectedRevision !== (before?.revision ?? 0)) fail("VERSION_CONFLICT", "配置已更新，请刷新");
   }

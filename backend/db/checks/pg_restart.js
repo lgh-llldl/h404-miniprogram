@@ -105,8 +105,8 @@ async function main() {
       });
     const detail = await api(runner, path);
     const finish = path + "/items/" + detail.items[0].itemId + "/complete";
-    await api(runner, finish, { deliveryCode: "000000" }, 400, "POST", "restart-bad-1");
-    await api(runner, finish, { deliveryCode: "000000" }, 400, "POST", "restart-bad-2");
+    await api(runner, finish, { deliveryCode: "0000" }, 400, "POST", "restart-bad-1");
+    await api(runner, finish, { deliveryCode: "0000" }, 400, "POST", "restart-bad-2");
 
     const before = await snapshot(db, orderId, taskId, claim.tripId);
     assert.ok(["picked_up", "delivering"].includes(before.task.status));
@@ -128,7 +128,7 @@ async function main() {
     await ctx.restart();
 
     assert.deepEqual(await snapshot(postDb, orderId, taskId, claim.tripId), before);
-    await api(runner, finish, { deliveryCode: "000000" }, 400, "POST", "restart-bad-1");
+    await api(runner, finish, { deliveryCode: "0000" }, 400, "POST", "restart-bad-1");
     assert.deepEqual(await snapshot(postDb, orderId, taskId, claim.tripId), before);
 
     const done = await api(runner, finish, { deliveryCode: codes.get(orderId) });

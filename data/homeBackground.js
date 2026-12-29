@@ -39,7 +39,18 @@ module.exports = {
   canvas,
   promos,
   characters,
-  ad: { enabled: true, src: base + "sauces.jpg", label: "BBQ蜜芥风味酱，粉柚胡椒风味酱" },
+  ad: { enabled: true, pairs: [
+    ["fried-chicken-feast", "炸鸡套餐", "shop-01-coca-cola-sugar", "可口可乐", "有糖 · 500ml"],
+    ["pork-trotter-rice", "猪脚饭", "shop-04-konjac-shuang", "魔芋爽", "四种口味"],
+    ["cheese-noodles", "芝士火鸡面", "shop-03-lays-chips", "乐事薯片", "番茄 / 黄瓜"],
+    ["chaoshan-meat-roll-rice", "潮汕肉卷饭", "shop-05-qiehuang-noodles", "茄皇方便面", "番茄浓汤"]
+  ].map(([key,title,id,name,flavor]) => {
+    const hot = promos.find(p => p.key === key);
+    return { key, rows: [
+      { id: hot.foodId, title, label: hot.title, src: hot.cardSrc, kind: "hot", tag: "热食直达" },
+      { id, title: name, label: name + " " + flavor, src: base + id + ".jpg", kind: "shop", tag: "小卖部 · " + flavor }
+    ] };
+  }) },
   cardSrc, popSrc,
   original: { key: "original", title: "酱香脆脆鸡", cardSrc, popSrc, focus: [50, 50], foodId: "nuggets" }
 };

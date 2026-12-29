@@ -3,7 +3,7 @@ const { statusText, isOpen } = require("../../utils/hours");
 const { claimedCount } = require("../../data/coupons");
 const { getRecentFoods } = require("../../utils/recent");
 const { shareCard } = require("../../utils/share");
-const { toMenu, toGoods } = require("../../utils/nav");
+const { toMenu, toGoods, goodsUrl } = require("../../utils/nav");
 const { normalizeRoom } = require("../../utils/place");
 const { startReorder } = require("../../utils/reorder");
 const bg = require("../../data/homeBackground");
@@ -76,7 +76,8 @@ Page({
     promo: slides[initialPromo],
     promoIndex: initialPromo,
     transitionMs,
-    ad: bg.preview && bg.ad.enabled && bg.ad.src ? bg.ad : null,
+    ad: bg.preview && bg.ad.enabled && bg.ad.pairs.length ? bg.ad : null,
+    adPlaying: false, adIndex: 0,
     characters,
     partner: initialPartner,
     switchMode: bg.switchMode,
@@ -121,6 +122,7 @@ Page({
   },
   onHide() {
     this._visible = false;
+    if (this.data.adPlaying) this.setData({ adPlaying: false });
     this._touching = false;
     this.stopPromoTimer();
   },
@@ -252,14 +254,34 @@ Page({
     if (slide && slide.foodId && findFood(slide.foodId)) toGoods(slide.foodId);
     else if (slide && slide.menuCat) toMenu(slide.menuCat);
   },
+  onAdChange(e) {
+    const index = e.detail.current;
+    if (this.data.ad && this.data.ad.pairs[index] && index !== this.data.adIndex) {
+      this.setData({ adIndex: index });
+    }
+  },
+  openAd(e) {
+    if (!this._visible || this._openingAd || !this.data.ad) return;
+    const { pair, row } = e.currentTarget.dataset;
+    const item = this.data.ad.pairs[pair].rows[row];
+    const url = item.kind === "shop" ? "/pages/store/detail?id=" + encodeURIComponent(item.id) : goodsUrl(item.id);
+    this._openingAd = true;
+    wx.navigateTo({ url, fail: () => {
+      this._openingAd = false;
+      wx.showToast({ title: "商品打开失败，请重试", icon: "none" });
+    } });
+  },
+
   hideAd() {
-    this.setData({ ad: null });
+    this.setData({ ad: null, adPlaying: false });
   },
   onResize() {
     this.setData(readChrome());
   },
   onShow() {
     this._visible = true;
+    this._openingAd = false;
+    if (this.data.ad) this.setData({ adPlaying: true });
     this.schedulePromo();
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0 });
@@ -321,6 +343,7 @@ Page({
   goVip() { wx.navigateTo({ url: "/pages/vip/vip" }); },
   goMember() { wx.navigateTo({ url: "/pages/member/member" }); },
   goAddress() { wx.navigateTo({ url: "/pages/address/address" }); },
+  goInbox() { wx.switchTab({url:"/pages/inbox/index"}); },
   goPackaging() { wx.navigateTo({ url: "/pages/packaging/packaging" }); },
   goPlay() { wx.switchTab({ url: "/pages/play/play" }); },
   goProfile(e) {

@@ -2,10 +2,10 @@
 
 const maxAttempts = 5;
 
-module.exports = function deliveries(db, scopeFor, envelope) {
+module.exports = function deliveries(db, scopeFor, envelope, authorize = require("./pg_auth").lockMerchantActor) {
   return async function consume(principal, action, input, bearer) {
     return db.withTransaction(async (tx) => {
-      const auth = await require("./pg_auth").lockMerchantActor(tx, principal, bearer);
+      const auth = await authorize(tx, principal, bearer);
       const scope = scopeFor(auth);
       const consumer = auth.role + ":" + auth.actorId;
       const params = [...scope.params, consumer];

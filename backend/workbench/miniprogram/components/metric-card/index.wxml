@@ -1,0 +1,13 @@
+<view class="metric-card metric-card--{{tone}}">
+  <view class="metric-card__head">
+    <text class="metric-card__label">{{label}}</text>
+    <text wx:if="{{placeholder}}" class="metric-card__badge">测试占位</text>
+  </view>
+  <view class="metric-card__value-row">
+    <text wx:if="{{loading}}" class="metric-card__value metric-card__value--muted">…</text>
+    <text wx:elif="{{placeholder}}" class="metric-card__value metric-card__value--muted">—</text>
+    <text wx:else class="metric-card__value">{{value}}</text>
+    <text wx:if="{{unit && !placeholder && !loading}}" class="metric-card__unit">{{unit}}</text>
+  </view>
+  <text wx:if="{{hint}}" class="metric-card__hint">{{hint}}</text>
+</view>

@@ -78,10 +78,15 @@ Page({
     return this.refreshQuote();
   },
   async refreshQuote() {
+    const seq = this._etaSeq = (this._etaSeq || 0) + 1;
     await requestQuote.call(this);
+    if (seq !== this._etaSeq || this.data.readyKind !== "ready") return;
     this.setData({ etaText: deliveryEtaText(this.data.quote) });
   },
-  onUnload() { this._request = null; },
+  onUnload() { this._request = null; this._etaSeq = -1; },
+  retryQuote() {
+    if (!this.data.loading && this.data.error) return this.refreshQuote();
+  },
   togglePass() {
     if (this._payLock || this._attempt || !this.data.quote || this.data.quote.memberActive) return;
     this.setData({ buyPass: !this.data.buyPass, agreed: false, dismissed: false });
@@ -103,6 +108,7 @@ Page({
     wx.navigateTo({ url: "/pages/vip/vip?channel=" + this.data.plan.channel });
   },
   openAgreement() { vip.agreement(this.data.plan); },
+  openPrivacy() { wx.navigateTo({ url: "/pages/privacy/privacy" }); },
   consent() {
     if (!this._payLock && !this._attempt) this.setData({ agreed: !this.data.agreed });
   },
@@ -151,7 +157,7 @@ Page({
       return this.doPay();
     }
     const { loading, error, quote, agreed, count, payTotal, cart } = this.data;
-    if (error) return this.refreshQuote();
+    if (error) return this.retryQuote();
     if (loading || !quote) return;
     if (!quote.eligible) return wx.showToast({ title: "未达起送金额，请加购商品或选择月卡", icon: "none" });
     if (quote.buyPass && !agreed) {
@@ -206,7 +212,7 @@ Page({
         coupon: coupon ? coupon.title : "", couponOff: quote.discountFen / 100,
         total: yuan(quote.goodsTotalFen), paidTotal: yuan(quote.totalFen), bill: vip.bill(quote),
         passName: quote.buyPass ? this.data.plan.name : "", noodleQty: quote.noodleQty,
-        status: "paid", statusText: "已支付", createdAt: Date.now(), cred: result.deliveryCode
+        status: "paid", statusText: "已支付", createdAt: Date.now(), displayOrderNo: result.displayOrderNo ?? null, businessDate: result.businessDate || "", orderNo: result.orderNo || ""
       };
       const orders = wx.getStorageSync("h404_orders") || [];
       wx.setStorageSync("h404_orders", [order, ...orders.filter(o => o.id !== order.id)]);

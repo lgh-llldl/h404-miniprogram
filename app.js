@@ -10,6 +10,7 @@ App({
     address: null
   },
   onLaunch() {
+    require("./utils/phoneTest").clean(wx);
     const cart = wx.getStorageSync("h404_cart") || [];
     const address = wx.getStorageSync("h404_address") || null;
     // Split older mixed bags once, preserving both sets of SKU options.

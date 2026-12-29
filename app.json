@@ -1,6 +1,8 @@
 {
   "pages": [
     "pages/index/index",
+    "pages/inbox/index",
+    "pages/inbox/detail",
     "pages/play/play",
     "pages/goods/goods",
     "pages/member/member",
@@ -12,12 +14,15 @@
     "pages/address/address",
     "pages/checkout/checkout",
     "pages/order-detail/order-detail",
+    "pages/messages/messages",
     "pages/coupons/coupons",
     "pages/error404/error404",
     "pages/remark/remark",
     "pages/captain/captain",
     "pages/packaging/packaging",
-    "pages/forum/forum"
+    "pages/privacy/privacy",
+    "pages/vip-agreement/vip-agreement",
+    "pages/compliance/compliance"
   ],
   "window": {
     "navigationBarTitleText": "H404",
@@ -37,8 +42,8 @@
         "text": "首页"
       },
       {
-        "pagePath": "pages/forum/forum",
-        "text": "公告"
+        "pagePath": "pages/inbox/index",
+        "text": "信息"
       },
       {
         "pagePath": "pages/play/play",
@@ -57,6 +62,7 @@
   "style": "v2",
   "sitemapLocation": "sitemap.json",
   "subPackages": [
+    { "root": "pages/forum", "pages": ["forum"] },
     { "root": "pages/menu", "pages": ["menu"] },
     { "root": "pages/store", "pages": ["store", "detail"] },
     {

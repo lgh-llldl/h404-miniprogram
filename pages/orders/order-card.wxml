@@ -9,9 +9,10 @@
     </view>
     <view class="ob">
       <view class="meta">
-        <text class="cred">{{order.cred || order.id}}</text>
+        <text class="cred">订单号 {{order.displayOrderNo || order.orderNo || order.id}}</text>
         <text class="time">{{order.timeText}}</text>
       </view>
+      <view wx:if="{{order.businessDate}}">业务日期 {{order.businessDate}}</view>
       <view wx:if="{{order.bedText}}">送到 {{order.bedText}} · 当面交</view>
       <view wx:if="{{order.passName}}">另购{{order.passName}} · 合并实付 ¥{{order.paidTotal}}</view>
       <view wx:if="{{order.coupon}}">券：{{order.coupon}}</view>

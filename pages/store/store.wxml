@@ -6,11 +6,11 @@
   </view>
   <view class="tools">
     <view class="heading">小卖部</view>
-    <view class="search"><view class="lens"/><input value="{{query}}" bindinput="search" placeholder="搜商品，如薯片 / 泡面"/></view>
+    <view class="search"><view class="lens"/><input value="{{query}}" aria-label="搜索商品" bindinput="search" placeholder="搜商品，如薯片 / 泡面"/></view>
   </view>
   <view class="columns">
     <scroll-view scroll-y class="sidebar">
-      <view wx:for="{{tabs}}" wx:key="*this" class="category {{active === index ? 'selected' : ''}}" data-id="{{index}}" bindtap="tapTab">{{item}}</view>
+      <view wx:for="{{tabs}}" wx:key="*this" class="category {{active === index ? 'selected' : ''}}" data-id="{{index}}" aria-role="button" aria-pressed="{{active === index}}" bindtap="tapTab">{{item}}</view>
     </scroll-view>
     <view class="right">
       <view id="listTop" class="promo" bindtap="promote">
@@ -21,7 +21,7 @@
         <view class="rush">去选购</view>
       </view>
       <scroll-view scroll-y class="products" scroll-into-view="{{anchor}}">
-        <view wx:if="{{!rows.length}}" class="empty">没有找到相关商品</view>
+        <view wx:if="{{!rows.length}}" class="empty" aria-role="button" bindtap="promote">没有找到相关商品，点击查看全部</view>
         <view id="productsTop" class="product-list">
           <view wx:for="{{rows}}" wx:key="id" class="product" data-id="{{item.id}}" bindtap="detail">
             <view class="picture">
@@ -33,11 +33,11 @@
               <view class="label">{{item.tag}}</view>
               <view class="purchase">
                 <view class="amount"><text class="unit">¥</text>{{item.price}}</view>
-                <view wx:if="{{!counts[item.id]}}" class="add" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+ {{item.flavors.length ? '选规格' : '加购'}}</view>
+                <view wx:if="{{!counts[item.id]}}" class="add" aria-role="button" aria-label="{{item.flavors.length ? '选择规格' : '加购'}}{{item.name}}" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+ {{item.flavors.length ? '选规格' : '加购'}}</view>
                 <view wx:else class="stepper">
-                  <view class="step minus" data-id="{{item.id}}" data-delta="-1" catchtap="adjust">−</view>
+                  <view class="step minus" aria-role="button" aria-label="减少{{item.name}}，当前{{counts[item.id]}}份" data-id="{{item.id}}" data-delta="-1" catchtap="adjust">−</view>
                   <text>{{counts[item.id]}}</text>
-                  <view class="step" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+</view>
+                  <view class="step" aria-role="button" aria-label="增加{{item.name}}，当前{{counts[item.id]}}份" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+</view>
                 </view>
               </view>
             </view>

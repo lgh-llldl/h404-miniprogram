@@ -1,0 +1,30 @@
+H404 D03 VERIFICATION RESULTS
+Date: 2026-12-27 17:19 (UTC+8)
+Branch: feat/d03-admin-workbench
+Base: feat/d02-auth-session-env (7c03d5c21417811b1105ab6fb8a8a10234109c26)
+Remote push: NONE (local only)
+Protected files (0001-0023 migrations, data/menu.js, AGENTS.md, docs/DEVELOPMENT_STANDARD.md): UNCHANGED
+PROD_LOCKED: ACTIVE (livePayment/liveSettlement disabled)
+
+SUITES:
+- check:sql (real local PG 17.12, 0001-0023): PASS
+- check:contracts (openapi.yaml + schemas + samples): PASS
+- backend/b-integration/d03-admin-workbench.test.js (real local PG 17.12 + simulated workbench runtime): 8/8 PASS
+- backend/workbench/tests/*.test.js (simulated workbench runtime + loopback mock): 15/15 PASS
+- backend/db npm test (real local PG 17.12): 294/294 PASS
+- backend/b-integration/d02-auth-session-env.test.js (real local PG 17.12): 6/6 PASS
+- backend/b-integration/d01-customer-orders.test.js (real local PG 17.12): 5/5 PASS
+- backend/b-integration/c07-ux-ops.test.js (real local PG 17.12): 11/11 PASS
+- backend/b-integration/c04-notify.test.js (real local PG 17.12): 5/5 PASS
+- backend/b-integration/c02-integrated.test.js (real local PG 17.12): 5/5 PASS
+- backend/b-integration/first-order.test.js (real local PG 17.12): 4/4 PASS
+- backend/b-notify/tests/*.test.js (simulated adapters): 53/53 PASS
+- backend/mock/tests/contract.test.js: 1/1 PASS
+- backend/mock/tests/membership.test.js: 1/1 PASS
+TOTAL: 408/408 PASS, 0 FAIL, 0 SKIPPED
+
+UNVERIFIED (未验证):
+- WeChat DevTools / iOS / Android real device UI & interaction (D07)
+- Real cloud deployment, TLS, production API URL (D06)
+- Production human role assignment for H404_ADMIN_RBAC_SEPARATION (D06/D08)
+- Live WeChat/Alipay payment, refund, payout, live WeCom/printer/voice hardware (D07/D08)

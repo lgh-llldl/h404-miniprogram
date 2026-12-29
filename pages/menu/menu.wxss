@@ -103,3 +103,9 @@ page { background: white; overflow: hidden; }
 .glass { position: relative; width: 19rpx; height: 19rpx; border: 2rpx solid #999; border-radius: 50%; margin: 0 17rpx 0 20rpx; }
 .glass::after { content: ""; position: absolute; right: -8rpx; bottom: -3rpx; width: 10rpx; height: 2rpx; transform: rotate(45deg); background: #999; }
 .promo::after { content: ""; position: absolute; left: 65%; top: 0; height: 100%; width: 50rpx; background: #fff4a4; clip-path: polygon(63% 0,100% 0,60% 43%,88% 43%,0 100%,30% 54%,8% 54%); }
+
+/* Expand the tap target without moving the price or changing row heights. */
+.add, .step { position: relative; }
+.add::after, .step::after { content: ""; position: absolute; top: -14rpx; bottom: -14rpx; left: -8rpx; right: -8rpx; }
+.search-empty { text-align: center; margin: 72rpx 0; font-size: 26rpx; color: #555; }
+.search-empty view { padding: 24rpx 0; color: #b71824; font-weight: 600; }

@@ -1,12 +1,10 @@
 "use strict";
 
-if (process.env.H404_WECHAT_APP_ID?.startsWith("stub-")) {
-  global.fetch = async () => Response.json({ openid: "fixture-openid" });
-  process.env.H404_WECHAT_APP_SECRET = "stub-only";
-}
 const { start } = require("../../mock/server");
+const loginTransport = process.env.H404_WECHAT_APP_ID?.startsWith("stub-")
+  ? async () => Response.json({ openid: "fixture-openid" }) : undefined;
 
-start(0, { testSchema: process.argv[2] }).then((server) => {
+start(0, { testSchema: process.argv[2], loginTransport }).then((server) => {
   for (const key of [
     "orders",
     "quotes",

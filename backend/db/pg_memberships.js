@@ -503,6 +503,45 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
     return result;
   }
 
+  async function reject(tx, rid, reason, actor, requestId) {
+    const r = await tx.one("SELECT * FROM refunds WHERE id=$1 AND payment_id IS NOT NULL FOR UPDATE", [rid]);
+    if (!r) fail("NOT_FOUND", "退款单不存在", 404);
+    await checkAdapter(tx, r);
+    if (r.status === "rejected") return refundView(r);
+    if (r.status !== "pending") fail("ORDER_STATE_CONFLICT", "仅待人工审核的退款单可驳回");
+    if (typeof reason !== "string" || !reason.trim()) fail("VALIDATION_ERROR", "人工审核须注明原因", 400);
+    const done = await tx.one(
+      "UPDATE refunds SET status='rejected',version=version+1,updated_at=now() WHERE id=$1 RETURNING *",
+      [rid]
+    );
+    if (r.membership_purchase_id) {
+      const m = await tx.one(
+        "UPDATE memberships SET status=CASE WHEN expires_at<=now() THEN 'expired' ELSE 'active' END,version=version+1,updated_at=now() WHERE purchase_id=$1 AND status='refund_pending' RETURNING status",
+        [r.membership_purchase_id]
+      );
+      if (m) {
+        await tx.query(
+          "UPDATE membership_purchases SET payment_status='paid',membership_status=$2,version=version+1,updated_at=now() WHERE id=$1",
+          [r.membership_purchase_id, m.status]
+        );
+      }
+    } else if (r.order_id) {
+      await tx.query(
+        `UPDATE orders SET payment_status=CASE WHEN EXISTS(
+          SELECT FROM refunds WHERE order_id=$1 AND status='succeeded' AND id NOT LIKE 'exc:%'
+          AND refund_no NOT LIKE 'exc:%') THEN 'partially_refunded' ELSE 'paid' END,
+          version=version+1,updated_at=now() WHERE id=$1`,
+        [r.order_id]
+      );
+    }
+    await tx.query(
+      `INSERT INTO audit_logs(id,actor_id,action,business_id,summary,request_id,before_diff,after_diff)
+       VALUES($1,$2,'refund.reject',$3,$4,$5,$6,$7)`,
+      [id("audit"), actor, rid, reason.trim(), requestId, { status: "pending" }, { status: "rejected" }]
+    );
+    return notifyRefund(tx, done, requestId);
+  }
+
   async function refund(tx, user, target, pass, onlyClose, reason, requestId) {
     const row = await tx.one(pass
       ? "SELECT * FROM membership_purchases WHERE id=$1 AND user_id=$2 FOR UPDATE"
@@ -564,7 +603,7 @@ function memberships({ adapter, db, id, insertOutbox, releaseReservations }) {
   }
 
   return { consumeNoodleEntitlement: transition("consume"), releaseNoodleEntitlement: transition("release"),
-    settle, lock, context, me, history, purchase, activate, post, apply, close, refund, approve, retryExceptionRefund, syncRefund, currentRefund, dispatchRefund };
+    settle, lock, context, me, history, purchase, activate, post, apply, close, refund, approve, reject, retryExceptionRefund, syncRefund, currentRefund, dispatchRefund };
 }
 
 module.exports = { memberships };

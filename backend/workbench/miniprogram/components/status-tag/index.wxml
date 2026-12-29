@@ -1,0 +1,1 @@
+<text class="status-tag status-tag--{{type}} {{outline ? 'status-tag--outline' : ''}}">{{text}}</text>

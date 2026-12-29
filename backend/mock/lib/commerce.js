@@ -164,9 +164,10 @@ function commerce(state, { id, emit, releasePaidOrder, refundDelivery, requestId
       order.membershipPurchaseId = purchase(userId, { ...fresh, agreed: body.agreed }, order.orderId).purchaseId;
     }
     noodles(order, "reserve");
+    Object.assign(order, require("./display").memory(state.dailyCounters, fresh.channel));
     state.orders.set(order.orderId, order);
     q.orderId = order.orderId;
-    return { orderId: order.orderId, membershipPurchaseId: order.membershipPurchaseId, paymentStatus: "unpaid",
+    return { ...require("./display").fields(order), orderId: order.orderId, membershipPurchaseId: order.membershipPurchaseId, paymentStatus: "unpaid",
       totalFen: order.totalFen, passFen: order.passFen, goodsTotalFen: order.goodsTotalFen };
   }
 

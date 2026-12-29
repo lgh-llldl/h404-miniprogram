@@ -1,0 +1,20 @@
+<view
+  class="slide {{disabled || busy ? 'slide--locked' : ''}} {{confirming ? 'slide--confirming' : ''}}"
+  aria-label="{{confirming ? '正在确认' : '向右滑动确认：' + text}}"
+  aria-disabled="{{disabled || busy || confirming}}"
+  catchtouchstart="onTouchStart"
+  catchtouchmove="onTouchMove"
+  catchtouchend="onTouchEnd"
+  catchtouchcancel="onTouchCancel"
+>
+  <view class="slide__label">
+    <text class="slide__text {{confirming ? '' : 'slide__text--shimmer'}}">{{confirming ? '正在确认中...' : text}}</text>
+  </view>
+  <view class="slide__shine" wx:if="{{!confirming}}"></view>
+  <view
+    class="slide__thumb {{dragging ? '' : 'slide__thumb--anim'}}"
+    style="transform: translateX({{x}}px);"
+  >
+    <text class="slide__chevrons" aria-hidden="true">>></text>
+  </view>
+</view>

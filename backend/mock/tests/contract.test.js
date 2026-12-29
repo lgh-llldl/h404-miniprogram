@@ -82,13 +82,21 @@ async function checkTripRecovery(port, { customer, merchantA, merchantB, runner1
       { skuId: "sku_hot_a_800", quantity: 1 }, { skuId: "sku_hot_b_800", quantity: 1 }
     ]);
     const orderPath = "/api/v1/orders/" + orderId;
-    const { deliveryTaskId, deliveryCode } = (await get(customer, orderPath)).body.data;
-    return { orderId, taskId: deliveryTaskId, orderPath, deliveryCode };
+    const { deliveryTaskId, orderNo, businessDate, displayOrderNo } = (await get(customer, orderPath)).body.data;
+    return { orderId, orderNo, businessDate, displayOrderNo, taskId: deliveryTaskId, orderPath };
+  }
+  async function uploadProof(taskId) {
+    const up = await post(runner1, "/api/v1/uploads/delivery-proof", {
+      taskId,
+      contentType: "image/png",
+      dataBase64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    });
+    return up.proofPhotoUrl;
   }
   async function pickupInfo(order, merchant) {
     const { items } = (await get(merchant, "/api/v1/merchant/orders")).body.data;
-    const { merchantOrderId, pickupCode } = items.find(row => row.orderId === order.orderId);
-    return { merchantOrderId, pickupCode };
+    const { merchantOrderId, orderNo } = items.find(row => row.orderId === order.orderId);
+    return { merchantOrderId, orderNo: orderNo || order.orderNo };
   }
   async function readyStore(order, merchant) {
     const body = await pickupInfo(order, merchant);
@@ -99,7 +107,7 @@ async function checkTripRecovery(port, { customer, merchantA, merchantB, runner1
     };
   }
   const original = await newTask();
-  const { orderId, orderPath, deliveryCode, taskId } = original;
+  const { orderId, orderPath, taskId } = original;
   const path = "/api/v1/deliveries/" + taskId;
   const { tripId } = await post(runner1, path + "/claim", {});
   const { task } = (await get(runner1, orderPath)).body.data;
@@ -120,7 +128,8 @@ async function checkTripRecovery(port, { customer, merchantA, merchantB, runner1
     data: { items: [{
       tripId, channel: "hot_food", status: "locked", orderCount: 1, rewardFen: 150,
       tasks: [{
-        taskId, orderId, status: "assigned",
+        businessDate: original.businessDate, displayOrderNo: original.displayOrderNo,
+        taskId, orderId, orderNo: original.orderNo, status: "assigned",
         pickedStores: [{ ...first.store, pickupStatus: "picked_up" }],
         pendingStores: [{ ...second.store, pickupStatus: "pending" }]
       }]
@@ -130,7 +139,8 @@ async function checkTripRecovery(port, { customer, merchantA, merchantB, runner1
   assert.deepStrictEqual((await get(runner2)).body.data, { items: [] });
   assert.strictEqual((await get(runner2, orderPath)).status, 403);
   assert.strictEqual((await second.pickup()).status, "picked_up");
-  await post(runner1, path + "/items/" + second.store.itemId + "/complete", { deliveryCode });
+  const proof1 = await uploadProof(taskId);
+  await post(runner1, path + "/items/" + second.store.itemId + "/complete", { proofPhotoUrl: proof1 });
   assert.deepStrictEqual((await get(runner1)).body.data, { items: [] });
 
   // One cancellation before the first pickup, one after locking a two-store order.
@@ -174,8 +184,9 @@ async function checkTripRecovery(port, { customer, merchantA, merchantB, runner1
     await store.pickup();
   }
   const picked = (await findPair()).tasks.find(row => row.taskId === extra.taskId);
+  const proof2 = await uploadProof(picked.taskId);
   await post(runner1, "/api/v1/deliveries/" + picked.taskId + "/items/" + picked.pickedStores[0].itemId +
-    "/complete", { deliveryCode: extra.deliveryCode });
+    "/complete", { proofPhotoUrl: proof2 });
   const locked = await findPair();
   assert.deepStrictEqual([locked.status, locked.orderCount, locked.rewardFen], ["locked", 2, 260]);
   assert.deepStrictEqual(locked.tasks.map(row => row.status).sort(), ["assigned", "delivered"]);
@@ -407,7 +418,8 @@ async function main() {
     assert.strictEqual(live.status, 403);
 
     const customerOrder = await request(port, "GET", "/api/v1/orders/" + convPaid.orderId, undefined, auth(customer));
-    assert.ok(customerOrder.body.data.deliveryCode);
+    assert.ok(customerOrder.body.data.orderNo);
+    assert.strictEqual(customerOrder.body.data.deliveryCode, undefined);
 
     console.log("contract tests ok");
   } finally {

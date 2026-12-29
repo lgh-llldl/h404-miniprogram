@@ -2,7 +2,7 @@
 <view class="drawer {{open ? 'show' : ''}}" aria-hidden="{{!open}}">
   <view class="hd" catchtouchmove="noop">
     <text>购物车</text>
-    <view class="clear" bindtap="onClear"><view class="trash"></view>清空购物车</view>
+    <view class="clear" aria-role="button" bindtap="onClear"><view class="trash"></view>清空购物车</view>
   </view>
   <scroll-view scroll-y class="bd">
     <view class="item" wx:for="{{lines}}" wx:key="cartKey">
@@ -16,9 +16,9 @@
         <view class="actions">
           <view class="price"><text>¥</text>{{item.line}}</view>
           <view class="ops">
-            <view class="op minus" data-key="{{item.cartKey}}" data-delta="-1" catchtap="onChange" aria-label="减少{{item.name}}">−</view>
+            <view class="op minus" data-key="{{item.cartKey}}" data-delta="-1" aria-role="button" catchtap="onChange" aria-label="减少{{item.name}}">−</view>
             <text class="n">{{item.num}}</text>
-            <view class="op plus" data-key="{{item.cartKey}}" data-delta="1" catchtap="onChange" aria-label="增加{{item.name}}">+</view>
+            <view class="op plus" data-key="{{item.cartKey}}" data-delta="1" aria-role="button" catchtap="onChange" aria-label="增加{{item.name}}">+</view>
           </view>
         </view>
       </view>
@@ -36,7 +36,7 @@
         {{quote.memberActive ? '月卡免配送费' : buyPass ? '含月卡 ¥' + bill.pass + ' · 免配送费' : '含配送费 ¥' + bill.deliveryFee}}{{quote.discountFen ? ' · 券减 ¥' + bill.discount : ''}}
       </view>
     </view>
-    <view class="confirm {{loading || (!error && !quote.eligible) ? 'off' : ''}}" bindtap="onConfirm">
+    <view class="confirm {{loading || (!error && !quote.eligible) ? 'off' : ''}}" aria-role="button" aria-disabled="{{loading}}" bindtap="onConfirm">
       {{error ? '重新报价' : loading ? '核价中…' : quote.shortfallFen ? '还差 ¥' + bill.shortfall + ' 起送' : '选好了'}}
     </view>
   </view>

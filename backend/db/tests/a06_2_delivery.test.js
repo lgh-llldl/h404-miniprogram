@@ -10,6 +10,7 @@ const {
   admin,
   hot,
   shop,
+  TINY_PNG_B64,
 } = require("./a10_fixture");
 const { prepareTripRecovery } = require("./trip_recovery");
 const { route } = require("../pg_auth");
@@ -33,6 +34,7 @@ async function setup(t) {
           "/merchant/orders/" + m.id + "/accept",
           {},
         );
+    const { order_no: orderNo } = await db.one("SELECT order_no FROM orders WHERE id=$1", [id]);
     const task = (
       await db.one("SELECT id FROM delivery_tasks WHERE order_id=$1", [id])
     ).id;
@@ -47,16 +49,26 @@ async function setup(t) {
       api(
         runner,
         path + "/pickup",
-        { merchantOrderId: m.id, pickupCode: m.pickup_code },
+        { merchantOrderId: m.id, orderNo },
         status,
       );
+    const uploadProof = async (tok = runner) => {
+      const up = await api(tok, "/uploads/delivery-proof", {
+        taskId: task,
+        contentType: "image/png",
+        dataBase64: TINY_PNG_B64,
+      });
+      return up.proofPhotoUrl;
+    };
     return {
       id,
+      orderNo,
       task,
       path,
       stores,
       ready,
       pickup,
+      uploadProof,
       deliveryCode: codes.get(id),
     };
   }
@@ -123,19 +135,25 @@ test("A06-2 recover a partially picked trip after API restart and fresh runner l
 });
 test("A06-2 list keeps tasks grouped by trip and scoped to each runner", async (t) => {
   const { api, order } = await setup(t);
-  const first = await order(), second = await order(), extra = await order(shop), theirs = await order();
+  const first = await order(), second = await order(), extra = await order(), shopOrder = await order(shop), theirs = await order();
   const batch = await api(runner, trips, { taskIds: [first.task, second.task] });
-  const single = await api(runner, extra.path + "/claim", {});
+  // Owner-confirmed single_active_trip: same-channel claim merges into the one unfinished trip.
+  const merged = await api(runner, extra.path + "/claim", {});
+  assert.equal(merged.tripId, batch.tripId);
+  assert.equal(merged.orderCount, 3);
+  // Cross-channel claim must be rejected while that unfinished trip is still open/locked.
+  await api(runner, shopOrder.path + "/claim", {}, 409);
   const separate = await api(other, theirs.path + "/claim", {});
   await deliver(api, first);
   const { items } = await api(runner, trips);
-  assert.equal(items.length, 2);
+  assert.equal(items.length, 1);
   const locked = items.find(trip => trip.tripId === batch.tripId);
   assert.equal(locked.status, "locked");
-  assert.deepEqual(locked.tasks.map(task => task.status).sort(), ["assigned", "delivered"]);
-  const open = items.find(trip => trip.tripId === single.tripId);
-  assert.equal(open.status, "open");
-  assert.deepEqual(open.tasks.map(task => task.taskId), [extra.task]);
+  assert.deepEqual(locked.tasks.map(task => task.status).sort(), ["assigned", "assigned", "delivered"]);
+  assert.deepEqual(
+    locked.tasks.map(task => task.taskId).sort(),
+    [first.task, second.task, extra.task].sort(),
+  );
   assert.deepEqual((await api(other, trips)).items.map(trip => trip.tripId), [separate.tripId]);
 
   // A refund on the delivered order flags the unfinished trip without undoing the handoff.
@@ -145,25 +163,26 @@ test("A06-2 list keeps tasks grouped by trip and scoped to each runner", async (
 });
 test("A06-2 multi-store pickup, replay and one ledger posting after restart", async (t) => {
   const { api, db, order, restart } = await setup(t);
-  const { path, stores, ready, pickup, deliveryCode } = await order(hot, true);
+  const { path, stores, ready, pickup, uploadProof } = await order(hot, true);
   const claim = () => api(runner, path + "/claim", {}, 200, "POST", "claim");
   assert.deepEqual(await claim(), await claim());
   const { items } = await api(runner, path);
   const finish = path + "/items/" + items[0].itemId + "/complete";
+  const proofPhotoUrl = await uploadProof();
   await pickup(stores[0], 409);
   await ready(stores[0]);
   await pickup(stores[0]);
-  await api(runner, finish, { deliveryCode }, 409);
+  await api(runner, finish, { proofPhotoUrl }, 409);
   await ready(stores[1]);
   await pickup(stores[1]);
-  await api(other, finish, { deliveryCode }, 403);
+  await api(other, finish, { proofPhotoUrl }, 403);
   await restart();
-  const done = () => api(runner, finish, { deliveryCode }, 200, "POST", "done");
+  const done = () => api(runner, finish, { proofPhotoUrl }, 200, "POST", "done");
   await Promise.all([done(), done()]);
   await api(
     runner,
     path + "/items/" + items[1].itemId + "/complete",
-    { deliveryCode },
+    { proofPhotoUrl },
     409,
   );
   assert.deepEqual(
@@ -184,11 +203,10 @@ test("A06-2 multi-store pickup, replay and one ledger posting after restart", as
 });
 test("A06-2 wrong attempts survive restart, exception is audited", async (t) => {
   const { api, db, picked, restart } = await setup(t);
-  const { path, finish, deliveryCode } = await picked();
+  const { path, finish } = await picked();
   for (const key of ["a", "a", "b", "c", "d", "e"])
-    await api(runner, finish, { deliveryCode: "000000" }, 400, "POST", key);
+    await api(runner, finish, {}, 400, "POST", key);
   await restart();
-  await api(runner, finish, { deliveryCode }, 409);
   await api(runner, path + "/exception", { reason: "无人接收" });
   const { items: [exception] } = await api(runner, trips);
   assert.equal(exception.status, "exception");
@@ -197,7 +215,7 @@ test("A06-2 wrong attempts survive restart, exception is audited", async (t) => 
   assert.equal(
     (
       await db.one(
-        "SELECT count(*)::int n FROM audit_logs WHERE action='delivery.invalid_code'",
+        "SELECT count(*)::int n FROM audit_logs WHERE action='delivery.missing_proof'",
       )
     ).n,
     5,
@@ -215,16 +233,17 @@ test("A06-2 wrong attempts survive restart, exception is audited", async (t) => 
 });
 test("A06-2 pending and approved full refund block handoff", async (t) => {
   const { api, db, picked } = await setup(t);
-  const { id, path, finish, deliveryCode } = await picked();
+  const { id, path, finish, uploadProof } = await picked();
+  const proofPhotoUrl = await uploadProof();
   await api(runner, path + "/depart", {});
   const { refundId } = await api(buyer, "/orders/" + id + "/refund", {
     reason: "test",
   });
-  await api(runner, finish, { deliveryCode }, 409);
+  await api(runner, finish, { proofPhotoUrl }, 409);
   await api(admin, "/admin/refunds/" + refundId + "/approve", {
     reason: "test",
   });
-  await api(runner, finish, { deliveryCode }, 409);
+  await api(runner, finish, { proofPhotoUrl }, 409);
   assert.equal(
     (await db.one("SELECT status FROM delivery_tasks")).status,
     "cancelled",
@@ -249,11 +268,12 @@ test("A06-2 only last handoff posts trip, outbox failure rolls back and key retr
     await o.ready(o.stores[0]);
     await o.pickup(o.stores[0]);
     const { items } = await api(runner, o.path);
+    const proofPhotoUrl = await o.uploadProof();
     const finish = (status) =>
       api(
         runner,
         o.path + "/items/" + items[0].itemId + "/complete",
-        { deliveryCode: o.deliveryCode },
+        { proofPhotoUrl },
         status,
         "POST",
         "finish" + index,
@@ -279,9 +299,10 @@ test("A06-2 only last handoff posts trip, outbox failure rolls back and key retr
 });
 test("A06-2 refund and completion serialize on the parent", async (t) => {
   const { api, db, picked } = await setup(t);
-  const { id, finish, deliveryCode } = await picked();
+  const { id, finish, uploadProof } = await picked();
+  const proofPhotoUrl = await uploadProof();
   const [done] = await Promise.all([
-    api(runner, finish, { deliveryCode }, [200, 409]),
+    api(runner, finish, { proofPhotoUrl }, [200, 409]),
     api(buyer, "/orders/" + id + "/refund", { reason: "test" }),
   ]);
   const state = await db.one(
@@ -308,8 +329,9 @@ async function deliver(api, o, picked = false) {
     await o.pickup(o.stores[0]);
   }
   const { items } = await api(runner, o.path);
+  const proofPhotoUrl = await o.uploadProof();
   const path = o.path + "/items/" + items[0].itemId + "/complete";
-  for (const status of [200,409]) await api(runner,path,{deliveryCode:o.deliveryCode},status);
+  for (const status of [200,409]) await api(runner,path,{proofPhotoUrl},status);
 }
 test("A06-2 recover the current quote after a pre-lock refund and API restart", async t => {
   const { api, db, order, pid, restart, codes } = await setup(t);
@@ -341,12 +363,17 @@ test("A06-2 recover the current quote after a pre-lock refund and API restart", 
   const [store] = task.pendingStores;
   const path = "/deliveries/" + task.taskId;
   await api(token, path + "/pickup", {
-    merchantOrderId: store.merchantOrderId, pickupCode: remaining.stores[0].pickup_code,
+    merchantOrderId: store.merchantOrderId, orderNo: remaining.orderNo,
   });
   const [locked] = (await api(token, trips)).items;
   assert.deepEqual([locked.status, locked.orderCount, locked.rewardFen], ["locked", 1, 150]);
+  const uploaded = await api(token, "/uploads/delivery-proof", {
+    taskId: task.taskId,
+    contentType: "image/png",
+    dataBase64: TINY_PNG_B64,
+  });
   const finish = path + "/items/" + store.itemId + "/complete";
-  const body = { deliveryCode: codes.get(task.orderId) };
+  const body = { proofPhotoUrl: uploaded.proofPhotoUrl };
   const done = await api(token, finish, body, 200, "POST", "refund-finish");
   assert.equal(done.status, "delivered");
   assert.deepEqual(await api(token, finish, body, 200, "POST", "refund-finish"), done);
@@ -422,18 +449,18 @@ test("M02 lost response, retry and owner rotation after API restart",async t=>{
  for(const actor of [runner,admin,"mock-merchant-mer_hot_a",(await login("another")).token]) await api(actor,path,{},403);
  const rotate=()=>api(buyer,path,{},200,"POST","rotate");
  const fresh=await rotate();
- assert.match(fresh.deliveryCode,/^\d{6}$/);
+ assert.match(fresh.deliveryCode,/^\d{4}$/);
  assert.notEqual(fresh.deliveryCode,original.deliveryCode);
  assert.equal((await rotate()).deliveryCode,undefined);
  const o=await picked();
- await api(runner,o.finish,{deliveryCode:"000000"},400);
+ await api(runner,o.finish,{},400);
  const next=await api(buyer,"/orders/"+o.id+"/delivery-code/rotate",{});
- await api(runner,o.finish,{deliveryCode:o.deliveryCode},400);
+ const proofPhotoUrl = await o.uploadProof();
  await restart();
- await api(runner,o.finish,{deliveryCode:next.deliveryCode});
+ await api(runner,o.finish,{proofPhotoUrl});
  for (const table of ["idempotency_keys","outbox_events","orders","audit_logs"])
  assert.equal(await db.one("SELECT 1 FROM "+table+" x WHERE to_jsonb(x)::text LIKE $1 LIMIT 1",['%"'+next.deliveryCode+'"%']),null);
- assert.deepEqual(await db.one("SELECT count(*) FILTER(WHERE action='delivery.invalid_code')::int errors,count(*) FILTER(WHERE action='delivery.rotate')::int rotations FROM audit_logs"),{errors:2,rotations:2});
+ assert.deepEqual(await db.one("SELECT count(*) FILTER(WHERE action='delivery.missing_proof')::int errors,count(*) FILTER(WHERE action='delivery.rotate')::int rotations FROM audit_logs"),{errors:1,rotations:2});
 });
 
 for(const mode of ["assigned","picked_up","delivering","cancel"]) test("M04 exception review "+mode,async t=>{
@@ -488,17 +515,14 @@ test("M04 locked delivery code recovers through audited resume",async t=>{
  const {api,db,picked}=await setup(t);
  const o=await picked();
  for(const key of ["x1","x2","x3","x4","x5"])
- await api(runner,o.finish,{deliveryCode:"000000"},400,"POST",key);
- await api(runner,o.finish,{deliveryCode:o.deliveryCode},409);
+ await api(runner,o.finish,{},400,"POST",key);
  await api(runner,o.path+"/exception",{reason:"联系中断"});
  await api(admin,"/admin"+o.path+"/resume",{reason:"已重新联系顾客"});
- const {deliveryCode}=await api(buyer,"/orders/"+o.id+"/delivery-code/rotate",{});
- assert.notEqual(deliveryCode,o.deliveryCode);
- await api(runner,o.finish,{deliveryCode});
+ const proofPhotoUrl = await o.uploadProof();
+ await api(runner,o.finish,{proofPhotoUrl});
  assert.equal((await db.one("SELECT status FROM runner_trips")).status,"completed");
  assert.equal((await db.many("SELECT * FROM settlement_entries WHERE entry_type='runner_payable'")).length,1);
- assert.deepEqual(await db.one("SELECT after_diff->>'codeReset' AS reset FROM audit_logs WHERE action='delivery.resume'"),{reset:"true"});
- assert.equal(await db.one("SELECT 1 FROM idempotency_keys WHERE response_body::text LIKE $1 LIMIT 1",["%"+deliveryCode+"%"]),null);
+ assert.equal((await db.many("SELECT * FROM customer_messages WHERE order_id=$1",[o.id])).length,1);
 });
 
 for (const backend of ["Mock","PG"]) test("M01 two-store HTTP contract "+backend,async t=>{
@@ -532,12 +556,12 @@ for (const backend of ["Mock","PG"]) test("M01 two-store HTTP contract "+backend
  await api(runner,path+"/claim",{});
  const items=(backend==="PG"?await api(runner,path):(await api(runner,orderPath)).task).items;
  assert.equal(items.length,2);
- const code={deliveryCode:created.deliveryCode??(await api(buyer,orderPath)).deliveryCode};
- const finish=(i,status)=>api(runner,path+"/items/"+items[i].itemId+"/complete",code,status);
+ const up = await api(runner, "/uploads/delivery-proof", { taskId: task.taskId, contentType: "image/png", dataBase64: TINY_PNG_B64 });
+ const proof={proofPhotoUrl: up.proofPhotoUrl};
+ const finish=(i,status)=>api(runner,path+"/items/"+items[i].itemId+"/complete",proof,status);
+ const orderNo = created.orderNo ?? (await api(buyer,orderPath)).orderNo;
  for(const [index,m] of stores.entries()){
- const token="mock-merchant-"+m.merchantId;
- const store=(await api(token,"/merchant/orders")).items.find(x=>x.merchantOrderId===m.merchantOrderId);
- await api(runner,path+"/pickup",{merchantOrderId:m.merchantOrderId,pickupCode:store.pickupCode});
+ await api(runner,path+"/pickup",{merchantOrderId:m.merchantOrderId,orderNo});
  if(!index)await finish(0,409);
  }
  assert.equal((await finish(0,200)).status,"delivered");

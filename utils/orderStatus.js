@@ -42,7 +42,7 @@ function progressHint(status) {
 }
 
 function missingOrderCopy() {
-  return { title: "找不到这张单", sub: "本地记录里没有它，回订单列表看看" };
+  return { title: "找不到这张单", sub: "服务端没有这张单，或无权查看，回订单列表看看" };
 }
 
 function emptyListCopy(filter, totalCount) {

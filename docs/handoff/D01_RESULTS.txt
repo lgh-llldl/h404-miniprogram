@@ -1,0 +1,39 @@
+H404 D01 CUSTOMER ORDERS & AFTER-SALES — ACTUAL COMMANDS & RESULTS
+==============================================================================
+Date: 2026-12-27 16:48 UTC+8
+Branch: feat/d01-customer-orders-aftersales (local only)
+Baseline: feat/c08-launch-acceptance / checkpoint/c02-c08-complete 5567f09feea4f06b8e2a42fcc06d1cb4225532c9
+Environment: Grok Bot cloud computer (Linux), Node v24.24.0, temporary PostgreSQL 17.12 on 127.0.0.1:55519, ssl=on, SCRAM-SHA-256, non-superuser d01_test
+PROD_LOCKED: ACTIVE
+GitHub push: NOT PUSHED
+Launched / published / charged: NO
+
+Checkpoint (Part 1):
+  annotated tag: checkpoint/c02-c08-complete -> 5567f09feea4f06b8e2a42fcc06d1cb4225532c9
+  bundle: /workspace/h404/checkpoints/h404-c02-c08-complete.bundle
+  git bundle verify: OK (63 refs, complete history)
+
+Setup:
+  git switch -c feat/d01-customer-orders-aftersales 5567f09
+  initdb + pg_ctl: temporary cluster /tmp/h404-d01-pg-L2CERW, port 55519
+  databases: h404_pgtest_d01, h404_pgtest_c08, h404_pgtest_b031, h404_pgtest_c02, h404_pgtest_c04, h404_pgtest_c07
+
+D01 TESTS:
+  CMD: H404_PG_TEST_DATABASE_URL=.../h404_pgtest_d01 H404_DB_MODE=postgres node --test backend/b-integration/d01-customer-orders.test.js
+  RESULT: 5 pass, 0 fail, 0 skipped
+
+FULL REGRESSION:
+  backend/db npm test (h404_pgtest_c08): 294 pass, 0 fail
+  check:sql: PASS (0001..0023)
+  check:contracts: PASS
+  mock npm test: PASS
+  membership.test.js: PASS
+  workbench tests: 13 pass
+  b-notify core: 33 pass; printer: 9 pass; c04: 11 pass
+  first-order (b031): 4 pass
+  c02-integrated: 5 pass
+  c04-notify: 5 pass
+  c07-ux-ops: 11 pass
+  d01-customer-orders: 5 pass
+
+Cleanup: temporary PG cluster stopped and removed; no stray postgres.

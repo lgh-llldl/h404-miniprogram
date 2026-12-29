@@ -462,7 +462,31 @@ page {
   overflow: hidden;
   border-radius: 28rpx;
 }
-.v2-ad image { width: 100%; height: 100%; display: block; }
+.v2-ad swiper { height: 322rpx; }
+.v2-ad .strip { position: relative; height: 161rpx; overflow: hidden; color: #9a2109; background: #ffca14; }
+.v2-ad .shop { color: #a90947; background: #ffacca; }
+.v2-ad image { position: absolute; right: -62rpx; width: 806rpx; height: 100%; }
+.v2-ad .shop image { right: 0; width: 320rpx; }
+.v2-ad .wash { position: absolute; width: 100%; height: 100%; background: linear-gradient(104deg,#ffe59a 0%,#ffc321 48%,#ffc321 54%,rgba(255,195,33,0) 65%); }
+.v2-ad .shop .wash { background: linear-gradient(104deg,#ffe0ce 0%,#ffac99 52%,#ffac99 59%,rgba(255,172,153,0) 69%); }
+.v2-ad .ad-tag { position: relative; display: inline-block; margin: 20rpx 0 0 32rpx; border-radius: 24rpx; padding: 0 16rpx; font: bold 23rpx/38rpx sans-serif; background: #ad2408; color: white; }
+.v2-ad .shop .ad-tag { background: #a90947; }
+.v2-ad .product { position: relative; margin-left: 30rpx; font: 900 62rpx/84rpx sans-serif; letter-spacing: -3rpx; }
+/* Only the active pair animates. Base styles remain fully visible without animation. */
+.v2-ad .enter .product { animation: ad-rise 440ms ease-out; }
+.v2-ad .enter.shop .product { animation-duration: 540ms; }
+.v2-ad .enter image { animation: ad-serve 680ms ease-out; }
+@keyframes ad-rise {
+  from { transform: translateY(9rpx); opacity: .72; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes ad-serve {
+  from { transform: scale(1.035); }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v2-ad .enter .product, .v2-ad .enter image { animation: none; }
+}
 .v2-dismiss {
   position: absolute;
   top: 0;
@@ -521,3 +545,5 @@ page {
 
 .member-heading { display: flex; align-items: center; justify-content: space-between; gap: 6rpx; }
 .vip-link { flex: none; font-size: 22rpx; color: #81521f; font-weight: 700; background: #ffedce; border-radius: 22rpx; padding: 4rpx 14rpx; }
+
+.mail{background:transparent url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3MiA3MiIgZmlsbD0id2hpdGUiIHN0cm9rZT0iI2RkMTAxZSIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHJlY3QgeD0iNyIgeT0iMTQiIHdpZHRoPSI1OCIgaGVpZ2h0PSI0NCIgcng9IjEwIiBmaWxsPSIjZmYzODQxIi8+PHBhdGggc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSI1IiBkPSJNMTUgMjRsMjEgMTYgMjEtMTYiLz48L3N2Zz4=") center/contain no-repeat}

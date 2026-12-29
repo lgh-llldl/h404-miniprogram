@@ -1,0 +1,50 @@
+H404 D05 VERIFICATION RESULTS
+Date: 2026-12-27 17:55 (UTC+8)
+Branch: feat/d05-compliance-review-pages
+Base: feat/d04-runner-cap-payout (ed3b833fd86188864d31b14cb7976875c3cbced4)
+Remote push: NONE (local only)
+SQL migrations 0001-0024: UNCHANGED, none added
+Protected files (data/menu.js, data/vip-config.js, AGENTS.md, docs/DEVELOPMENT_STANDARD.md): UNCHANGED
+Operator entity / credit code / ICP / food license / service contact / hours / complaint channel: ALL placeholders "待正式主体资质备案信息填入" (nothing fabricated)
+"正式条款待确认": removed from customer code (utils/vip.js agreement modal replaced by full agreement page)
+PROD_LOCKED: ACTIVE (live payment / public network disabled)
+
+Environment:
+  Grok Bot cloud computer, Node v24.24.0
+  temporary PostgreSQL 17.12 at 127.0.0.1:33855 (/tmp/h404-d05-pg-4fDDGo)
+  SCRAM-SHA-256 non-superuser d05_test
+
+SUITES:
+- check:sql (real local PG 17.12, 0001-0024): PASS
+- check:contracts (openapi.yaml + schemas + samples): PASS
+- backend/db npm test (real local PG 17.12): 294/294 PASS
+- backend/mock contract + membership: PASS
+- backend/workbench/tests/*.test.js: 15/15 PASS
+- backend/b-notify/tests/*.test.js: 53/53 PASS
+- backend/b-integration/d05-compliance-review-pages.test.js (simulated miniprogram runtime): 7/7 PASS
+- backend/b-integration/d04-runner-cap-payout.test.js: 8/8 PASS
+- backend/b-integration/d03-admin-workbench.test.js: 7/8 (D03-8 FAIL)
+- backend/b-integration/d02-auth-session-env.test.js: 5/6 (D02.6 FAIL)
+- backend/b-integration/d01-customer-orders.test.js: 5/5 PASS
+- backend/b-integration/c07-ux-ops.test.js: 11/11 PASS
+- backend/b-integration/c04-notify.test.js: 5/5 PASS
+- backend/b-integration/c02-integrated.test.js: 5/5 PASS
+- backend/b-integration/first-order.test.js: 4/4 PASS
+- scripts/vip.js, scripts/cart-checkout.js: PASS
+NODE:TEST TOTAL: 419/421 PASS, 2 FAIL
+
+D02.6 / D03-8 failure cause (pre-existing, not introduced by D05):
+  Both integrity checks diff backend/db/migrations against feat/d01-customer-orders-aftersales
+  or feat/d02-auth-session-env and require no difference. D04 added 0024_runner_multi_trip_policy.sql,
+  so they fail on the D04 branch already. Verified: only difference vs D01 base is the ADDED 0024;
+  0001-0023 content unchanged; no migration difference vs D04 base ed3b833.
+  D05 did not modify migrations or the D02/D03 suites.
+
+UNVERIFIED (未验证):
+- WeChat DevTools rendering/navigation of the new pages
+- iOS / Android real device display
+- Official WeChat miniprogram review submission and result
+- Real operator entity qualification / filing entry and review
+- Legal confirmation of membership agreement terms
+- Real cloud, TLS, production API URL (D06)
+- Live payment / refund settlement

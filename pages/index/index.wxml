@@ -66,9 +66,9 @@
         <image class="crown-icon" src="/assets/home/v2/crown.png" mode="aspectFit" />
         <text>会员</text>
       </view>
-      <view class="feature" hover-class="pressed" bindtap="goPackaging" aria-role="button">
-        <image class="pack-icon" src="/assets/home/v2/pack.png" mode="aspectFit" />
-        <text>定制包装</text>
+      <view class="feature" hover-class="pressed" bindtap="goInbox" aria-role="button">
+        <view class="pack-icon mail"></view>
+        <text>消息</text>
       </view>
       <view class="feature" hover-class="pressed" bindtap="goWed" aria-role="button">
         <image class="wed-icon" src="/assets/home/v2/wed.png" mode="aspectFit" />
@@ -82,8 +82,17 @@
     </view>
 
     <view class="v2-ad" wx:if="{{ad}}">
-      <image src="{{ad.src}}" mode="widthFix" binderror="hideAd" aria-label="{{ad.label}}" />
-      <view class="v2-dismiss" catchtap="hideAd" aria-role="button" aria-label="关闭风味酱预览"><text>×</text></view>
+      <swiper autoplay="{{adPlaying}}" circular interval="4600" duration="420" bindchange="onAdChange">
+        <swiper-item wx:for="{{ad.pairs}}" wx:for-item="slide" wx:key="key" wx:for-index="pair">
+          <view wx:for="{{slide.rows}}" wx:key="id" class="strip {{item.kind}} {{adPlaying && adIndex===pair?'enter':''}}" data-pair="{{pair}}" data-row="{{index}}" bindtap="openAd" aria-role="button" aria-label="{{item.tag}}，{{item.label}}，查看商品">
+            <image src="{{item.src}}" mode="aspectFill" binderror="hideAd" />
+            <view class="wash"></view>
+            <view class="ad-tag">{{item.tag}}　›</view>
+            <view class="product">{{item.title}}</view>
+          </view>
+        </swiper-item>
+      </swiper>
+      <view class="v2-dismiss" catchtap="hideAd" aria-role="button" aria-label="关闭商品广告"><text>×</text></view>
     </view>
 
     <view class="member" bindtap="goProfile">
@@ -98,7 +107,7 @@
             <view class="stat" hover-class="dim" catchtap="goAddress">床位 <text>{{bedShort}}</text></view>
             <view class="stat" hover-class="dim" catchtap="goCoupons">卡券 <text>{{couponText}}</text></view>
             <view class="stat" hover-class="dim" catchtap="reorderOrOrders">订单 <text>{{orderShort}}</text></view>
-            <view class="stat" hover-class="dim" catchtap="goMember">取餐码</view>
+            <view class="stat" hover-class="dim" catchtap="goMember">床位码</view>
             <view class="stat" hover-class="dim" catchtap="showRechargeOptions">充值</view>
           </view>
         </view>

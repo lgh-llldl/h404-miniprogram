@@ -236,11 +236,11 @@ const homeBlob = homeWxml + "\n" + homeWxss + "\n" + homeJs;
 assert.ok(!/肯德基|KFC|kfc|Colonel|桑德斯|肯悦|肯律/.test(homeBlob));
 assert.ok(homeWxml.indexOf("热食直达") > 0);
 assert.ok(homeWxml.indexOf("当面交") > 0);
-assert.ok(homeWxml.indexOf("取餐码") > 0);
+assert.ok(homeWxml.indexOf("床位码") > 0);
 assert.ok(homeWxml.indexOf("小卖部") > 0);
 assert.ok(!homeWxml.includes("产品广告"));
 assert.ok(homeWxml.indexOf("群聊") > 0);
-assert.ok(homeWxml.includes('catchtap="goMember">取餐码'));
+assert.ok(homeWxml.includes('catchtap="goMember">床位码'));
 assert.ok(homeWxml.includes('catchtap="showRechargeOptions">充值'));
 const sections = ["hero", "promo", "fulfill", "features", "member"];
 const offsets = sections.map((name) => homeWxml.indexOf('<view class="' + name + '"'));
@@ -288,8 +288,9 @@ assert.ok(!/<swiper/.test(rootOpen), "page root is not a swiper");
 assert.ok(!/<scroll-view/.test(rootOpen), "page root is not a scroll-view");
 assert.ok(!/ui-hero/.test(rootOpen), "page root is not ui-hero");
 assert.match(promo, /^<view class="promo">\s*<view class="promo-clip">\s*<swiper class="promo-carousel"[^>]*>\s*<swiper-item wx:for="{{slides}}" wx:for-item="slide" wx:key="key">\s*<view class="promo-slide"/);
-assert.deepStrictEqual(homeWxml.match(/<\/?swiper(?:-item)?(?=[\s>])/g), ["<swiper", "<swiper-item", "</swiper-item", "</swiper"]);
-assert.doesNotMatch(homeWxml.replace(promo, ""), /<\/?swiper\b/);
+const lowerAd = homeWxml.slice(homeWxml.indexOf('<view class="v2-ad"'),homeWxml.indexOf('<view class="member"'));
+for (const section of [promo, lowerAd]) assert.deepStrictEqual(section.match(/<\/?swiper(?:-item)?(?=[\s>])/g), ["<swiper", "<swiper-item", "</swiper-item", "</swiper"]);
+assert.doesNotMatch(homeWxml.replace(promo, "").replace(lowerAd, ""), /<\/?swiper\b/);
 assert.doesNotMatch(promo, /v2-(character|stage|hands|ad)|class="(?:entry|feature|member)"/);
 assert.match(promo, /current="{{promoIndex}}" duration="{{transitionMs}}"/);
 assert.match(promo, /easing-function="easeInOutCubic" indicator-dots="{{false}}" circular="{{true}}" autoplay="{{false}}"/);
@@ -328,14 +329,14 @@ assert.strictEqual(appJson.style, "v2");
 assert.strictEqual(appJson.tabBar.custom, true);
 assert.deepStrictEqual(appJson.tabBar.list.map((item) => item.pagePath), [
   "pages/index/index",
-  "pages/forum/forum",
+  "pages/inbox/index",
   "pages/play/play",
   "pages/orders/orders",
   "pages/profile/profile"
 ]);
 [
   ["pages/index/index.js", "selected: 0"],
-  ["pages/forum/forum.js", "selected: 1"],
+  ["pages/inbox/page.js", "selected: 1"],
   ["pages/play/play.js", "selected: 2"],
   ["pages/orders/orders.js", "selected: 3"],
   ["pages/profile/profile.js", "selected: 4"]
@@ -345,11 +346,11 @@ assert.deepStrictEqual(appJson.tabBar.list.map((item) => item.pagePath), [
   assert.ok(src.includes(needle), rel);
 });
 const tabWxml = read("custom-tab-bar/index.wxml");
-["/pages/index/index", "/pages/forum/forum", "/pages/play/play", "/pages/orders/orders", "/pages/profile/profile"].forEach((p) => {
+["/pages/index/index", "/pages/inbox/index", "/pages/play/play", "/pages/orders/orders", "/pages/profile/profile"].forEach((p) => {
   assert.ok(tabWxml.includes(p), p);
 });
 assert.ok(tabWxml.includes("switchTab"));
-const tabLabels = ["首页", "公告", "抽奖", "订单", "我的"];
+const tabLabels = ["首页", "信息", "抽奖", "订单", "我的"];
 assert.deepStrictEqual(appJson.tabBar.list.map(t => t.text), tabLabels);
 assert.deepStrictEqual([...tabWxml.matchAll(/class="label">([^<]+)/g)].map(m => m[1]), tabLabels);
 assert.ok(tabWxml.includes('class="icon house"'));
@@ -358,7 +359,7 @@ assert.match(tabCss, /\.house \{ -webkit-mask-image: url\("data:image\/png;base6
 assert.match(tabCss, /\.i1 \{ -webkit-mask-image: url\("data:image\/png;base64,/);
 assert.ok(tabWxml.includes('/assets/home/v2/gift.png'));
 
-assert.ok(appJson.pages.includes("pages/forum/forum"));
+assert.ok(appJson.subPackages.some(pkg=>pkg.root==="pages/forum" && pkg.pages.includes("forum")));
 const forum = read("pages/forum/forum.js");
 assert.ok(forum.includes("论坛即将开放"));
 assert.ok(read("pages/forum/forum.wxml").includes('bindtap="comingSoon"'));
@@ -381,8 +382,8 @@ assert.ok(read("pages/member/member.wxml").includes('open-type="share"'));
   assert.strictEqual((read(rel).match(/<button/g) || []).length, 0, rel);
 });
 const profileMarkup = read("pages/profile/profile.wxml");
-assert.strictEqual((profileMarkup.match(/<button/g) || []).length, 1);
-assert.ok(profileMarkup.includes('open-type="contact"'));
+assert.strictEqual((profileMarkup.match(/<button/g) || []).length, 0);
+assert.ok(profileMarkup.includes('bindtap="goSupport"'));
 const theme = require("../utils/theme");
 const tokenWxss = fs.readFileSync(require("path").join(__dirname, "../styles/tokens.wxss"), "utf8");
 const patternWxss = fs.readFileSync(require("path").join(__dirname, "../styles/patterns.wxss"), "utf8");
@@ -403,8 +404,8 @@ assert.ok(appWxss.indexOf(".btn-order") >= 0);
 assert.ok(appWxss.indexOf(".promo-dark") >= 0);
 const slots = theme.homeSlots();
 assert.strictEqual(slots.swipe, false);
-["热食直达","小卖部","取餐码"].forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
-["群聊","会员","定制包装","星期三"].forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
+["热食直达","小卖部","床位码"].forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
+["群聊","会员","消息","星期三"].forEach((label) => assert.ok(homeWxml.indexOf(label) > 0, label));
 assert.strictEqual(slots.promoKicker, "本周推荐");
 assert.strictEqual(slots.promoTitle, "酱香脆脆鸡");
 assert.ok(!promo.includes('<view class="promo-label">' + slots.promoKicker + '</view>'));

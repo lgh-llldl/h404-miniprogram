@@ -123,7 +123,7 @@ function merchantService({ settle, db, id, insertOutbox, beginIdempotency, finis
     if (next === "accepted") event.dedupeKey = `merchant.accepted:${m.id}:${row.version}:print`;
     if (next === "rejected") event.data.reason = "merchant_rejected";
     await record(tx, event, actor, m.kitchen_status, next, reason || (auto ? "auto" : "manual"));
-    if (next === "accepted")
+    if (next === "accepted" && row.channel === "hot_food")
       await insertOutbox(tx, {
         ...event,
         eventType: "print.requested",

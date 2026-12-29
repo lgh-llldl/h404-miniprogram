@@ -1,9 +1,11 @@
 "use strict";
+const displayFields = require("./lib/display").fields;
 
 const http = require("http");
 const crypto = require("crypto");
 const { URL } = require("url");
 const { loadCatalog } = require("./lib/catalog");
+const { PHOTO_ID_RE, makePhotoId, validateProofUpload, extractProofPhotoUrl } = require("./lib/proof");
 
 const PORT = Number(process.env.H404_MOCK_PORT || 18080);
 const HOST = process.env.H404_MOCK_HOST || "127.0.0.1";
@@ -47,7 +49,7 @@ function clone(value) {
 
 function createState() {
   const catalog = loadCatalog();
-  const merchants = {};
+  const merchants = Object.create(null);
   Object.keys(catalog.merchants).forEach((merchantId) => {
     merchants[merchantId] = Object.assign({
       businessStatus: "open",
@@ -60,6 +62,7 @@ function createState() {
     merchants,
     quotes: new Map(),
     orders: new Map(),
+    dailyCounters: new Map(),
     merchantOrders: new Map(),
     payments: new Map(),
     membershipPurchases: new Map(),
@@ -68,6 +71,8 @@ function createState() {
     tasks: new Map(),
     trips: new Map(),
     refunds: new Map(),
+    deliveryProofs: new Map(),
+    customerMessages: new Map(),
     events: [],
     idempotency: new Map(),
     sseClients: new Set(),
@@ -99,7 +104,14 @@ function send(res, status, body) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", (chunk) => chunks.push(chunk));
+    let bytes = 0;
+    req.on("data", chunk => {
+      bytes += chunk.length;
+      if (bytes > 7 * 1024 * 1024) {
+        chunks.length = 0;
+        reject(Error("PAYLOAD_TOO_LARGE"));
+      } else chunks.push(chunk);
+    });
     req.on("end", () => {
       if (!chunks.length) return resolve({});
       try {
@@ -173,7 +185,7 @@ function emit(event) {
 // Mock writes run synchronously. Stage the outbox until auto-accept and all other writes succeed.
 function transaction(fn) {
   const before = {};
-  for (const key of ["quotes", "orders", "payments", "memberships", "membershipPurchases",
+  for (const key of ["dailyCounters", "quotes", "orders", "payments", "memberships", "membershipPurchases",
     "entitlements", "merchantOrders", "tasks", "trips", "refunds"]) before[key] = state[key];
   Object.assign(state, structuredClone(before));
   state.staged = [];
@@ -226,6 +238,7 @@ function publicOrder(order, auth) {
   const task = [...state.tasks.values()].find((row) => row.orderId === order.orderId && row.status !== "cancelled");
   const view = {
     orderId: order.orderId,
+    ...displayFields(order),
     orderNo: order.orderNo,
     channel: order.channel,
     paymentStatus: order.paymentStatus,
@@ -252,11 +265,10 @@ function publicOrder(order, auth) {
         : undefined
     })),
     deliveryTaskId: task ? task.taskId : null,
-    deliveryStatus: task ? task.status : null
+    deliveryStatus: task ? task.status : null,
+    deliveryProofUrl: order.deliveryProofUrl || null,
+    deliveryProofUploadedAt: order.deliveryProofUploadedAt || null
   };
-  if (auth && auth.role === "customer" && auth.userId === order.customerId && order.paymentStatus === "paid") {
-    view.deliveryCode = order.deliveryCode;
-  }
   if (auth?.role === "admin") view.address = order.addressSnapshot;
   if (auth && auth.role === "runner" && task && task.runnerId === auth.runnerId) {
     const { buildingHint, roomNo, bedLabel } = order.addressSnapshot;
@@ -340,7 +352,7 @@ function acceptMerchantOrder(row, method, actorId, requestId) {
       ruleVersion: row.acceptRuleVersion
     }
   });
-  emit({
+  if (row.channel === "hot_food") emit({
     eventId: id("evt"),
     eventType: "print.requested",
     aggregateType: "merchant_order",
@@ -372,7 +384,7 @@ function releasePaidOrder(order, payment, requestId) {
   order.paymentStatus = "paid";
   order.fulfillmentStatus = "paid";
   order.paidAt = payment.paidAt;
-  order.deliveryCode = String(crypto.randomInt(100000, 1000000));
+  order.deliveryCode = String(crypto.randomInt(1000, 10000));
   order.version += 1;
 
   const byMerchant = new Map();
@@ -454,7 +466,8 @@ function listRunnerTrips(runnerId) {
   for (const { tripId, runnerId: owner, taskId, orderId, status, items } of state.tasks.values()) {
     const trip = trips.get(tripId);
     if (!trip || owner !== runnerId || status === "cancelled") continue;
-    const task = { taskId, orderId, status, pickedStores: [], pendingStores: [] };
+    const orderNo = state.orders.get(orderId)?.orderNo || null;
+    const task = { ...displayFields(state.orders.get(orderId)), taskId, orderId, orderNo, status, pickedStores: [], pendingStores: [] };
     for (const { itemId, merchantOrderId, pickupStatus } of items) {
       if (!["picked_up", "pending"].includes(pickupStatus)) continue;
       const { merchantId } = state.merchantOrders.get(merchantOrderId);
@@ -486,6 +499,19 @@ function claimTasks(auth, taskIds, tripId, requestId) {
     return { status: 409, body: envelope("DELIVERY_ALREADY_CLAIMED", "该配送任务已被接走", null, requestId) };
   }
   let trip = tripId ? state.trips.get(tripId) : null;
+  // D04 default: auto-attach same-channel open trip when tripId omitted (single_active_trip).
+  if (!trip && !tripId) {
+    for (const candidate of state.trips.values()) {
+      if (
+        candidate.runnerId === auth.runnerId &&
+        candidate.channel === channel &&
+        candidate.status === "open"
+      ) {
+        trip = candidate;
+        break;
+      }
+    }
+  }
   if (trip) {
     if (trip.runnerId !== auth.runnerId) {
       return { status: 403, body: envelope("FORBIDDEN", "不能操作他人行程", null, requestId) };
@@ -557,12 +583,54 @@ function withClaimLock(fn) {
   return run;
 }
 
-async function handle(req, res) {
+async function handle(req, res, reviewGate) {
   const requestId = requestIdOf(req);
   const url = new URL(req.url, "http://" + (req.headers.host || "127.0.0.1"));
   const path = url.pathname;
   const method = req.method || "GET";
   const persistence = req.socket.server.h404Persistence;
+
+  const proofGetMatch = path.match(/^\/api\/v1\/delivery-proofs\/([^/]+)$/);
+  if (method === "GET" && proofGetMatch) {
+    const photoId = proofGetMatch[1];
+    if (!PHOTO_ID_RE.test(photoId)) {
+      return send(res, 404, envelope("NOT_FOUND", "送达凭证照片不存在", null, requestId));
+    }
+    if (persistence) req.pgAuth = await persistence.authenticate(/^Bearer (.+)$/.exec(req.headers.authorization)?.[1]);
+    const viewer = parseAuth(req);
+    if (!viewer) return send(res,401,envelope("UNAUTHORIZED","未登录",null,requestId));
+    if (persistence) {
+      try {
+        const proof = await persistence.getDeliveryProof(photoId, viewer);
+        res.writeHead(200, {
+          "Content-Type": proof.contentType,
+          "Content-Length": proof.buffer.length,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff"
+        });
+        return res.end(proof.buffer);
+      } catch (err) {
+        if (persistenceFailure(res, requestId, err)) return;
+        throw err;
+      }
+    }
+    const proof = state.deliveryProofs.get(photoId);
+    const order = proof && state.orders.get(proof.orderId);
+    const task = proof && state.tasks.get(proof.taskId);
+    const owns = viewer.role === "customer" && order?.customerId === viewer.userId && order.deliveryProofUrl === path;
+    const active = viewer.role === "runner" && task?.runnerId === viewer.runnerId &&
+      proof?.runnerId === viewer.runnerId && !["cancelled","delivered"].includes(task.status);
+    if (!proof || !(owns || active)) {
+      return send(res, 404, envelope("NOT_FOUND", "送达凭证照片不存在", null, requestId));
+    }
+    res.writeHead(200, {
+      "Content-Type": proof.contentType,
+      "Content-Length": proof.buffer.length,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff"
+    });
+    return res.end(proof.buffer);
+  }
 
   if (method === "GET" && path === "/api/v1/health") {
     return send(res, 200, envelope("OK", "成功", { status: "ok", mock: true }, requestId));
@@ -608,6 +676,24 @@ async function handle(req, res) {
       }
     }
   }
+  const threads=require("./lib/threads");
+  const threadRoute=threads.route(method,path);
+  if (threadRoute) {
+    const a=requireAuth(req,res,requestId,["customer","merchant","runner","admin"]);
+    if(!a)return;
+    try {
+      require("../db/runtime").simulationOnly();
+      if ((process.env.H404_WECHAT_LOGIN_MODE||"mock")!=="mock")
+        return send(res,503,envelope("REVIEW_UNAVAILABLE","审核暂不可用",null,requestId));
+      const r={...threadRoute,reviewGate,body,query:url.searchParams,key:req.headers["idempotency-key"]};
+      const token=/^Bearer (.+)$/.exec(req.headers.authorization)?.[1];
+      const data=persistence?await persistence.orderThreads(a,r,token):await threads.memory(state,a,r);
+      return send(res,200,envelope("OK","成功",data,requestId));
+    } catch(err) {
+      if(persistenceFailure(res,requestId,err))return;
+      throw err;
+    }
+  }
   if (method === "POST" && path.endsWith("/pay")) {
     try {
       require("../db/payment").guard(body || {}, req.headers["x-client-context"]);
@@ -620,6 +706,7 @@ async function handle(req, res) {
     if (!body.code) return send(res, 400, envelope("VALIDATION_ERROR", "缺少 code", null, requestId));
     return send(res, 200, envelope("OK", "成功", {
       token: "mock-customer-usr_customer_demo",
+      expiresAt: new Date(Date.now() + 8 * 3600000).toISOString(),
       role: "customer",
       userId: "usr_customer_demo",
       addressId: "addr_demo_001",
@@ -627,10 +714,50 @@ async function handle(req, res) {
     }, requestId));
   }
 
+  if (!persistence && method === "GET" && path === "/api/v1/auth/me") {
+    const auth = requireAuth(req, res, requestId);
+    if (!auth) return;
+    return send(res, 200, envelope("OK", "成功", auth, requestId));
+  }
+
+
+  if (!persistence && method === "POST" && path === "/api/v1/auth/workbench/login") {
+    // 账号名称 + 密码登录。密码只与内存中的 scrypt 加盐哈希比对，响应不包含密码。
+    const passwords = require("../db/workbench_password");
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return send(res, 400, envelope("VALIDATION_ERROR", "需要 JSON 对象", null, requestId));
+    }
+    if (typeof body.username !== "string" || typeof body.password !== "string" || !body.username.trim() || !body.password) {
+      return send(res, 400, envelope("VALIDATION_ERROR", "请输入账号名称和密码", null, requestId));
+    }
+    const account = req.socket.server.allowFixtures ? passwords.verifyCredentials(body.username, body.password) : null;
+    if (!account) {
+      return send(res, 401, envelope("UNAUTHORIZED", "账号名称或密码错误", null, requestId));
+    }
+    const { role, actorId } = account;
+    const known = role === "merchant" ? !!state.merchants[actorId]
+      : role === "runner" ? (actorId === "run_demo_001" || actorId === "run_demo_002")
+      : role === "admin" && actorId === "adm_demo";
+    if (!known) return send(res, 403, envelope("FORBIDDEN", "工作台身份未授权", null, requestId));
+    const expiresAt = new Date(Date.now() + passwords.REMEMBERED_SESSION_SECONDS * 1000).toISOString();
+    return send(res, 200, envelope("OK", "成功", {
+      token: "mock-" + role + "-" + actorId,
+      role,
+      actorId,
+      merchantId: role === "merchant" ? actorId : undefined,
+      username: account.username,
+      displayName: account.displayName,
+      sessionExpiresAt: expiresAt,
+      expiresIn: passwords.REMEMBERED_SESSION_SECONDS,
+      remembered: true,
+      mock: true
+    }, requestId));
+  }
+
   if (!persistence && method === "POST" && path === "/api/v1/auth/workbench") {
     const role = body.role;
     const actorId = body.actorId;
-    if (role === "merchant" && state.merchants[actorId]) {
+    if (role === "merchant" && typeof actorId === "string" && state.merchants[actorId]) {
       return send(res, 200, envelope("OK", "成功", { token: "mock-merchant-" + actorId, role, actorId, mock: true }, requestId));
     }
     if (role === "runner" && (actorId === "run_demo_001" || actorId === "run_demo_002")) {
@@ -777,13 +904,13 @@ async function handle(req, res) {
     if (auth.role === "merchant") {
       const mine = [...state.merchantOrders.values()].find((row) => row.orderId === order.orderId && row.merchantId === auth.merchantId);
       if (!mine) return send(res, 403, envelope("FORBIDDEN", "不能查看其他商家订单", null, requestId));
-      return send(res, 200, envelope("OK", "成功", mine, requestId));
+      return send(res, 200, envelope("OK", "成功", { ...mine, ...displayFields(order), orderNo: order.orderNo }, requestId));
     }
     if (auth.role === "runner") {
       const task = [...state.tasks.values()].find(x => x.orderId === order.orderId && x.runnerId === auth.runnerId);
       if (!task) return send(res, 403, envelope("FORBIDDEN", "未领取该任务", null, requestId));
       const { merchantOrders, address } = publicOrder(order, auth);
-      return send(res, 200, envelope("OK", "成功", { task, merchantOrders, address }, requestId));
+      return send(res, 200, envelope("OK", "成功", { task, ...displayFields(order), orderNo: order.orderNo, merchantOrders, address }, requestId));
     }
     return send(res, 200, envelope("OK", "成功", publicOrder(order, auth), requestId));
   }
@@ -796,6 +923,8 @@ async function handle(req, res) {
       .map((row) => ({
         merchantOrderId: row.merchantOrderId,
         orderId: row.orderId,
+        ...displayFields(state.orders.get(row.orderId)),
+        orderNo: state.orders.get(row.orderId)?.orderNo || null,
         kitchenStatus: row.kitchenStatus,
         pickupCode: row.pickupCode,
         acceptMode: row.acceptMode,
@@ -892,6 +1021,8 @@ async function handle(req, res) {
       .map((task) => ({
         taskId: task.taskId,
         orderId: task.orderId,
+        ...displayFields(state.orders.get(task.orderId)),
+        orderNo: state.orders.get(task.orderId)?.orderNo || null,
         channel: task.channel,
         campusId: task.campusId,
         merchantCount: task.merchantCount,
@@ -931,7 +1062,68 @@ async function handle(req, res) {
     return send(res, result.status, result.body);
   }
 
-  const pickupMatch = path.match(/^\/api\/v1\/deliveries\/([^/]+)\/pickup$/);
+  const proofUploadItemMatch = path.match(/^\/api\/v1\/(?:deliveries|delivery-tasks)\/([^/]+)\/items\/([^/]+)\/proof-photo$/);
+  if (method === "POST" && (path === "/api/v1/uploads/delivery-proof" || proofUploadItemMatch)) {
+    const auth = requireAuth(req, res, requestId, ["runner"]);
+    if (!auth) return;
+    const taskId = proofUploadItemMatch ? proofUploadItemMatch[1] : (typeof body.taskId === "string" ? body.taskId.trim() : "");
+    if (!taskId) return send(res, 400, envelope("VALIDATION_ERROR", "缺少配送任务 ID", null, requestId));
+    const task = state.tasks.get(taskId);
+    if (!task) return send(res, 404, envelope("NOT_FOUND", "配送任务不存在", null, requestId));
+    if (task.runnerId !== auth.runnerId) return send(res, 403, envelope("FORBIDDEN", "无权上传该任务的送达凭证", null, requestId));
+    if (["cancelled", "delivered"].includes(task.status)) {
+      return send(res, 409, envelope("ORDER_STATE_CONFLICT", "当前任务状态不可上传送达凭证", null, requestId));
+    }
+    const parsed = await validateProofUpload(body);
+    if (parsed.error) return send(res, 400, envelope("VALIDATION_ERROR", parsed.error, null, requestId));
+    const prior = [...state.deliveryProofs.values()].filter(p => p.taskId === taskId && p.runnerId === auth.runnerId);
+    const duplicate = prior.find(p => p.buffer.equals(parsed.buffer));
+    if (!duplicate && prior.length >= 10)
+      return send(res, 429, envelope("RATE_LIMITED", "凭证数量已达上限，请联系管理员", null, requestId));
+    const photoId = duplicate?.photoId || makePhotoId();
+    state.deliveryProofs.set(photoId, {
+      photoId,
+      taskId: task.taskId,
+      orderId: task.orderId,
+      runnerId: auth.runnerId,
+      contentType: parsed.contentType,
+      byteSize: parsed.byteSize,
+      buffer: parsed.buffer,
+      createdAt: nowIso()
+    });
+    return send(res, 200, envelope("OK", "成功", {
+      photoId,
+      proofPhotoUrl: "/api/v1/delivery-proofs/" + photoId,
+      contentType: parsed.contentType,
+      byteSize: parsed.byteSize
+    }, requestId));
+  }
+
+  if (method === "GET" && path === "/api/v1/messages") {
+    const auth = requireAuth(req, res, requestId, ["customer"]);
+    if (!auth) return;
+    const items = [...state.customerMessages.values()]
+      .filter((m) => m.customerId === auth.userId)
+      .sort((a, b) => (b.createdAt.localeCompare(a.createdAt)) || b.messageId.localeCompare(a.messageId))
+      .map(({ customerId, ...view }) => ({ ...view, ...displayFields(state.orders.get(view.orderId)) }));
+    const unreadCount = items.reduce((sum, m) => sum + (m.readAt ? 0 : 1), 0);
+    return send(res, 200, envelope("OK", "成功", { items, unreadCount }, requestId));
+  }
+
+  const msgReadMatch = path.match(/^\/api\/v1\/messages\/([^/]+)\/read$/);
+  if (method === "POST" && msgReadMatch) {
+    const auth = requireAuth(req, res, requestId, ["customer"]);
+    if (!auth) return;
+    const msg = state.customerMessages.get(msgReadMatch[1]);
+    if (!msg) return send(res, 404, envelope("NOT_FOUND", "消息不存在", null, requestId));
+    if (msg.customerId !== auth.userId) return send(res, 403, envelope("FORBIDDEN", "无权操作其他顾客的消息", null, requestId));
+    if (!msg.readAt) msg.readAt = nowIso();
+    const unreadCount = [...state.customerMessages.values()]
+      .filter((m) => m.customerId === auth.userId && !m.readAt).length;
+    return send(res, 200, envelope("OK", "成功", { messageId: msg.messageId, readAt: msg.readAt, unreadCount }, requestId));
+  }
+
+  const pickupMatch = path.match(/^\/api\/v1\/(?:deliveries|delivery-tasks)\/([^/]+)(?:\/items\/([^/]+))?\/pickup$/);
   if (method === "POST" && pickupMatch) {
     const auth = requireAuth(req, res, requestId, ["runner"]);
     if (!auth) return;
@@ -940,10 +1132,13 @@ async function handle(req, res) {
       if (!task) return { status: 404, body: envelope("NOT_FOUND", "任务不存在", null, requestId) };
       if (task.status === "cancelled") return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "已取消", null, requestId) };
       if (task.runnerId !== auth.runnerId) return { status: 403, body: envelope("FORBIDDEN", "不是本人任务", null, requestId) };
-      const item = task.items.find((row) => row.merchantOrderId === body.merchantOrderId);
+      const order = state.orders.get(task.orderId);
+      const itemIdFilter = pickupMatch[2] || null;
+      const item = task.items.find((row) => row.merchantOrderId === body.merchantOrderId && (!itemIdFilter || row.itemId === itemIdFilter));
       const merchantOrder = state.merchantOrders.get(body.merchantOrderId);
-      if (!item || !merchantOrder || merchantOrder.pickupCode !== body.pickupCode) {
-        return { status: 400, body: envelope("VALIDATION_ERROR", "取餐码无效", null, requestId) };
+      const orderNo = typeof body.orderNo === "string" ? body.orderNo.trim() : "";
+      if (!item || !merchantOrder || !order || !orderNo || order.orderNo !== orderNo) {
+        return { status: 400, body: envelope("VALIDATION_ERROR", "订单号不匹配或无效", null, requestId) };
       }
       if (task.status !== "assigned" || item.pickupStatus !== "pending" || merchantOrder.kitchenStatus !== "ready") {
         return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "当前状态不可取餐", null, requestId) };
@@ -972,7 +1167,7 @@ async function handle(req, res) {
     });
   }
 
-  const completeMatch = path.match(/^\/api\/v1\/deliveries\/([^/]+)\/items\/([^/]+)\/complete$/);
+  const completeMatch = path.match(/^\/api\/v1\/(?:deliveries|delivery-tasks)\/([^/]+)\/items\/([^/]+)\/complete$/);
   if (method === "POST" && completeMatch) {
     const auth = requireAuth(req, res, requestId, ["runner"]);
     if (!auth) return;
@@ -987,21 +1182,32 @@ async function handle(req, res) {
       if (!["picked_up","delivering"].includes(task.status) ||
           task.items.some(row => row.pickupStatus !== "picked_up" || row.dropoffStatus !== "pending"))
         return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "尚未取齐或已交付", null, requestId) };
-      if (!order || body.deliveryCode !== order.deliveryCode) {
-        return { status: 400, body: envelope("DELIVERY_CODE_INVALID", "送达码无效", null, requestId) };
+      const proof = extractProofPhotoUrl(body);
+      if (!order || !proof) {
+        return { status: 400, body: envelope("DELIVERY_PROOF_REQUIRED", "请上传送达凭证照片（食物+寝室门牌号）", null, requestId) };
       }
-      for (const item of task.items) {
-        item.dropoffStatus = "delivered";
+      if (proof.photoId) {
+        const stored = state.deliveryProofs.get(proof.photoId);
+        if (!stored || stored.orderId !== order.orderId || stored.taskId !== task.taskId || stored.runnerId !== auth.runnerId) {
+          return { status: 400, body: envelope("DELIVERY_PROOF_REQUIRED", "送达凭证照片不存在，请重新上传", null, requestId) };
+        }
+      }
+      const uploadedAt = nowIso();
+      for (const row of task.items) {
+        row.dropoffStatus = "delivered";
+        row.deliveryProofUrl = proof.url;
+        row.deliveryProofUploadedAt = uploadedAt;
         emit({
           eventId: id("evt"),
           eventType: "delivery.item_delivered",
           aggregateType: "delivery_item",
-          aggregateId: item.itemId,
+          aggregateId: row.itemId,
           aggregateVersion: 1,
           requestId,
-          data: { taskId: task.taskId, itemId: item.itemId, orderId: order.orderId }
+          data: { taskId: task.taskId, itemId: row.itemId, orderId: order.orderId }
         });
       }
+      let messageId = null;
       if (task.items.every((row) => row.dropoffStatus === "delivered")) {
         task.status = "delivered";
         const trip = state.trips.get(task.tripId);
@@ -1011,6 +1217,28 @@ async function handle(req, res) {
         }
         service.noodles(order, "consume");
         order.fulfillmentStatus = "delivered";
+        order.deliveryProofUrl = proof.url;
+        order.deliveryProofUploadedAt = uploadedAt;
+        for (const mo of state.merchantOrders.values()) {
+          if (mo.orderId === order.orderId && !["cancelled", "rejected", "completed"].includes(mo.kitchenStatus)) {
+            mo.kitchenStatus = "completed";
+            mo.completedAt = uploadedAt;
+            mo.version += 1;
+          }
+        }
+        messageId = id("msg");
+        state.customerMessages.set(messageId, {
+          messageId,
+          customerId: order.customerId,
+          orderId: order.orderId,
+          orderNo: order.orderNo,
+          type: "order_delivered",
+          title: "跑腿配送通知",
+          content: "订单已送达（订单号 " + order.orderNo + "）",
+          photoUrl: proof.url,
+          createdAt: uploadedAt,
+          readAt: null
+        });
         task.version += 1;
         emit({
           eventId: id("evt"),
@@ -1022,7 +1250,16 @@ async function handle(req, res) {
           data: { taskId: task.taskId, orderId: order.orderId, settlement: "recorded_mock" }
         });
       }
-      return { status: 200, body: envelope("OK", "成功", { taskId: task.taskId, status: task.status }, requestId) };
+      return {
+        status: 200,
+        body: envelope("OK", "成功", {
+          taskId: task.taskId,
+          status: task.status,
+          deliveryProofUrl: proof.url,
+          merchantOrdersCompleted: true,
+          messageId
+        }, requestId)
+      };
     });
   }
 
@@ -1132,12 +1369,13 @@ async function persistenceRoute(req, res, requestId, url, body) {
     const admin = route.startsWith("/admin/");
     const cancel = route.match(/^\/(orders|membership\/purchases)\/([^/]+)\/(cancel|refund)$/);
     const approve = route.match(/^\/admin\/refunds\/([^/]+)\/approve$/);
+    const rejectRefund = route.match(/^\/admin\/refunds\/([^/]+)\/reject$/);
     const fixture = post && route === "/mock/membership/activate";
     const purchase = post && route === "/membership/purchases";
     const history = read && ["/membership/purchases", "/admin/membership/purchases"].includes(route);
     const quote = post && route === "/checkout/quote";
     if (path.startsWith("/api/v1/") && (quote || fixture || purchase || history ||
-        (read && route === "/membership/me") || (post && (cancel || approve)))) {
+        (read && route === "/membership/me") || (post && (cancel || approve || rejectRefund)))) {
       const auth = requireAuth(req, res, requestId, [admin ? "admin" : "customer"]);
       if (!auth) return true;
       const user = auth.userId;
@@ -1159,6 +1397,7 @@ async function persistenceRoute(req, res, requestId, url, body) {
       else if (history) result = await op("history", admin ? null : user, normalizePageSize(url.searchParams.get("pageSize")),
         Math.max(0, Number(url.searchParams.get("offset")) || 0));
       else if (approve) result = await op("approve", approve[1], body.reason, user);
+      else if (rejectRefund) result = await op("reject", rejectRefund[1], body.reason, user);
       else if (cancel) result = await op("refund", user, cancel[2], cancel[1] !== "orders",
         cancel[1] !== "orders" && cancel[3] === "cancel", body.reason);
       else result = await op("me", user);
@@ -1234,6 +1473,35 @@ async function persistenceRoute(req, res, requestId, url, body) {
       return true;
     }
 
+    const afterSalesMatch = path.match(/^\/api\/v1\/orders\/([^/]+)\/after-sales$/);
+    if (method === "GET" && afterSalesMatch) {
+      const auth = requireAuth(req, res, requestId, ["customer"]);
+      if (!auth) return true;
+      const data = await persistence.listAfterSales(afterSalesMatch[1], auth);
+      send(res, 200, envelope("OK", "成功", data, requestId));
+      return true;
+    }
+    if (method === "POST" && afterSalesMatch) {
+      const auth = requireAuth(req, res, requestId, ["customer"]);
+      if (!auth) return true;
+      const key = idempotencyKey();
+      if (!key) {
+        send(res, 400, envelope("VALIDATION_ERROR", "缺少 Idempotency-Key", null, requestId));
+        return true;
+      }
+      const result = await persistence.createAfterSale({
+        userId: auth.userId,
+        orderId: afterSalesMatch[1],
+        description: body.description || body.text,
+        kind: body.kind || "missing_item",
+        key,
+        hash: requestHash(),
+        requestId
+      });
+      send(res, result.status, result.body);
+      return true;
+    }
+
     if (method === "GET" && path === "/api/v1/orders") {
       const auth = requireAuth(req, res, requestId, ["customer"]);
       if (!auth) return true;
@@ -1259,6 +1527,62 @@ async function persistenceRoute(req, res, requestId, url, body) {
       return true;
     }
 
+    if (method === "GET" && path === "/api/v1/admin/after-sales") {
+      const auth = requireAuth(req, res, requestId, ["admin"]);
+      if (!auth) return true;
+      const data = await persistence.listAdminAfterSales(auth, {
+        status: url.searchParams.get("status") || "",
+        orderId: url.searchParams.get("orderId") || "",
+        requestId
+      });
+      send(res, 200, envelope("OK", "成功", data, requestId));
+      return true;
+    }
+
+    const adminAfterSaleDecision = path.match(/^\/api\/v1\/admin\/after-sales\/([^/]+)\/decision$/);
+    if (method === "POST" && adminAfterSaleDecision) {
+      const auth = requireAuth(req, res, requestId, ["admin"]);
+      if (!auth) return true;
+      const result = await persistence.decideAfterSale({
+        auth,
+        ticketId: adminAfterSaleDecision[1],
+        status: body.status,
+        reason: body.reason,
+        key: idempotencyKey(),
+        hash: requestHash(),
+        requestId
+      });
+      send(res, result.status, result.body);
+      return true;
+    }
+
+    const pgProofItemMatch = path.match(/^\/api\/v1\/(?:deliveries|delivery-tasks)\/([^/]+)\/items\/([^/]+)\/proof-photo$/);
+    if (method === "POST" && (path === "/api/v1/uploads/delivery-proof" || pgProofItemMatch)) {
+      const auth = requireAuth(req, res, requestId, ["runner"]);
+      if (!auth) return true;
+      const payload = pgProofItemMatch ? { ...body, taskId: pgProofItemMatch[1] } : body;
+      const data = await persistence.uploadDeliveryProof(auth, payload);
+      send(res, 200, envelope("OK", "成功", data, requestId));
+      return true;
+    }
+
+    if (method === "GET" && path === "/api/v1/messages") {
+      const auth = requireAuth(req, res, requestId, ["customer"]);
+      if (!auth) return true;
+      const data = await persistence.listMessages(auth);
+      send(res, 200, envelope("OK", "成功", data, requestId));
+      return true;
+    }
+
+    const pgMsgReadMatch = path.match(/^\/api\/v1\/messages\/([^/]+)\/read$/);
+    if (method === "POST" && pgMsgReadMatch) {
+      const auth = requireAuth(req, res, requestId, ["customer"]);
+      if (!auth) return true;
+      const data = await persistence.markMessageRead(auth, pgMsgReadMatch[1]);
+      send(res, 200, envelope("OK", "成功", data, requestId));
+      return true;
+    }
+
     if (method === "GET" && path === "/api/v1/admin/orders") {
       const auth = requireAuth(req, res, requestId, ["admin"]);
       if (!auth) return true;
@@ -1273,15 +1597,26 @@ async function persistenceRoute(req, res, requestId, url, body) {
   return false;
 }
 async function start(port, options = {}) {
+  if (process.env.H404_WORKBENCH_ACCOUNTS && (process.env.H404_DB_MODE !== "postgres" || process.env.H404_MOCK_FIXTURES !== "0" || process.env.H404_WORKBENCH_ACCOUNTS !== "database")) throw Error("INVALID_ACCOUNT_MODE");
   require("../db/payment").serverAdapter();
-  if (process.env.H404_DB_MODE === "postgres" && !["127.0.0.1", "localhost", "::1"].includes(HOST))
-    throw new Error("PostgreSQL mock requires loopback H404_MOCK_HOST");
+  // Only isolated, ephemeral TEST instances accept injected simulations.
+  if(options.threadReview!==undefined&&port!==0)throw Error("INVALID_THREAD_REVIEW_CONFIG");
+  const reviewGate=require("./lib/thread_review").createGate(
+    options.threadReview===undefined?{simulate:()=>"allow"}:options.threadReview);
+  if (!["127.0.0.1", "localhost", "::1"].includes(HOST))
+    throw new Error("Mock requires loopback H404_MOCK_HOST");
+  if (options.phonePool) require("../deploy/phone").validate(process.env);
+  else if (process.env.APP_ENV && !options.testSchema)
+    require("../deploy/config").validate();
   let persistence = options.persistence || null;
   let pool;
   if (!persistence && process.env.H404_DB_MODE === "postgres") {
-    pool = require("../db/pool").createPool(options.testSchema
+    pool = options.phonePool || require("../db/pool").createPool(options.testSchema
       ? { test: true, schema: options.testSchema } : {});
-    persistence = require("../db/pg_orders").createOrderPersistence({ db: require("../db/dal").createDal(pool) });
+    persistence = require("../db/pg_orders").createOrderPersistence({
+      db: require("../db/dal").createDal(pool),
+      loginTransport: options.testSchema ? options.loginTransport : undefined,
+    });
   }
   if (port === 0) state = createState();
   if (!options.lazyInit && persistence && typeof persistence.init === "function") await persistence.init();
@@ -1298,7 +1633,7 @@ async function start(port, options = {}) {
       });
       await initialized;
     }
-    return handle(req, res);
+    return handle(req, res, reviewGate);
   }
   const windows = new Map();
   const server = http.createServer((req, res) => {
@@ -1327,7 +1662,7 @@ async function start(port, options = {}) {
         send(res, 503, envelope("DB_UNAVAILABLE", "数据库暂不可用", null, requestIdOf(req)));
       else send(res, 500, envelope("INTERNAL", "服务异常", null, requestIdOf(req)));
       if (persistence) console.error(JSON.stringify({ event: "PG_REQUEST_FAILED" }));
-      else console.error(err);
+      else console.error(JSON.stringify({ event: "MOCK_REQUEST_FAILED" }));
     });
   });
   if (pool) server.once("close", () => { server.drained = pool.end(); });
@@ -1344,6 +1679,10 @@ if (require.main === module) {
   start(PORT).then(() => {
     console.log("H404 mock listening on http://" + HOST + ":" + PORT);
     console.log("Mock only: live payment / membership billing / settlement / voice / publish are closed.");
+  }).catch((error) => {
+    console.error(error.message === "Mock requires loopback H404_MOCK_HOST"
+      ? "Mock requires loopback H404_MOCK_HOST" : "MOCK_START_FAILED");
+    process.exitCode = 1;
   });
 }
 

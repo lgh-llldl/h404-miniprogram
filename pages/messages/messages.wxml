@@ -1,0 +1,46 @@
+<view class="msg-page">
+  <view class="msg-head">
+    <view class="msg-title">配送消息</view>
+    <view class="msg-sub">跑腿送达后会自动推送送达通知与寝室门牌凭证照片</view>
+  </view>
+
+  <view wx:if="{{loadError}}" class="msg-card msg-error" bindtap="load">
+    <text>{{loadError}} · 点击重试</text>
+  </view>
+
+  <view wx:elif="{{loading && !items.length}}" class="msg-empty">
+    <view class="msg-empty-title">正在同步消息…</view>
+  </view>
+
+  <view wx:elif="{{!items.length}}" class="msg-empty">
+    <view class="msg-empty-mark">信</view>
+    <view class="msg-empty-title">暂无配送消息</view>
+    <view class="msg-empty-sub">跑腿将餐品放到对应床位并上传照片后，这里会收到“订单已送达”通知</view>
+    <view class="msg-btn" bindtap="goOrders">查看我的订单</view>
+  </view>
+
+  <view wx:else class="msg-list">
+    <view wx:for="{{items}}" wx:key="messageId" class="msg-card">
+      <view class="msg-row-top">
+        <view class="msg-sender">
+          <view class="msg-avatar">配</view>
+          <text class="msg-sender-name">{{item.title}}</text>
+          <view wx:if="{{item.isUnread}}" class="msg-dot"></view>
+        </view>
+        <text class="msg-time">{{item.timeText}}</text>
+      </view>
+
+      <view class="msg-bubble">
+        <view class="msg-text">{{item.content}}</view>
+        <view wx:if="{{item.orderId}}" class="msg-order-link" data-order-id="{{item.orderId}}" bindtap="openOrder">
+          <text wx:if="{{item.displayOrderNo || item.orderNo}}">订单号 {{item.displayOrderNo || item.orderNo}} {{item.businessDate}}</text>
+          <text class="msg-arrow">查看订单 ›</text>
+        </view>
+        <view wx:if="{{item.resolvedPhotoUrl}}" class="msg-photo-wrap" data-url="{{item.resolvedPhotoUrl}}" bindtap="previewPhoto">
+          <image class="msg-photo" src="{{item.resolvedPhotoUrl}}" mode="aspectFill" />
+          <view class="msg-photo-cap">送达凭证照片（点击查看大图）</view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

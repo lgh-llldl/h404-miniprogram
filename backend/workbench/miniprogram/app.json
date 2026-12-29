@@ -1,0 +1,34 @@
+{
+  "pages": [
+    "pages/entry/index",
+    "pages/inbox/index",
+    "pages/inbox/detail",
+    "pages/denied/index",
+    "pages/merchant/home/index",
+    "pages/runner/pool/index",
+    "pages/admin/overview/index",
+    "pages/admin/reports/index",
+    "pages/admin/identities/index",
+    "pages/admin/rules/index",
+    "pages/admin/after-sales/index",
+    "pages/admin/settlement/index"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#e10613",
+    "navigationBarTitleText": "H404 工作台",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f6f3f3",
+    "backgroundColorTop": "#f6f3f3",
+    "backgroundColorBottom": "#f6f3f3"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "usingComponents": {
+    "brand-header": "/components/brand-header/index",
+    "metric-card": "/components/metric-card/index",
+    "status-tag": "/components/status-tag/index",
+    "session-bar": "/components/session-bar/index",
+    "slide-confirm": "/components/slide-confirm/index"
+  }
+}

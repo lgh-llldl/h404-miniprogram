@@ -1,0 +1,28 @@
+H404 D07 FOUR-ROLE E2E ACCEPTANCE RESULTS
+Date: 2026-12-27 (UTC+8)
+Branch: feat/d07-four-role-e2e-acceptance
+Base: feat/d06-cloud-tls-backup-rbac (5b5d503b3dcd49957f1df0c602632c69cfc39af8)
+main: bdaad7098e0ce679995a76bf1eef4913a427aa5d (UNTOUCHED)
+PROD_LOCKED: ACTIVE
+Migrations 0001-0024: UNMODIFIED
+Protected files (data/menu.js, AGENTS.md, docs/DEVELOPMENT_STANDARD.md): UNMODIFIED
+
+TEST EXECUTION (isolated local PostgreSQL 17.12 + simulated payment/WeCom/printer/voice adapters):
+- backend/b-integration/d07-four-role-e2e-acceptance.test.js:
+  - D07-1 Hot Food 4-Role Full Lifecycle (opt-in pass, cross-store, auto/manual accept, print, single trip, code verify, ledger/stats/audit, after-sales): PASS [real local PG 17.12 + sim adapters]
+  - D07-2 Convenience 4-Role Full Lifecycle (750 min, pass + 5 free + 6th paid noodle, 5-order cap & 120/200/270/320/350 tiers, locked trip block, next trip, separate ledger): PASS [real local PG 17.12 + sim adapters]
+  - D07-3 Pre-accept Auto-Refund & Post-accept Manual Review Reverse Ledger (no double refund): PASS [real local PG 17.12]
+  - D07-4 Migration Integrity & Protected Files & PROD_LOCKED: PASS [local git/repo]
+SUMMARY: 4/4 PASS, 0 FAIL, 0 SKIPPED
+
+DELIVERABLES:
+- backend/b-integration/d07-four-role-e2e-acceptance.test.js
+- docs/handoff/D07_DEVICE_ACCEPTANCE_CHECKLIST.md
+- docs/handoff/D07_TEST_REPORT.md
+- docs/handoff/D07_RESULTS.txt
+
+UNVERIFIED:
+- WeChat DevTools, iOS/Android real devices, real wx.login: 未验证
+- Real WeChat Pay sandbox/live & callback verification: 未验证
+- Real WeCom, real thermal printer hardware, real voice call gateway: 未验证
+- A-group independent PR review: 未验证
