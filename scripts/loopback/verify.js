@@ -6,6 +6,7 @@ const cwd=fs.realpathSync(process.env.LOCAL_PACKAGE);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const random=n=>require("node:crypto").randomBytes(n).toString("hex");
 const buyerId="wx1111111111111111",staffId=buyerId;
+let previousTicket;
 async function exercise(root,invites,passwords,internal){
   const t={diagnostic:console.log};
   const wrong=await new Promise((resolve,reject)=>{
@@ -32,18 +33,20 @@ async function exercise(root,invites,passwords,internal){
   assert.equal((await rpc({method:"POST",path:"/api/v1/auth/wechat",invite:random(32)})).statusCode,403);
   const store=new Map();
   let creation,lastComplete,id="qa_buyer", direct=0;
+  let prompts=0,autoTicket;
   const files=new Map();
-  global.wx={env:{USER_DATA_PATH:"wxfile://usr"},getFileSystemManager:()=>({
+  global.wx={getDeviceInfo:()=>({platform:"devtools"}),env:{USER_DATA_PATH:"wxfile://usr"},getFileSystemManager:()=>({
     writeFileSync:(name,b64)=>files.set(name,b64),unlinkSync:name=>files.delete(name)}),
     showActionSheet:o=>o.success({tapIndex:0}),request(o){
       assert.equal(o.url,"http://127.0.0.1:18112/private-test");
       assert.equal(o.method,"POST");direct++;
+      if(o.data.path==="/api/v1/auth/wechat"&&!autoTicket)autoTicket=o.data.invite;
       if(o.data.path==="/api/v1/orders"&&o.data.method==="POST")creation=o.data;
       if(o.data.path.endsWith("/complete")) lastComplete=o.data;
       rpc(o.data).then(data=>o.success({statusCode:200,data}),o.fail)
     },login(){assert.fail("real login")},
     getAccountInfoSync:()=>({miniProgram:{envVersion:"develop",appId}}),
-    showModal:o=>o.success({confirm:true,content:invites[id]}),
+    showModal:o=>{if(o.editable)prompts++;o.success({confirm:true,content:invites[id]})},
     setStorageSync:(k,v)=>store.set(k,v),getStorageSync:k=>store.get(k),removeStorageSync:k=>store.delete(k),
     cloud:null};
   const auth=require(customer+"utils/auth"),vip=require(customer+"utils/vip"),staff=require(wb+"api/auth"),
@@ -55,6 +58,29 @@ async function exercise(root,invites,passwords,internal){
     require(wb+"session/manager").establishPasswordSession(result.data);
     assert.ok(sessions.getSession());
   }
+  const attempt=invite=>rpc({method:"POST",path:"/api/v1/auth/wechat",invite});
+  if(previousTicket)assert.equal((await attempt(previousTicket)).statusCode,403);
+  const info=wx.getAccountInfoSync;
+  wx.getAccountInfoSync=()=>({miniProgram:{envVersion:"release",appId}});
+  await assert.rejects(auth.ensureSession());
+  wx.getAccountInfoSync=info;
+  assert.equal(direct,0);
+  let app;
+  if(!dual){
+    global.App=config=>{app=config};
+    require(customer+"app.js");
+    app.onLaunch();
+    for(let i=0;i<100&&!auth.getSession();i++)await wait(30);
+    assert.equal(auth.getSession()?.userId,"qa_buyer");
+    console.log("App.onLaunch established buyer session");
+  }
+  await Promise.all([auth.ensureSession(),auth.ensureSession()]);
+  assert.equal(auth.getSession().userId,"qa_buyer");
+  assert.equal(prompts,0);
+  assert.ok(autoTicket&&autoTicket!==invites.qa_buyer);
+  assert.equal((await attempt(autoTicket)).statusCode,403);
+  previousTicket=autoTicket;
+  console.log("customer auto login: zero prompts, release blocked, replay denied");
   await assert.rejects(staff.passwordLogin({username:"qa_shop",password:"123456"}));
   for(const [channel,skuId,shop,quantity] of [["hot_food","sku_hot_a_800","qa_shop",2],["convenience","shop-noodles::普通桶","qa_store",5]]){
     await login(shop);
@@ -148,6 +174,21 @@ async function exercise(root,invites,passwords,internal){
     t.diagnostic(channel+" manual acceptance, delivered, bidirectional messages, owner-only proof, account switch cleanup");
   }
   assert.ok(direct>10);
+  const before=prompts;
+  await auth.logout();
+  assert.ok(!auth.getSession());
+  if(app){
+    const calls=direct;
+    app.onLaunch();
+    await wait(50);
+    assert.equal(direct,calls);
+    assert.ok(!auth.getSession());
+  }
+  id="qa_other";
+  await auth.ensureSession();
+  assert.equal(prompts,before+1);
+  assert.equal(auth.getSession().userId,"qa_other");
+  console.log("explicit logout: manual only, other customer isolated");
   const count=direct;
   wx.getAccountInfoSync=()=>({miniProgram:{envVersion:"release",appId}});
   await assert.rejects(vip.request("/orders"));

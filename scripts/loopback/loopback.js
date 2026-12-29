@@ -32,7 +32,53 @@ function bounded(p,ms){
 function safeCode(e){
   return /^[A-Z0-9_]{1,40}$/.test(e?.code||"")?e.code:"FAILED";
 }
-async function start(bin,run,cancelled){
+// This runs only in the new per-run directory. Never patch the shipping templates.
+function prepareBuyer(dir){
+  const expires=Date.now()+15*60*1000, digests=new Set();
+  for(const project of ["customer","dual"]){
+    const file=path.join(dir,project,"utils","phoneTest.js");
+    const src=fs.readFileSync(file,"utf8");
+    const original="if (login) data.invite=await credential(api);";
+    check(src.includes(original)&&src.includes('url:"http://127.0.0.1:18112/private-test"'),"LOCAL_TEMPLATE");
+    const ticket=hex(32);
+    digests.add(createHash("sha256").update(ticket).digest("hex"));
+    const code=`if (login) {
+    const used=scope+":buyerAttempt";
+    let automatic=false;
+    try {
+      const platform=api.getDeviceInfo?.().platform || api.getSystemInfoSync?.().platform;
+      if (platform==="devtools" && path==="/api/v1/auth/wechat" && !api.getStorageSync(used)) {
+        api.setStorageSync(used,true);
+        automatic=Date.now()<${expires};
+      }
+    } catch (_) { /* storage unavailable: use manual authentication */ }
+    data.invite=automatic ? "${ticket}" : await credential(api);
+  }`;
+    fs.writeFileSync(file,src.replace(original,code));
+    fs.chmodSync(file,0o600);
+    // The dual build must wait for the user to choose the customer side.
+    if(project==="customer"){
+      const entry=path.join(dir,project,"app.js");
+      const app=fs.readFileSync(entry,"utf8");
+      const hook='require("./utils/phoneTest").clean(wx);';
+      check(app.includes(hook),"LOCAL_APP_ENTRY");
+      fs.writeFileSync(entry,app.replace(hook,hook+`
+    try {
+      const phone=require("./utils/phoneTest");
+      const platform=wx.getDeviceInfo?.().platform || wx.getSystemInfoSync?.().platform;
+      if (platform==="devtools" && wx.getAccountInfoSync().miniProgram.envVersion==="develop"
+          && !wx.getStorageSync(phone.scope+":buyerAttempt") && Date.now()<${expires}) {
+        require("./utils/auth").ensureSession().catch(()=>wx.showToast({
+          title:"本机登录失败，请检查启动窗口后重试",icon:"none"
+        }));
+      }
+    } catch (_) { /* authenticated calls retain their normal manual fallback */ }`));
+    }
+  }
+  // Consume synchronously before any upstream I/O. A failed attempt requires manual login.
+  return digest=>Date.now()<expires && digests.delete(digest);
+}
+async function start(bin,run,cancelled,dir){
   const trace=(label)=>{
     const line=new Date().toISOString()+" "+label;
     console.log(line);
@@ -132,7 +178,7 @@ async function start(bin,run,cancelled){
     await stage("PROVISION",()=>require(base+"deploy/phone").provision(pool,rows,passwords),30000);
     internal=await stage("INTERNAL_API",()=>require(base+"mock/server").start(0,{testSchema:schema,loopbackKey}));
     const persistence=require(base+"db/pg_orders").createOrderPersistence({db:require(base+"db/dal").createDal(pool)});
-    front=require(base+"deploy/phone-gateway").gateway({loopbackKey,port:internal.address().port,rows,persistence,pool});
+    front=require(base+"deploy/phone-gateway").gateway({loopbackKey,port:internal.address().port,rows,persistence,pool,takeBuyer:prepareBuyer(dir)});
     check(internal.address().address==="127.0.0.1","API_NOT_LOCAL");
     const handler=front.listeners("request")[0];
     front.removeListener("request",handler);
@@ -252,7 +298,7 @@ async function cli(){
   };
   process.on("SIGINT",()=>{stopping=true});
   try {
-    const close=await start(bin,run,cancelled);
+    const close=await start(bin,run,cancelled,dir);
     try{
       console.log("保持窗口打开，运行 stop.cmd 结束。最长 3 小时。");
       const end=Date.now()+10800000;
