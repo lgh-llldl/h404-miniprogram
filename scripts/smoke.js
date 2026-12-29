@@ -72,9 +72,10 @@ assert.strictEqual(place.previewPlace("1号楼", "", "上铺A"), "");
 assert.strictEqual(place.missingField("", "上铺A", "13800138000"), "先填寝室号，如 312");
 assert.strictEqual(place.missingField("3a", "上铺A", "13800138000"), "寝室号用 3 到 4 位数字");
 assert.strictEqual(place.missingField("312", "", "13800138000").indexOf("床位") >= 0, true);
-assert.strictEqual(place.missingField("312", "上铺A", "123"), "手机号要 11 位，骑手核对用");
-assert.strictEqual(place.missingField("312", "上铺A", "13800138000"), "");
-assert.ok(place.BED_PRESETS.indexOf("下铺B") >= 0);
+assert.strictEqual(place.missingField("312", "1", "123"), "手机号要 11 位，骑手核对用");
+assert.strictEqual(place.missingField("312", "1", "13800138000"), "");
+assert.deepStrictEqual(place.BED_PRESETS, ["1","2","3","4"]);
+assert.strictEqual(place.missingField("312","上铺A","13800138000"),"请选择床位");
 const status = require("../utils/orderStatus");
 assert.strictEqual(status.statusPhrase("picked"), "骑手已取，在路上");
 assert.strictEqual(status.statusPhrase("delivered"), "已交到床位");
@@ -133,7 +134,7 @@ assert.strictEqual(lottery.drawPrize(0).id, "bucket");
 assert.ok(lottery.drawPrize(0.5).text.length > 4);
 assert.ok(lottery.lotteryHint(true).includes("星期三"));
 assert.ok(lottery.lotteryHint(false).includes("1 次"));
-assert.strictEqual(handoff.captainMissing("", "13800138000"), "写下寝室和床位，如 312 · 上铺A");
+assert.strictEqual(handoff.captainMissing("", "13800138000"), "写下寝室和床位，如 312 · 1床");
 assert.strictEqual(handoff.captainMissing("312 · 上铺A", "12"), "手机号要 11 位，班长联系用");
 assert.strictEqual(handoff.captainMissing("312 · 上铺A", "13800138000"), "");
 assert.ok(handoff.STUDENT_STEPS.length >= 4);
@@ -509,7 +510,7 @@ assert.ok(lockAt > payAt && lockAt < confirmAt, "pay lock is set before the conf
 assert.ok(checkoutJs.includes("if (this._paid) return;"));
 assert.strictEqual(place.previewPlace("1号楼", "312室", "上铺A"), "1号楼 312室 上铺A");
 assert.strictEqual(place.previewPlace("1号楼", "312房间", "上铺A"), "1号楼 312室 上铺A");
-assert.strictEqual(place.missingField("312房间", "上铺A", "+86 138-0013-8000"), "");
+assert.strictEqual(place.missingField("312房间", "1", "+86 138-0013-8000"), "");
 assert.strictEqual(place.missingField("3a室", "上铺A", "13800138000"), "寝室号用 3 到 4 位数字");
 assert.strictEqual(place.placeLine({ dorm: "1号楼", room: "312室", bed: "上铺A" }), "1号楼 312室 上铺A");
 assert.strictEqual(nav.addressExit("checkout", "pages/checkout/checkout"), "back");
@@ -541,7 +542,7 @@ assert.strictEqual(reorder.reorderMode(1, 0), "empty");
 [
   search.rememberSearch(["四人桶"], "薯条").join(""),
   bill.pay,
-  place.missingField("312房间", "上铺A", "123")
+  place.missingField("312房间", "1", "123")
 ].forEach((s) => {
   assert.ok(!/肯德基|KFC|kfc/.test(String(s)));
 });

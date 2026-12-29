@@ -1,29 +1,18 @@
 <view class="page warm">
-  <view class="hero">
-    <view class="hero-kicker">H404 宿舍专送</view>
-    <view class="hero-title">送到哪张床</view>
-    <view class="hero-sub">{{hoursText}} · {{tip}}</view>
-  </view>
-
-  <view class="card lift form">
-    <view class="banner">仅宿舍床位 · {{tasteLine}} · 不支持校外</view>
-    <view class="muted">手机仅履约核对，不进群公告</view>
+  <view class="card form">
     <view class="label">宿舍楼（4 栋）</view>
     <view class="chips">
-      <view class="chip {{dormIndex===index?'on':''}}" wx:for="{{dorms}}" wx:key="*this" data-index="{{index}}" bindtap="pickDorm">{{item}}</view>
+      <view class="chip {{dormIndex===index?'on':''}}" wx:for="{{dorms}}" wx:key="*this" aria-role="button" aria-pressed="{{dormIndex===index}}" data-index="{{index}}" bindtap="pickDorm">{{item}}</view>
     </view>
     <view class="label">寝室号</view>
-    <input class="field" placeholder="例如 312" value="{{room}}" bindinput="onRoom" />
+    <input class="field" type="number" maxlength="4" placeholder="例如 312" value="{{room}}" bindinput="onRoom" />
     <view class="label">床位</view>
-    <view class="muted">点一下常用床，或自己写</view>
     <view class="chips">
-      <view class="chip {{bed===item?'on':''}}" wx:for="{{beds}}" wx:key="*this" data-bed="{{item}}" bindtap="pickBed">{{item}}</view>
+      <view class="chip {{bed===item?'on':''}}" wx:for="{{beds}}" wx:key="*this" aria-role="button" aria-pressed="{{bed===item}}" data-bed="{{item}}" bindtap="pickBed">{{item}}</view>
     </view>
-    <input class="field" placeholder="例如 上铺A / 3号床" value="{{bed}}" bindinput="onBed" />
-    <view class="preview" wx:if="{{placePreview}}">将送到 {{placePreview}} · 当面交</view>
     <view class="label">手机（11 位）</view>
     <input class="field" type="number" maxlength="11" placeholder="收件人手机" value="{{phone}}" bindinput="onPhone" />
-    <view class="hint-chips muted">保存后用于当面交核对 · 不进柜 · 酱薯条分装保脆</view>
-    <view class="btn-primary form-btn" aria-role="button" aria-disabled="{{returning}}" bindtap="save">{{returning ? '已保存，正在返回…' : '保存并继续'}}</view>
+    <view class="muted">手机仅用于配送核对</view>
+    <view class="btn-primary form-btn" aria-role="button" aria-disabled="{{returning || saving}}" bindtap="save">{{saving ? '保存中…' : returning ? '已保存，正在返回…' : '保存并继续'}}</view>
   </view>
 </view>

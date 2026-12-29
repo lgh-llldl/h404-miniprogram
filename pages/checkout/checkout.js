@@ -4,6 +4,7 @@ const { getSelected } = require("../../data/coupons");
 const taste = require("../../utils/taste");
 const { isOpen, closedNotice } = require("../../utils/hours");
 const { checkoutReady, confirmLines, payGate } = require("../../utils/checkoutReady");
+const { usableAddress, localTest } = require("../../utils/bedAddress");
 const { placeLine } = require("../../utils/place");
 const { addressLine, contactLine, deliveryEtaText } = require("../../utils/checkoutInfo");
 const { toMenu, toCart } = require("../../utils/nav");
@@ -34,7 +35,7 @@ Page({
     const app = getApp();
     const raw = app.globalData.cart || [];
     const open = isOpen();
-    const gate = checkoutReady({ count: calcCount(raw), hasAddress: !!app.globalData.address, open });
+    const gate = checkoutReady({ count: calcCount(raw), hasAddress: usableAddress(app.globalData.address), open });
     if (gate.kind === "empty" || gate.kind === "needBed") {
       this._request = null;
       this.setData({
@@ -69,7 +70,7 @@ Page({
       packOpts, note, couponText: selected ? selected.title : "选券", shopOpen: open,
       closedBanner: open ? "" : closedNotice().content, readyKind: "ready", count: calcCount(raw)
     });
-    if (matches && q.couponId === (selected && selected.id) && Date.parse(q.expiresAt) > Date.now()) {
+    if (!localTest && matches && q.couponId === (selected && selected.id) && Date.parse(q.expiresAt) > Date.now()) {
       applyQuote(this, q);
       this.setData({ etaText: deliveryEtaText(q) });
       return;
@@ -170,7 +171,7 @@ Page({
     if (!gate.ok) return wx.showModal({ title: notice.title, content: notice.content, showCancel: false });
     const raw = app.globalData.cart;
     const coupon = getSelected();
-    if (!app.globalData.address || !sameCart(raw, cart) || quote.couponId !== (coupon && coupon.id) ||
+    if (!usableAddress(app.globalData.address) || (localTest && this._request?.addressId !== app.globalData.address.addressId) || !sameCart(raw, cart) || quote.couponId !== (coupon && coupon.id) ||
         Date.parse(quote.expiresAt) <= Date.now()) {
       wx.showToast({ title: "请重新确认报价", icon: "none" });
       return this.onShow();

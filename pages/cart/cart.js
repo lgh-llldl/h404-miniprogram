@@ -1,3 +1,4 @@
+const { usableAddress } = require("../../utils/bedAddress");
 const taste = require("../../utils/taste");
 const { storeOnly, calcTotal, calcCount, changeQty } = require("../../utils/cart");
 const { isOpen, closedNotice, emptyCartGuide } = require("../../utils/hours");
@@ -36,7 +37,7 @@ Page({
       guideCta: guide.cta,
       shopOpen: notice.open,
       closedBanner: notice.open ? "" : notice.content,
-      needBed: !getApp().globalData.address
+      needBed: !usableAddress(getApp().globalData.address)
     });
   },
   onQty(e) {
@@ -89,7 +90,7 @@ Page({
     }
     this._opening = true;
     wx.navigateTo({
-      url: getApp().globalData.address ? "/pages/checkout/checkout" : "/pages/address/address?next=checkout",
+      url: usableAddress(getApp().globalData.address) ? "/pages/checkout/checkout" : "/pages/address/address?next=checkout",
       fail: () => {
         this._opening = false;
         wx.showToast({ title: "打开失败，请重试", icon: "none" });
