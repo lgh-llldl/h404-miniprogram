@@ -12,7 +12,8 @@
 button { margin: 16rpx 10rpx 0 0; font-size: 27rpx; }
 .primary { background: #b71824; color: white; }
 button[disabled] { opacity: .55; }
-.selected, .detail { background: #fff3ed; padding: 20rpx; border-radius: 16rpx; }
+.selected, .detail { background: #fff3ed; border-radius: 16rpx; }
+.detail { padding: 20rpx; }
 .done { color: #176d50; }
 
 .task-actions { display:flex; align-items:center; justify-content:space-between; gap:12rpx; margin-top:12rpx }

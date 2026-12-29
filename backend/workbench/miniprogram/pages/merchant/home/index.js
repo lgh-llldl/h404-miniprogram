@@ -96,7 +96,7 @@ Page({
     actionError: '',
 
     busy: false,
-    orderError: '',
+    orderError: '', actionOrderId: '', pendingAction: '',
     loading: false,
     loadError: '',
     lastLoadedAt: '',
@@ -188,7 +188,7 @@ Page({
       actionNotice: '',
       actionError: '',
       busy: false,
-      orderError: '',
+      orderError: '', actionOrderId: '', pendingAction: '',
       loading: false,
       loadError: '',
       lastLoadedAt: '',
@@ -262,6 +262,8 @@ Page({
         acceptModeLabel: format.acceptModeLabel(acceptMode),
         acceptModeVersion: typeof settings.acceptModeVersion === 'number' ? settings.acceptModeVersion : '',
         orders: orders,
+        actionOrderId: orders.some(row => row.merchantOrderId === self.data.actionOrderId)
+          ? self.data.actionOrderId : '',
         summary: {
           total: summary.total,
           pending: summary.pending,
@@ -283,7 +285,7 @@ Page({
       self.setData({
         loading: false,
         businessStatusNote: '状态待刷新',
-        orders: [], summary: dashboard.summarizeMerchantOrders([]),
+        orders: [], actionOrderId: '', summary: dashboard.summarizeMerchantOrders([]),
         acceptMode: '', acceptModeLabel: '—', businessStatusLabel: '—',
         loadError: '加载商家数据失败：' + describeError(error)
       });
@@ -304,7 +306,7 @@ Page({
     const revision = this._sessionKey;
     const current = () => revision === this._sessionKey && revision === manager.sessionRevision();
     if (!current() || !guard.ensurePageAccess(ROLE, wx).allowed) return this.resetAccountData();
-    this.setData({ busy: true, orderError: '' });
+    this.setData({ busy: true, orderError: '', actionOrderId: id });
     wx.showModal({
       title: actions[action],
       content: action === 'reject' ? '' : '订单号 ' + order.messageNo + ' ' + order.businessDate,
@@ -322,6 +324,7 @@ Page({
         const signature = JSON.stringify([id, action, reason]);
         const key = this._attempts.get(signature) || idUtil.createIdempotencyKey();
         this._attempts.set(signature, key);
+        this.setData({ pendingAction: action });
         let orderError = '';
         try {
           const response = await merchantApi.submitOrder(id, action, reason, key);
@@ -337,7 +340,7 @@ Page({
           if (error.statusCode >= 400 && error.statusCode < 500) this._attempts.delete(signature);
           orderError = actions[action] + '：' + describeError(error);
         }
-        this.setData({ busy: false, orderError });
+        this.setData({ busy: false, pendingAction: '', orderError });
         await this.loadData();
       }
     });

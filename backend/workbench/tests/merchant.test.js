@@ -66,7 +66,14 @@ test('entry → merchant A/B and convenience via loopback Mock', async t => {
     const event = tap({ id: page.data.orders[0].merchantOrderId, action });
     page.onOrderAction(event);
     page.onOrderAction(event);
-    await confirm(content);
+    const pending = confirm(content);
+    const valid = action !== 'reject' || content.trim();
+    const seen = page.data.pendingAction;
+    const target = page.data.actionOrderId;
+    await pending;
+    if (valid) assert.equal(seen, action);
+    assert.equal(target, event.currentTarget.dataset.id);
+    assert.equal(page.data.pendingAction, '');
   }
   await login('mer_hot_a');
   await manual('b');

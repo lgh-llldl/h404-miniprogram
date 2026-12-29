@@ -36,7 +36,7 @@
       <text>待取 {{summary.pickup}} · 共 {{summary.total}}</text>
     </view>
     <text wx:if="{{acceptModeSaving}}" class="section__sub">正在保存…</text>
-    <view wx:if="{{orderError}}" class="notice notice--error">{{orderError}}</view>
+    <view wx:if="{{orderError && !actionOrderId}}" class="notice notice--error">{{orderError}}</view>
     <view wx:if="{{loadError && !orders.length}}" class="empty">请重新加载订单</view>
     <view wx:elif="{{loading && !orders.length}}" class="empty">正在加载订单…</view>
     <view wx:elif="{{!orders.length}}" class="empty">当前门店暂无订单</view>
@@ -57,12 +57,13 @@
         </view>
       </view>
       <view wx:else class="order-items-empty">服务端未返回商品明细</view>
+      <view wx:if="{{orderError && actionOrderId===item.merchantOrderId}}" class="notice notice--error">{{orderError}}</view>
       <view class="order-card__foot">
         <view class="work-link" aria-role="button" aria-expanded="{{expandedId===item.merchantOrderId}}" data-id="{{item.merchantOrderId}}" bindtap="toggleOrder">{{expandedId===item.merchantOrderId?'收起':'详情'}}</view>
         <navigator wx:if="{{!loadError && item.orderId}}" url="/pages/inbox/detail?role=merchant&orderId={{item.orderId}}&businessDate={{item.businessDate}}&orderNo={{item.messageNo}}&ref={{item.merchantOrderId}}" class="work-link">消息</navigator>
         <view wx:if="{{!loadError}}" class="actions">
-          <button hover-class="none" wx:if="{{item.canAccept}}" size="mini" bindtap="onOrderAction" data-id="{{item.merchantOrderId}}" data-action="reject">拒单</button>
-          <button hover-class="none" wx:if="{{item.canAccept || item.canReady}}" class="primary" size="mini" bindtap="onOrderAction" data-id="{{item.merchantOrderId}}" data-action="{{item.canAccept ? 'accept' : 'ready'}}">{{item.canAccept ? '接单制作' : '确认出餐'}}</button>
+          <button hover-class="none" wx:if="{{item.canAccept}}" size="mini" bindtap="onOrderAction" data-id="{{item.merchantOrderId}}" data-action="reject">{{actionOrderId===item.merchantOrderId && pendingAction==='reject'?'提交中':'拒单'}}</button>
+          <button hover-class="none" wx:if="{{item.canAccept || item.canReady}}" class="primary" size="mini" bindtap="onOrderAction" data-id="{{item.merchantOrderId}}" data-action="{{item.canAccept ? 'accept' : 'ready'}}">{{actionOrderId===item.merchantOrderId && (pendingAction==='accept' || pendingAction==='ready') ? '提交中…' : item.canAccept ? '接单制作' : '确认出餐'}}</button>
         </view>
       </view>
     </view>
