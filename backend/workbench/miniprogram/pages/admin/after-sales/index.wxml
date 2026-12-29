@@ -19,7 +19,7 @@
     <view wx:if="{{ready && !loadError && !tickets.length}}" class="empty">暂无售后工单</view>
     <view wx:for="{{tickets}}" wx:key="ticketId" class="row-card">
       <view class="row-card__head">
-        <text class="row-card__title">{{item.ticketNo}} · {{item.orderNo || item.orderId}}</text>
+        <text class="row-card__title">{{item.ticketNo}} · {{item.displayOrderNo || item.orderNo || '—'}}</text>
         <status-tag text="{{item.status}}" type="{{item.canDecide ? 'warn' : 'success'}}" />
       </view>
       <text class="row-card__sub">金额：{{item.totalText}} · 说明：{{item.description}}</text>

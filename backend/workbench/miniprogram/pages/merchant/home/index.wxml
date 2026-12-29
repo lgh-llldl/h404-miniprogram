@@ -43,8 +43,8 @@
     <view wx:for="{{orders}}" wx:key="merchantOrderId" class="order-card">
       <view class="order-card__head">
         <view class="order-card__ids">
-          <text class="order-card__pickup">订单号 {{item.messageNo || item.orderId}} {{item.businessDate}}</text>
-          <text wx:if="{{expandedId===item.merchantOrderId}}" class="order-card__id mono">子单 {{item.merchantOrderId}} · {{item.acceptModeLabel}}</text>
+          <text class="order-card__pickup">订单号 {{item.messageNo && item.messageNo !== item.orderId ? item.messageNo : '—'}} {{item.businessDate}}</text>
+          <text wx:if="{{expandedId===item.merchantOrderId}}" class="order-card__id mono">{{item.acceptModeLabel}}</text>
         </view>
         <status-tag text="{{item.kitchenStatusLabel}}" type="{{item.kitchenStatusType}}" />
       </view>
