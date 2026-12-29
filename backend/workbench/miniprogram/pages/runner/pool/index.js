@@ -298,8 +298,19 @@ Page({
     }
   },
   onClaim(e) {
-    const { trip } = e.currentTarget.dataset;
-    const { selected, trips, channel } = this.data;
+    const { single, trip: requested } = e.currentTarget.dataset;
+    const { trips, channel, tasks } = this.data;
+    let trip = requested;
+    let selected = this.data.selected;
+    if (single !== undefined) {
+      if (!this.available() || !single || !tasks.some(t => t.taskId === single)) return;
+      selected = [single];
+      const active = trips.filter(t => ['open', 'locked', 'exception'].includes(t.status));
+      if (active.length > 1 || active.some(t => t.status !== 'open' || t.channel !== channel)) {
+        return this.setData({ error: '请先完成当前行程' });
+      }
+      trip = active[0]?.tripId;
+    }
     if (!this.available() || !selected.length) return;
     const target = trips.find(t => t.tripId === trip);
     if (trip && (!target || target.channel !== channel || target.status !== 'open')) return;

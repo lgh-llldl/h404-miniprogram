@@ -360,3 +360,27 @@ test('automatic resume and reconnect keep unchanged picks, never silently shrink
   assert.match(p.data.notice, /重新选择/);
   assert.equal(f.writes.length, 0);
 });
+
+test('quick claim isolates one task from batch selection and appends only to an eligible trip', async t => {
+  const f = await fixture(t);
+  for(let i=0;i<3;i++) await f.paid(single);
+  const p=await f.login();
+  const [a,b,c]=p.data.tasks.map(t=>t.taskId);
+  p.onToggle(tap({id:a}));
+  await f.submit({single:b});
+  assert.equal(f.writes[0].path,'/deliveries/'+b+'/claim');
+  assert.equal(p.data.trips[0].count,1);
+  assert.ok(p.data.tasks.some(t=>t.taskId===a));
+  const trip=p.data.trips[0];
+  await f.submit({single:c});
+  assert.equal(f.writes[1].body.tripId,trip.tripId);
+  assert.equal(p.data.trips.length,1);
+  assert.equal(p.data.trips[0].count,2);
+  for(const patch of [{count:5},{status:'locked'},{status:'exception'},{channel:'convenience'}]){
+    p.setData({trips:[{...trip,...patch}],error:''});
+    p.onClaim(tap({single:a}));
+    assert.ok(p.data.error);
+    assert.equal(p.data.busy,false);
+  }
+  assert.equal(f.writes.length,2);
+});

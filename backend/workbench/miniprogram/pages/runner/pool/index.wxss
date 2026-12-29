@@ -21,3 +21,7 @@ button[disabled] { opacity: .55; }
 .task button,.tabs button { min-height:44px; min-width:44px; display:flex; align-items:center; justify-content:center }
 .task .detail { margin-top:12rpx }
 .selection { margin-left:20rpx; color:#b71824; font-size:26rpx }
+.claim-row { display:flex; align-items:center; gap:20rpx }
+.claim-select { flex:1; min-width:0; min-height:44px }
+.claim-select .meta { margin:4rpx 0 0 }
+.task .claim-one { flex:none; margin:0; min-width:76px; min-height:44px; border-radius:22px; background:#d51020; color:#fff; font-size:30rpx; font-weight:600 }

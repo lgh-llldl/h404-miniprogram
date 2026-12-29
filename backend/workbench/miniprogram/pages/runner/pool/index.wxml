@@ -46,9 +46,12 @@
       <button hover-class="none" class="{{channel === 'convenience' ? 'primary' : ''}}" data-channel="convenience" bindtap="onChannel">小卖部</button>
     </view>
     <view wx:if="{{!loading && !stale && !tasks.length}}" class="empty">暂无可领取的{{channel === 'hot_food' ? '热食' : '小卖部'}}订单</view>
-    <view wx:for="{{tasks}}" wx:key="taskId" aria-role="button" aria-pressed="{{item.selected}}" class="task {{item.selected ? 'selected' : ''}}" data-id="{{item.taskId}}" bindtap="onToggle">
-      <view>{{item.selected ? '✓ 已选' : '○ 选择'}} · {{item.count}} 家门店 · 单笔报价 {{item.quote}}</view>
-      <view class="meta">{{item.campus}}</view>
+    <view wx:for="{{tasks}}" wx:key="taskId" class="task claim-row {{item.selected ? 'selected' : ''}}">
+      <view class="claim-select" aria-role="button" aria-pressed="{{item.selected}}" data-id="{{item.taskId}}" bindtap="onToggle">
+        <view>{{item.selected ? '✓ 已选' : '○ 选择'}} · {{item.count}} 家门店</view>
+        <view class="meta">单笔报价 {{item.quote}}</view>
+      </view>
+      <button hover-class="none" class="primary claim-one" size="mini" data-single="{{item.taskId}}" catchtap="onClaim" disabled="{{stale}}">接单</button>
     </view>
     <button wx:if="{{tasks.length && !stale}}" hover-class="none" class="primary" disabled="{{!selected.length}}" bindtap="onClaim">新建行程 · 领取 {{selected.length}} 单</button>
   </view>
