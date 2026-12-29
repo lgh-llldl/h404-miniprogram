@@ -85,6 +85,11 @@ test('entry → merchant A/B and convenience via loopback Mock', async t => {
   online({ isConnected: true });
   await until(() => !page.data.loading);
   const first = () => page.data.orders[0];
+  const expand = tap({ id: first().merchantOrderId });
+  page.toggleOrder(expand);
+  assert.equal(page.data.expandedId, shops.mer_hot_a);
+  page.toggleOrder(expand);
+  assert.equal(page.data.expandedId, '');
   assert.deepEqual(page.data.orders.map(o => o.merchantOrderId), [shops.mer_hot_a]);
   assert.equal(first().items.length, 1);
   assert.ok(first().orderNo);

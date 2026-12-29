@@ -2,28 +2,28 @@
   <brand-header title="管理员工作台">
     <session-bar actionText="退出 / 切换" bind:action="onLogout" />
   </brand-header>
-  <navigator url="/pages/inbox/index" class="btn btn--secondary btn--small">订单消息</navigator>
-  <navigator url="/pages/admin/reports/index" class="btn btn--secondary btn--small">消息举报</navigator>
-
   <view wx:if="{{loadError}}" class="notice notice--error">{{loadError}}</view>
   <view wx:if="{{loadError}}" class="btn btn--secondary btn--small retry-btn" bindtap="onRefresh">重新加载</view>
 
   <view class="section">
     <view class="section__head">
       <view class="section__head-main">
-        <text class="section__title">常用操作</text>
+        <text class="section__title">日常处理</text>
       </view>
+      <navigator url="/pages/inbox/index" class="work-link">订单消息</navigator>
+      <navigator url="/pages/admin/reports/index" class="work-link">消息举报</navigator>
     </view>
     <view class="panel-grid">
       <view
         wx:for="{{panels}}"
         wx:key="key"
-        class="panel-card"
+        class="panel-card {{item.key==='after-sales'?'priority':''}}" aria-role="button"
         data-url="{{item.url}}"
         bindtap="onNavigate"
       >
         <text class="panel-card__title">{{item.title}}</text>
-        <text class="panel-card__desc">{{item.desc}}</text>
+        <text class="panel-card__desc" wx:if="{{item.key==='after-sales' && ops.loaded}}">待处理 {{ops.openAfterSales}} · 退款 {{ops.pendingRefunds}}</text>
+        <text class="panel-card__desc" wx:else>{{item.desc}}</text>
       </view>
     </view>
   </view>
@@ -31,10 +31,11 @@
   <view class="section">
     <view class="section__head">
       <view class="section__head-main">
-        <text class="section__title">运营概览</text>
+        <view aria-role="button" aria-expanded="{{statsOpen}}" class="work-link" bindtap="toggleStats">{{statsOpen?'收起运营概览':'查看运营概览'}} {{statsOpen?'⌃':'⌄'}}</view>
       </view>
       <text class="section__action" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新'}}</text>
     </view>
+    <block wx:if="{{statsOpen}}">
     <view wx:if="{{loadedOnce || loading}}" class="metric-grid">
       <view class="metric-grid__item">
         <metric-card
@@ -106,9 +107,7 @@
       <status-tag text="已关闭/取消 {{summary.closedOrCancelled}}" type="muted" outline="{{true}}" />
       <status-tag text="最近刷新：{{lastLoadedAt || '—'}}" type="muted" outline="{{true}}" />
     </view>
-  </view>
-
-  <view class="section">
+    </block>
     <view class="section__head">
       <view class="section__head-main">
         <text class="section__title">订单列表</text>

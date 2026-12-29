@@ -65,9 +65,9 @@ function onSessionChange(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
-function invalidateViews() {
+function invalidateViews(userId) {
   for (const listener of [...listeners]) {
-    try { listener(); } catch (_) { /* A disposed page cannot block logout. */ }
+    try { listener(userId); } catch (_) { /* A disposed page cannot block logout. */ }
   }
 }
 function saveSession(raw, wxApi) {
@@ -81,7 +81,7 @@ function saveSession(raw, wxApi) {
       // storage write failure should not prevent returning the live session
     }
   }
-  invalidateViews();
+  invalidateViews(session.userId);
   return session;
 }
 

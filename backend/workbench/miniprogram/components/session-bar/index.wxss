@@ -20,3 +20,5 @@
 .session-bar__action:active {
   background-color: #fff0f0;
 }
+
+.session-bar__action { min-height:44px; box-sizing:border-box; display:flex; align-items:center }

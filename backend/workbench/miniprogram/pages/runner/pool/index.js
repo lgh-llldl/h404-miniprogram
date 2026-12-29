@@ -113,7 +113,7 @@ function detailFor(task, data) {
   };
 }
 
-const cleared = () => ({ tasks: [], trips: [], selected: [], detail: null, busy: false,
+const cleared = () => ({ openingId: '', tasks: [], trips: [], selected: [], detail: null, busy: false,
   stale: false, loading: false, error: '', notice: '', actorId: '', expiryText: '', mock: false });
 // slideReset is intentionally kept out of cleared(): bumping it tells every
 // <slide-confirm> on the page to spring back to the left.
@@ -121,6 +121,7 @@ const cleared = () => ({ tasks: [], trips: [], selected: [], detail: null, busy:
 Page({
   data: { ...cleared(), channel: 'hot_food', slideReset: 0 },
   onLoad() {
+    this._stopSession = manager.onSessionChange(() => { this.hiddenView = null; this.clear(); });
     this.seq = 0;
     this.online = e => { if (e.isConnected && this.visible) this.onRefresh(); };
     if (wx.onNetworkStatusChange) wx.onNetworkStatusChange(this.online);
@@ -141,6 +142,7 @@ Page({
     this.clear();
   },
   onUnload() {
+    this._stopSession?.();
     this.unloaded = true;
     this.hiddenView = null;
     this.onHide();
@@ -273,14 +275,17 @@ Page({
     if (this.data.detail && this.data.detail.taskId === task.taskId) return this.setData({ detail: null });
     const seq = this.seq;
     // 切换到另一单详情时保留当前已展开的详情，等新详情返回后替换，避免详情区域先收起再展开闪一下。
-    this.setData({ busy: true, error: '', notice: '' });
+    this.setData({ busy: true, openingId: task.taskId, error: '', notice: '' });
     try {
       const response = await api.getDetail(task.orderId);
       if (this.current(seq)) {
-        this.setData({ busy: false, detail: detailFor(task, response.data) });
+        this.setData({ busy: false, openingId: '', detail: detailFor(task, response.data) });
       }
     } catch (err) {
-      if (this.current(seq)) return this.recover(err, '详情不可用，请核对任务归属和进度');
+      if (this.current(seq)) {
+        this.setData({openingId:''});
+        return this.recover(err, '详情不可用，请核对任务归属和进度');
+      }
     }
   },
   onClaim(e) {

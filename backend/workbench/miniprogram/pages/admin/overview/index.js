@@ -117,6 +117,7 @@ function optionalFetch(promise) {
 
 Page({
   data: {
+    statsOpen: false,
     envLabel: '',
     roleLabel: '管理员',
     actorId: '',
@@ -149,6 +150,7 @@ Page({
   },
 
   onLoad: function () {
+    this._stopSession = manager.onSessionChange(() => this.resetAccountData());
     this._loadSeq = 0;
     this._sessionKey = '';
     this._loggingOut = false;
@@ -160,12 +162,15 @@ Page({
   },
 
   onUnload: function () {
+    this._stopSession?.();
     this._loadSeq += 1;
   },
 
   onPullDownRefresh: function () {
     this.loadData(true);
   },
+
+  toggleStats() { this.setData({statsOpen: !this.data.statsOpen}); },
 
   onRefresh: function () {
     this.loadData(false);
@@ -194,19 +199,24 @@ Page({
   onLogout: function () {
     if (this._loggingOut) return;
     this._loggingOut = true;
+    this.resetAccountData();
+    manager.logout().finally(() => {
+      this._loggingOut = false;
+      guard.redirectToEntry('logged_out');
+    });
+  },
+
+  resetAccountData: function () {
     this._loadSeq += 1;
     this._sessionKey = '';
     this.setData({
+      actorId: '', expiryText: '—', expiryNote: '', lastLoadedAt: '', statsOpen: false,
       orders: [],
       loadError: '',
       loading: false,
       loadedOnce: false,
       summary: { total: 0, paid: 0, pending: 0, delivering: 0, closedOrCancelled: 0 },
       ops: { loaded: false, openAfterSales: 0, pendingRefunds: 0, openExceptions: 0, activeMerchants: 0, activeRunners: 0 }
-    });
-    manager.logout().finally(() => {
-      this._loggingOut = false;
-      guard.redirectToEntry('logged_out');
     });
   },
 
@@ -238,6 +248,7 @@ Page({
   loadData: function (fromPullDown) {
     const access = guard.ensurePageAccess(ROLE);
     if (!access.allowed) {
+      this.resetAccountData();
       if (fromPullDown && typeof wx !== 'undefined' && typeof wx.stopPullDownRefresh === 'function') {
         wx.stopPullDownRefresh();
       }

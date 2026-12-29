@@ -1,3 +1,4 @@
+const auth = require("../../utils/auth");
 const vip = require("../../utils/vip");
 const { plans, yuan } = require("../../data/vip-config");
 const { isStoreLine } = require("../../utils/cart");
@@ -32,6 +33,17 @@ Page({
     loading: true, cancelling: "", loadError: "", vipError: ""
   },
   onLoad() {
+    this._owner = auth.getSession()?.userId;
+    this._stopSession = auth.onSessionChange(id => {
+      // Initial login and token renewal for the same user keep their own in-flight reads.
+      if (!id || (this._owner && this._owner !== id)) {
+        this._seq = (this._seq || 0) + 1;
+        this._epoch = (this._epoch || 0) + 1;
+        this.showOrders([], [], {loading:false, cancelling:"", unreadMessages:0,
+          loadError:"登录已变化", vipError:"登录已变化"});
+      }
+      this._owner = id;
+    });
     const capsule = wx.getMenuButtonBoundingClientRect();
     this.setData({ titleTop: capsule.top, titleHeight: capsule.height });
   },
@@ -54,7 +66,7 @@ Page({
       vipError: passes ? "" : "会员订单未同步"
     });
   },
-  onUnload() { this._seq = -1; this._orders = []; },
+  onUnload() { this._stopSession?.(); this._seq = -1; this._orders = []; },
   retry() { if (!this.data.loading) return this.onShow(); },
   async onPullDownRefresh() {
     try { await this.onShow(); } finally { wx.stopPullDownRefresh(); }
@@ -114,19 +126,22 @@ Page({
     const id = e.currentTarget.dataset.id;
     if (this.data.loading || this.data.cancelling || !(this._orders || []).some(o =>
       o.type === "membership" && o.id === id && o.paymentStatus === "unpaid")) return;
+    const epoch = this._epoch;
+    const current = () => this._seq !== -1 && epoch === this._epoch;
     this.setData({ cancelling: id });
-    const release = () => { if (this._seq !== -1) this.setData({ cancelling: "" }); };
+    const release = () => { if (current()) this.setData({ cancelling: "" }); };
     wx.showModal({
       title: "取消待付款", content: "合并支付的商品和月卡会一起取消。",
       fail: release,
       success: async res => {
-        if (!res.confirm || this._seq === -1) return release();
+        if (!res.confirm || !current()) return release();
         try {
           await vip.request("/membership/purchases/" + id + "/cancel", {});
         } catch (err) {
+          if (!current()) return;
           wx.showToast({ title: "请核对最新订单状态", icon: "none" });
         } finally {
-          if (this._seq !== -1) await this.onShow();
+          if (current()) await this.onShow();
           release();
         }
       }
