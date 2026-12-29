@@ -236,8 +236,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
     return { status: ful || "paid", statusText: "处理中" };
   }
 
-  async function customerOrderListItem(record, auth) {
-    const tickets = await afterSales.listForOrder(record.order.id);
+  function customerOrderListItem(record, auth, tickets) {
     const base = publicOrder(record, auth);
     const student = mapStudentStatus(record.order, record.order.delivery_status);
     return {
@@ -255,7 +254,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
   async function customerOrderDetail(record, auth) {
     const tickets = await afterSales.listForOrder(record.order.id);
     const history = await afterSales.statusHistory(record.order.id);
-    const base = await customerOrderListItem(record, auth);
+    const base = customerOrderListItem(record, auth, tickets);
     return {
       ...base,
       afterSales: tickets,
@@ -1087,26 +1086,41 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
     return callback(receipt, payment.channel, requestId);
   }
 
-  async function loadOrder(orderId) {
-    const order = await db.one(`SELECT o.*, o.business_date::text business_day, dt.id delivery_task_id, dt.status delivery_status, b.name building_name, p.id purchase_id,coalesce(p.price_fen,0) pass_fen
+  // One statement snapshot per read. Keep the owner predicate on the parent;
+  // never join child collections to each other (that would multiply lines).
+  const lines = `SELECT i.sku_id,i.merchant_id,i.product_name_snapshot,i.quantity,i.unit_price_fen,
+    i.line_subtotal_fen,i.noodle_service_qty,i.noodle_free_qty,i.noodle_paid_qty,
+    i.remark,i.spec_snapshot FROM order_items i`;
+  async function readOrders(scope, id) {
+    const list = scope === "customer";
+    const where = scope === "admin" ? "" : list ? "WHERE o.customer_id=$1" : "WHERE o.id=$1";
+    const rows = await db.many(`SELECT o.*, o.business_date::text business_day,
+      dt.id delivery_task_id, dt.status delivery_status, b.name building_name,
+      p.id purchase_id,coalesce(p.price_fen,0) pass_fen,
+      (SELECT id FROM payments WHERE order_id=o.id
+        ORDER BY (status='succeeded') DESC, created_at DESC LIMIT 1) AS selected_payment,
+      ARRAY(SELECT row_to_json(line) FROM (${lines} WHERE i.order_id=o.id ORDER BY i.created_at,i.id) line) AS line_rows,
+      ARRAY(SELECT json_build_object('id',m.id,'merchant_id',m.merchant_id,
+        'kitchen_status',m.kitchen_status,'pickup_code',m.pickup_code,'accept_mode_snapshot',m.accept_mode_snapshot,
+        'accept_rule_version',m.accept_rule_version,'version',m.version,'created_at',m.created_at)
+        FROM merchant_orders m WHERE m.order_id=o.id ORDER BY m.created_at,m.id) AS store_rows
+      ${list ? `,ARRAY(SELECT json_build_object('ticketId',a.id,'status',a.status)
+        FROM after_sales_tickets a WHERE a.order_id=o.id ORDER BY a.created_at DESC,a.id DESC) AS ticket_rows` : ""}
       FROM orders o LEFT JOIN buildings b ON b.id=o.address_snapshot->>'buildingId'
       LEFT JOIN LATERAL (
         SELECT id,status FROM delivery_tasks WHERE order_id=o.id
         ORDER BY (status='cancelled'), created_at DESC, id DESC LIMIT 1
       ) dt ON true
-      LEFT JOIN membership_purchases p ON p.order_id=o.id WHERE o.id=$1`, [orderId]);
-    if (!order) return null;
-    const items = await db.many("SELECT * FROM order_items WHERE order_id = $1 ORDER BY created_at, id", [orderId]);
-    const merchantOrders = await db.many(
-      "SELECT * FROM merchant_orders WHERE order_id = $1 ORDER BY created_at, id",
-      [orderId]
-    );
-    const payment = await db.one(
-      `SELECT * FROM payments WHERE order_id = $1
-       ORDER BY (status = 'succeeded') DESC, created_at DESC LIMIT 1`,
-      [orderId]
-    );
-    return { order, items, merchantOrders, payment };
+      LEFT JOIN membership_purchases p ON p.order_id=o.id ${where}
+      ORDER BY o.created_at DESC,o.id DESC`, scope === "admin" ? [] : [id]);
+    return rows.map(({line_rows, store_rows, selected_payment, ticket_rows, ...order}) => ({
+      order, items:line_rows, merchantOrders:store_rows, tickets:ticket_rows,
+      payment:selected_payment ? {id:selected_payment} : null
+    }));
+  }
+
+  async function loadOrder(orderId) {
+    return (await readOrders("detail", orderId))[0] || null;
   }
 
   function itemView(row) {
@@ -1199,41 +1213,26 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
   }
 
   async function listOrdersForCustomer(userId, auth) {
-    const rows = await db.many(
-      "SELECT id FROM orders WHERE customer_id = $1 ORDER BY created_at DESC, id DESC",
-      [userId]
-    );
-    const items = [];
-    for (const row of rows) {
-      const record = await loadOrder(row.id);
-      if (record) items.push(await customerOrderListItem(record, auth));
-    }
-    return { items };
+    const records = await readOrders("customer", userId);
+    return { items: records.map(record => customerOrderListItem(record, auth, record.tickets)) };
   }
 
   async function listOrdersForAdmin(auth) {
-    const rows = await db.many("SELECT id FROM orders ORDER BY created_at DESC, id DESC");
-    const items = [];
-    for (const row of rows) {
-      const record = await loadOrder(row.id);
-      if (record) items.push(publicOrder(record, auth));
-    }
-    return { items };
+    const records = await readOrders("admin");
+    return { items: records.map(record => publicOrder(record, auth)) };
   }
 
   async function listMerchantOrders(merchantId) {
     const rows = await db.many(
-      `SELECT m.*, o.order_no, o.display_order_no, o.business_date::text business_day, o.address_snapshot, b.name building_name FROM merchant_orders m
-       JOIN orders o ON o.id=m.order_id LEFT JOIN buildings b ON b.id=o.address_snapshot->>'buildingId'
+      `SELECT m.*, o.order_no, o.display_order_no, o.business_date::text business_day, o.address_snapshot, b.name building_name,
+       ARRAY(SELECT row_to_json(line) FROM (${lines} WHERE i.merchant_order_id=m.id ORDER BY i.created_at,i.id) line) AS line_rows
+       FROM merchant_orders m JOIN orders o ON o.id=m.order_id LEFT JOIN buildings b ON b.id=o.address_snapshot->>'buildingId'
        WHERE m.merchant_id = $1 ORDER BY m.created_at DESC, m.id DESC`,
       [merchantId]
     );
     const items = [];
     for (const row of rows) {
-      const rowItems = await db.many(
-        "SELECT * FROM order_items WHERE merchant_order_id = $1 ORDER BY created_at, id",
-        [row.id]
-      );
+      const rowItems = row.line_rows;
       items.push({
         merchantOrderId: row.id,
         orderId: row.order_id,
