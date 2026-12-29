@@ -2,15 +2,23 @@
 +++ b/container/backend/deploy/phone-gateway.js
 @@ -18 +18,2 @@
 -function gateway({port, persistence, rows, pool}) {
-+function gateway({loopbackKey,port, persistence, rows, pool, takeBuyer}) {
++function gateway({loopbackKey,port, persistence, rows, pool, takeBuyer, takeStaff}) {
 +  if(typeof loopbackKey!=="string"||!/^[a-f0-9]{64}$/.test(loopbackKey))throw Error("LOCAL_ONLY");
 @@ -48 +49 @@
 -      const headers={"content-type":"application/json"};
 +      const headers={"content-type":"application/json","x-h404-internal":loopbackKey};
-@@ -55 +56,2 @@
+@@ -55 +56,4 @@
 -        account=rows.find(a=>a.digest===sha(invite));
 +        account=rows.find(a=>a.digest===sha(invite));
 +        if (!account && base==="/api/v1/auth/wechat" && takeBuyer?.(sha(invite))) account=rows.find(a=>a.id==="qa_buyer" && a.role==="customer");
++        const staff=!account && base==="/api/v1/auth/workbench/login" && takeStaff?.(sha(invite),body?.username);
++        if (staff) account=rows.find(a=>a.id===staff.username && a.role!=="customer");
+@@ -59,2 +63,3 @@
+-          if (body?.username!==account.id || typeof body.password!=="string" || body.password.length<16) return reject();
+-          input={username:account.id,password:body.password};
++          const credentials=staff || body;
++          if (credentials?.username!==account.id || typeof credentials.password!=="string" || credentials.password.length<16) return reject();
++          input={username:account.id,password:credentials.password};
 --- a/container/backend/deploy/phone.js
 +++ b/container/backend/deploy/phone.js
 @@ -2 +1,0 @@

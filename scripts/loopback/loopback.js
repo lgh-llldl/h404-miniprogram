@@ -78,6 +78,86 @@ function prepareBuyer(dir){
   // Consume synchronously before any upstream I/O. A failed attempt requires manual login.
   return digest=>Date.now()<expires && digests.delete(digest);
 }
+// Only emitted into newly generated local projects. The account password stays on the server.
+function prepareStaff(dir,passwords){
+  const expires=Date.now()+30*60*1000;
+  const pending=new Map();
+  const labels={qa_shop:"热食 A",qa_shop_b:"热食 B",qa_store:"小卖部",qa_runner:"跑腿员",qa_admin:"运营管理员"};
+  for(const project of ["workbench/miniprogram","dual/staff"]){
+    const base=path.join(dir,project),entry=path.join(base,"pages/entry/index");
+    const tickets={};
+    for(const name of Object.keys(labels)){
+      check(Object.hasOwn(passwords,name),"LOCAL_ACCOUNT");
+      tickets[name]=Array.from({length:16},()=>{
+        const ticket=hex(32);
+        pending.set(createHash("sha256").update(ticket).digest("hex"),name);
+        return ticket;
+      });
+    }
+    const phone=path.join(base,"phoneTest.js");
+    const transport=fs.readFileSync(phone,"utf8");
+    const marker="if (login) data.invite=await credential(api);";
+    check(transport.includes(marker)&&transport.includes('url:"http://127.0.0.1:18112/private-test"'),"LOCAL_TEMPLATE");
+    fs.writeFileSync(phone,transport.replace(marker,`if (login) {
+    const platform=api.getDeviceInfo?.().platform || api.getSystemInfoSync?.().platform;
+    if(platform!=="devtools" || path!=="/api/v1/auth/workbench/login" || !o.data?.localTicket) throw Error("LOCAL_ONLY");
+    data.invite=o.data.localTicket;
+    data.body={username:o.data.username};
+  }`));
+    const src=fs.readFileSync(entry+".js","utf8");
+    check(src.includes("Page({")&&src.includes("  onInputUsername:"),"LOCAL_ENTRY");
+    const page=src.slice(0,src.indexOf("  onInputUsername:"))
+      .replace("Page({","const localTickets="+JSON.stringify(tickets)+";\nPage({")
+      .replace("noticeText: reasonNotice ? reasonNotice.text : '',","noticeText: '',");
+    fs.writeFileSync(entry+".js",page+`
+  onUnload(){this._unloaded=true;},
+  async choose(e){
+    if(this._unloaded||this.data.passwordSubmitting||this.data.restoring||sessionStore.getSession())return;
+    const username=e.currentTarget.dataset.id;
+    if(!Object.prototype.hasOwnProperty.call(localTickets,username))return;
+    const revision=manager.sessionRevision();
+    this.setData({passwordSubmitting:true,noticeText:'',activeIdentityId:username});
+    try{
+      const api=wx.getAccountInfoSync().miniProgram;
+      const platform=wx.getDeviceInfo?.().platform || wx.getSystemInfoSync?.().platform;
+      if(api.envVersion!=='develop'||platform!=='devtools')throw Error();
+      const key=require('../../phoneTest').scope+':staff:'+username;
+      const index=Number(wx.getStorageSync(key)||0);
+      const localTicket=localTickets[username][index];
+      if(Date.now()>=${expires}||!localTicket)throw Error();
+      wx.setStorageSync(key,index+1);
+      const response=await require('../../api/request').request({method:'POST',url:'/auth/workbench/login',
+        auth:false,data:{username,localTicket}});
+      if(this._unloaded||revision!==manager.sessionRevision())return;
+      if(response.data?.roleId!==username)throw Error();
+      const established=manager.establishPasswordSession(response.data);
+      this.setData({restoring:true});
+      this.enterRole(established.session);
+    }catch(_){
+      if(!this._unloaded&&revision===manager.sessionRevision())
+        this.setData({noticeType:'error',noticeText:'登录未完成。请使用本轮本机模拟器，检查服务后重试。票据过期请停止后重新启动。'});
+    }finally{
+      if(!this._unloaded)this.setData({passwordSubmitting:false,activeIdentityId:''});
+    }
+  }
+});\n`);
+    fs.chmodSync(entry+".js",0o600);
+    const buttons=Object.entries(labels).map(([id,label])=>
+      `<button hover-class="none" style="width:100%;margin:20rpx 0" bindtap="choose" data-id="${id}" disabled="{{passwordSubmitting}}" loading="{{activeIdentityId==='${id}'}}">${label}</button>`).join("\n");
+    fs.writeFileSync(entry+".wxml",`<view class="page">
+  <brand-header title="H404 工作台" subtitle="本机模拟 · 选择身份登录" />
+  <view wx:if="{{noticeText}}" class="notice notice--{{noticeType}}">{{noticeText}}</view>
+  <view wx:if="{{restoring}}" class="notice notice--info">正在恢复上次登录…</view>
+  <view wx:else class="section login-card">${buttons}</view>
+</view>`);
+  }
+  return (digest,name)=>{
+    if(Date.now()>=expires || typeof name!=="string" || pending.get(digest)!==name)return null;
+    pending.delete(digest);
+    return {username:name,password:passwords[name]};
+  };
+}
+
 async function start(bin,run,cancelled,dir){
   const trace=(label)=>{
     const line=new Date().toISOString()+" "+label;
@@ -178,7 +258,7 @@ async function start(bin,run,cancelled,dir){
     await stage("PROVISION",()=>require(base+"deploy/phone").provision(pool,rows,passwords),30000);
     internal=await stage("INTERNAL_API",()=>require(base+"mock/server").start(0,{testSchema:schema,loopbackKey}));
     const persistence=require(base+"db/pg_orders").createOrderPersistence({db:require(base+"db/dal").createDal(pool)});
-    front=require(base+"deploy/phone-gateway").gateway({loopbackKey,port:internal.address().port,rows,persistence,pool,takeBuyer:prepareBuyer(dir)});
+    front=require(base+"deploy/phone-gateway").gateway({loopbackKey,port:internal.address().port,rows,persistence,pool,takeBuyer:prepareBuyer(dir),takeStaff:prepareStaff(dir,passwords)});
     check(internal.address().address==="127.0.0.1","API_NOT_LOCAL");
     const handler=front.listeners("request")[0];
     front.removeListener("request",handler);
@@ -196,7 +276,7 @@ async function start(bin,run,cancelled,dir){
     await stage("GATEWAY_18112",()=>{front.listen(port,"127.0.0.1");return once(front,"listening")},5000);
     check(front.address().address==="127.0.0.1" && await stage("READINESS",()=>require(base+"deploy/probes").check(pool,"/readyz")),"LOCAL_NOT_READY");
     console.log("仅限本机模拟器。PG",pgport,"内部 API",internal.address().port,"网关",port);
-    for(const a of rows) console.log(a.id+" "+(a.scope||a.role)+(passwords[a.id]?" 密码 "+passwords[a.id]:"")+"\n授权码 "+invites[a.id]);
+    for(const a of rows.filter(a=>a.role==="customer")) console.log(a.id+" "+a.role+"\n授权码 "+invites[a.id]);
     return close;
   }catch(e){await close();throw e}
 }
