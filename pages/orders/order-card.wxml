@@ -19,7 +19,12 @@
     </view>
     <view class="products">
       <view class="art count-{{order.art.length}}" wx:if="{{order.art.length}}">
-        <image wx:for="{{order.art}}" wx:key="*this" class="food slot-{{index}}" mode="aspectFit" src="{{item}}"/>
+        <block wx:for="{{order.art}}" wx:key="*this">
+          <view wx:if="{{item === '/pages/menu/suanmeitang.png'}}" class="food slot-{{index}}">
+            <menu-photo src="{{item}}" mode="aspectFit"/>
+          </view>
+          <image wx:else class="food slot-{{index}}" mode="aspectFit" src="{{item}}"/>
+        </block>
       </view>
       <view class="summary">{{order.summary}}</view>
       <view class="amount">

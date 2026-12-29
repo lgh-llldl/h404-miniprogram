@@ -1,5 +1,4 @@
 @import "./styles/tokens.wxss";
-@import "./styles/patterns.wxss";
 
 /* H404 dorm-first: 当面交 · 不进柜 · 分装保脆 */
 page {

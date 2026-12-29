@@ -6,5 +6,6 @@
   "navigationBarTextStyle": "black",
   "backgroundColor": "#F7F2EE",
   "backgroundTextStyle": "dark",
-  "usingComponents": {}
+  "usingComponents": { "menu-photo": "/pages/menu/photo" },
+  "componentPlaceholder": { "menu-photo": "view" }
 }

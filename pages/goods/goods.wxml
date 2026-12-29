@@ -1,7 +1,8 @@
 <view class="page has-bar" wx:if="{{food}}">
   <view class="closed" wx:if="{{!shopOpen}}">{{closedBanner}}</view>
   <view class="stage {{food.image ? 'square' : ''}}">
-    <image wx:if="{{!imgErr}}" class="stage-img" src="{{imageSrc}}" mode="{{food.single ? 'aspectFit' : 'aspectFill'}}" binderror="onImgErr"/>
+    <menu-photo wx:if="{{!imgErr && food.single}}" class="stage-img" src="{{imageSrc}}" mode="aspectFit" bind:error="onImgErr"/>
+    <image wx:elif="{{!imgErr}}" class="stage-img" src="{{imageSrc}}" mode="aspectFill" binderror="onImgErr"/>
     <text wx:else class="stage-emoji">{{food.emoji || '🍗'}}</text>
   </view>
   <view class="info">

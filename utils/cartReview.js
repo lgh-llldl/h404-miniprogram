@@ -10,7 +10,8 @@ const defaultPack = packagingOptions.filter(p => p.default).map(p => p.label).jo
 function displayCart(raw) {
   return raw.map(item => {
     const food = findFood(item.id);
-    const shop = /^shop-([a-z0-9-]+)$/.exec(item.id);
+    // Only numbered catalog items have photos. Legacy IDs use the checkout placeholder.
+    const shop = /^shop-(\d{2}-[a-z0-9-]+)$/.exec(item.id);
     const image = food ? foodImage(item.id) : shop ? "/pages/store/" + shop[1] + ".jpg" : "";
     const packs = (item.packs || []).join(" · ");
     const spec = food && packs === defaultPack ? "" : packs;

@@ -52,7 +52,31 @@ require("./mock-mini").run(async ({ app, storage, mount, routes }) => {
     assert.equal(config.componentPlaceholder[tag],"view");
     assert(markup.includes("<"+tag+" "));
     assert(require(root+component+".json").component);
-    assert(fs.readFileSync(root+component+".wxml","utf8").includes('mode="aspectFill"'));
+    const image = fs.readFileSync(root+component+".wxml","utf8");
+    if (sub === "store") assert(image.includes('mode="aspectFill"'));
+    else {
+      let photo;
+      global.Component = def => { photo = def; };
+      require(root+component+".js");
+      delete global.Component;
+      assert.equal(photo.properties.mode.value, "aspectFill");
+      assert(image.includes('mode="{{mode}}" binderror="onError"'));
+      for (const [page, view] of [["goods", "goods"], ["orders", "order-card"]]) {
+        const cfg = require("../pages/"+page+"/"+page+".json");
+        assert.equal(cfg.usingComponents[tag], component);
+        assert.equal(cfg.componentPlaceholder[tag], "view");
+        const source = fs.readFileSync(path.join(root, "pages", page, view+".wxml"), "utf8");
+        assert.match(source, /<menu-photo\b[^>]*mode="aspectFit"/);
+      }
+      wx.setNavigationBarTitle = () => {};
+      const goods = mount("goods", {id:"hot-suanmeitang"});
+      assert.equal(goods.data.imageSrc, "/pages/menu/suanmeitang.png");
+      photo.methods.onError.call({ triggerEvent(name) {
+        assert.equal(name, "error");
+        goods.onImgErr();
+      } }, {detail:{}});
+      assert.equal(goods.data.imgErr, true);
+    }
   }
   console.log("PASS checkout has explicit async image components in both owning subpackages");
 });

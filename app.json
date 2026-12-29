@@ -15,14 +15,7 @@
     "pages/checkout/checkout",
     "pages/order-detail/order-detail",
     "pages/messages/messages",
-    "pages/coupons/coupons",
-    "pages/error404/error404",
-    "pages/remark/remark",
-    "pages/captain/captain",
-    "pages/packaging/packaging",
-    "pages/privacy/privacy",
-    "pages/vip-agreement/vip-agreement",
-    "pages/compliance/compliance"
+    "pages/coupons/coupons"
   ],
   "window": {
     "navigationBarTitleText": "H404",
@@ -65,11 +58,13 @@
     { "root": "pages/forum", "pages": ["forum"] },
     { "root": "pages/menu", "pages": ["menu"] },
     { "root": "pages/store", "pages": ["store", "detail"] },
-    {
-      "root": "pages/help",
-      "pages": [
-        "help"
-      ]
-    }
+    { "root": "pages/help", "pages": ["help"] },
+    { "root": "pages/privacy", "pages": ["privacy"] },
+    { "root": "pages/vip-agreement", "pages": ["vip-agreement"] },
+    { "root": "pages/compliance", "pages": ["compliance"] },
+    { "root": "pages/error404", "pages": ["error404"] },
+    { "root": "pages/captain", "pages": ["captain"] },
+    { "root": "pages/packaging", "pages": ["packaging"] },
+    { "root": "pages/remark", "pages": ["remark"] }
   ]
 }
