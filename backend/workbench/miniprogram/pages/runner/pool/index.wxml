@@ -6,7 +6,7 @@
     <view class="section__head">
       <text class="section__title">{{trips.length?'进行中 · '+trips.length:'我的行程'}}</text>
       <navigator url="/pages/inbox/index" class="work-link">订单消息</navigator>
-      <text class="section__action" aria-role="button" bindtap="onRefresh">{{loading ? '同步中…' : '刷新'}}</text>
+      <text class="section__action" aria-role="button" aria-disabled="{{loading}}" bindtap="onRefresh">{{loading ? '同步中…' : '刷新'}}</text>
     </view>
     <view wx:if="{{notice}}" class="notice">{{notice}}</view>
     <view wx:if="{{error}}" class="notice notice--error">{{error}}</view>
@@ -30,7 +30,7 @@
             <slide-confirm wx:if="{{item.ready && task.status === 'assigned'}}" text="我已取餐" reset-key="{{slideReset}}" data-action="pickup" data-sub="{{item.merchantOrderId}}" bind:confirm="onSlideConfirm" />
           </view>
           <view wx:if="{{detail.canComplete}}" capture-bind:touchstart="onProofHint">
-            <slide-confirm text="我已送达" reset-key="{{slideReset}}" data-action="complete" bind:confirm="onSlideConfirm" />
+            <slide-confirm text="我已送达" hint="拍清餐品和门牌，避开人脸" reset-key="{{slideReset}}" data-action="complete" bind:confirm="onSlideConfirm" />
           </view>
           <button hover-class="none" wx:if="{{detail.pgActions}}" size="mini" data-action="exception" bindtap="onAction">上报异常</button>
           <view wx:else class="meta">内存模拟暂不支持出发与异常上报，异常请联系管理员。</view>

@@ -163,6 +163,19 @@ test('entry → cross-store pickup → clear storage and re-login → one handof
   assert.equal((await f.events('admin')).filter(e => e.eventType === 'delivery.completed').length, 1);
 });
 
+test('runner refresh ignores a second tap while the first read is pending', async t => {
+  const f = await fixture(t);
+  const p = await f.login();
+  let reads = 0;
+  f.inject = () => { reads += 1; return null; };
+  p.data.loading = true;
+  await p.onRefresh();
+  assert.equal(reads, 0);
+  p.data.loading = false;
+  await p.onRefresh();
+  assert.equal(reads, 2, 'available tasks and trips are fetched once each');
+});
+
 test('batch, append, retry, five-order cap, channel separation, cancellation repricing', async t => {
   const f = await fixture(t);
   const orders = [];

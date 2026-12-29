@@ -214,7 +214,7 @@ Page({
     const revision = manager.sessionRevision();
     if (this._sessionKey !== revision) this.resetAccountData();
     this._sessionKey = revision;
-    if (this.data.busy || this.data.acceptModeSaving) return Promise.resolve();
+    if (this.data.busy || this.data.loading || this.data.acceptModeSaving) return Promise.resolve();
     this.applySession(session);
     const seq = ++this._loadSeq;
 

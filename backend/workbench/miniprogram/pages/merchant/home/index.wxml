@@ -15,7 +15,7 @@
         <text wx:if="{{businessStatusNote === '暂停接单，已接订单请继续处理'}}" class="section__sub">{{businessStatusNote}}</text>
       </view>
       <navigator url="/pages/inbox/index" class="work-link">订单消息</navigator>
-      <text class="section__action" aria-role="button" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新'}}</text>
+      <text class="section__action" aria-role="button" aria-disabled="{{loading}}" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新'}}</text>
     </view>
     <view class="segmented work-modes">
       <view

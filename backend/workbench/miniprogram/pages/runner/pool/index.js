@@ -191,6 +191,8 @@ Page({
     waiters.forEach(resolve => resolve());
   },
   onLogout() {
+    if (this._loggingOut) return;
+    this._loggingOut = true;
     this.hiddenView = null;
     this.clear();
     manager.logout();
@@ -216,7 +218,7 @@ Page({
   },
   onRefresh() { return this.refresh(''); },
   async refresh(notice, requestedChannel, automatic = false) {
-    if (!this.visible || this.data.busy) return;
+    if (!this.visible || this.data.busy || this.data.loading) return;
     const access = guard.ensurePageAccess('runner', wx);
     if (!access.allowed) return this.clear();
     if (this.revision !== manager.sessionRevision()) this.clear();
@@ -380,7 +382,7 @@ Page({
   // 「我已送达」: photo of food + dorm door plate is the delivery proof.
   onProofHint() {
     if (this.available() && this.data.detail?.canComplete) {
-      wx.showToast({ title: "拍清餐品和门牌，避开人脸", icon: "none", duration: 1600 });
+      wx.showToast({ title: "拍清餐品和门牌，避开人脸", icon: "none", duration: 2600 });
     }
   },
   async completeWithPhoto(task) {

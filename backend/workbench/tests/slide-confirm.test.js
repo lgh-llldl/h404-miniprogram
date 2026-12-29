@@ -163,3 +163,14 @@ test('a delayed measurement cannot submit a later gesture', async () => {
   assert.equal(c.data.dragging, true);
   c.onTouchCancel();
 });
+
+
+test('delivery photo privacy hint is exposed in the accessible slider label', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '../miniprogram');
+  const component = fs.readFileSync(path.join(root, 'components/slide-confirm/index.wxml'), 'utf8');
+  const runner = fs.readFileSync(path.join(root, 'pages/runner/pool/index.wxml'), 'utf8');
+  assert.match(component, /hint \? '。' \+ hint/);
+  assert.match(runner, /text="我已送达" hint="拍清餐品和门牌，避开人脸"/);
+});

@@ -5,12 +5,6 @@ const sessionStore = require('../../session/session');
 const manager = require('../../session/manager');
 const guard = require('../../session/guard');
 
-const MANUAL_ROLES = [
-  { value: 'merchant', label: '商家 merchant' },
-  { value: 'runner', label: '跑腿员 runner' },
-  { value: 'admin', label: '管理员 admin' }
-];
-
 const REASON_NOTICES = {
   expired: { type: 'warn', text: '登录已过期，本地会话与业务缓存已清除，请重新认证。' },
   login_required: { type: 'info', text: '请先完成工作台身份认证，登录成功后将严格按服务端返回角色进入首页。' },
@@ -49,9 +43,6 @@ Page({
     apiBaseUrl: '',
     isDev: false,
     identities: [],
-    manualRoles: MANUAL_ROLES,
-    manualRole: 'merchant',
-    manualActorId: '',
     submitting: false,
     activeIdentityId: '',
     noticeText: '',
@@ -273,16 +264,6 @@ Page({
     this._unloaded = true;
   },
 
-  onInputActorId: function (event) {
-    this.setData({ manualActorId: (event.detail && event.detail.value) || '' });
-  },
-
-  onSelectRole: function (event) {
-    const role = event.currentTarget.dataset.role;
-    if (!role) return;
-    this.setData({ manualRole: role });
-  },
-
   onIdentityLogin: function (event) {
     const id = event.currentTarget.dataset.id;
     const identity = identities.findDevIdentity(id);
@@ -294,20 +275,6 @@ Page({
       role: identity.role,
       actorId: identity.id
     }, identity.id);
-  },
-
-  onManualLogin: function () {
-    const role = this.data.manualRole;
-    const actorId = String(this.data.manualActorId || '').trim();
-    if (!role) {
-      this.setData({ noticeText: '请选择提交角色。', noticeType: 'error' });
-      return;
-    }
-    if (!actorId) {
-      this.setData({ noticeText: '请输入要验证的 actorId。', noticeType: 'error' });
-      return;
-    }
-    this.submitIdentity({ role: role, actorId: actorId }, '');
   },
 
   submitIdentity: function (requestIdentity, activeIdentityId) {
