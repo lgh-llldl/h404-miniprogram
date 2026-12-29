@@ -35,4 +35,11 @@ test("old labels require a new bed; validate phone and return once to checkout",
     assert.deepEqual(storage.h404_address,{...old,dorm:"4号楼",bed:"4"});
     assert.equal(old.bed,"上铺B");
     assert.equal(mount("address").data.bed,"4");
+    const unknown={...old,dorm:"旧楼",bed:"3"};
+    app.saveAddress(unknown);
+    const other=mount("address");
+    assert.equal(other.data.dormIndex,-1);
+    await other.save();
+    assert.equal(messages.at(-1),"请重新选择宿舍楼");
+    assert.equal(app.globalData.address,unknown);
   }));

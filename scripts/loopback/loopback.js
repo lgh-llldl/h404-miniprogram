@@ -256,6 +256,9 @@ async function start(bin,run,cancelled,dir){
         return {id,role,scope,digest:createHash("sha256").update(invites[id]).digest("hex")};
       });
     await stage("PROVISION",()=>require(base+"deploy/phone").provision(pool,rows,passwords),30000);
+    // Fresh loopback schema only. The standard seed already created building 1.
+    await stage("TEST_BUILDINGS",()=>pool.query(`INSERT INTO buildings(id,campus_id,name,status)
+      SELECT 'building_demo_00'||n,'campus_demo',n||'号楼','open' FROM generate_series(2,4) AS n`));
     internal=await stage("INTERNAL_API",()=>require(base+"mock/server").start(0,{testSchema:schema,loopbackKey}));
     const persistence=require(base+"db/pg_orders").createOrderPersistence({db:require(base+"db/dal").createDal(pool)});
     front=require(base+"deploy/phone-gateway").gateway({loopbackKey,port:internal.address().port,rows,persistence,pool,takeBuyer:prepareBuyer(dir),takeStaff:prepareStaff(dir,passwords)});

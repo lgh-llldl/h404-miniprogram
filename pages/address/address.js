@@ -11,7 +11,7 @@ Page({
     const current = getApp().globalData.address || {};
     const saved = localTest && current.owner && current.owner !== require("../../utils/auth").getSession()?.userId
       ? {} : current;
-    this.setData({ next: query.next || "", dormIndex: Math.max(0, dorms.indexOf(saved.dorm)),
+    this.setData({ next: query.next || "", dormIndex: saved.dorm ? dorms.indexOf(saved.dorm) : 0,
       room: saved.room || "", bed: BED_PRESETS.includes(saved.bed) ? saved.bed : "", phone: saved.phone || "" });
   },
   edit(patch) { if (!this.data.saving && !this.data.returning) this.setData(patch); },
@@ -23,7 +23,7 @@ Page({
     if (this.data.returning || this.data.saving) return;
     const { dorms, next } = this.data;
     let dormIndex = Number(this.data.dormIndex);
-    if (!dorms[dormIndex]) dormIndex = 0;
+    if (!dorms[dormIndex]) return wx.showToast({ title: "请重新选择宿舍楼", icon: "none" });
     const room = normalizeRoom(this.data.room);
     const bed = String(this.data.bed || "").trim();
     const phone = normalizePhone(this.data.phone);

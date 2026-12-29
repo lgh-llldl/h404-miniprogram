@@ -114,14 +114,48 @@ async function exercise(root,invites,passwords,internal){
   assert.ok(!sessions.getSession());
   await login("qa_shop_b");
   await assert.rejects(staff.passwordLogin({username:"qa_shop",password:"123456"}));
+  if(dual){global.App=config=>{app=config};require(customer+"app.js");app.onLaunch()}
+  global.getApp=()=>app;
+  global.getCurrentPages=()=>[{route:"pages/checkout/checkout"},{}];
+  wx.showToast=()=>{};
+  let previous;
   for(const [channel,skuId,shop,quantity] of [["hot_food","sku_hot_a_800","qa_shop",2],["convenience","shop-noodles::普通桶","qa_store",5]]){
     await login(shop);
     await merchant.updateAcceptMode({acceptMode:"manual"});
     appId=buyerId;id="qa_buyer";
-    const q=await vip.request("/checkout/quote",{channel,preview:true,addressId:vip.mock.addressId,items:[{skuId,quantity}]});
+    const number=String(completed+1), building="building_demo_00"+number;
+    let addressPage,back=0;
+    wx.navigateBack=()=>back++;
+    global.Page=p=>{addressPage=p};
+    const file=customer+"pages/address/address";
+    delete require.cache[require.resolve(file)];
+    require(file);
+    addressPage.setData=d=>Object.assign(addressPage.data,d);
+    addressPage.onLoad({next:"checkout"});
+    addressPage.pickDorm({currentTarget:{dataset:{index:completed}}});
+    addressPage.onRoom({detail:{value:"456"}});
+    addressPage.onPhone({detail:{value:"13800138000"}});
+    addressPage.pickBed({currentTarget:{dataset:{bed:number}}});
+    await addressPage.save();
+    assert.equal(back,1);
+    const address=app.globalData.address;
+    assert.equal(address.dorm,number+"号楼");
+    assert.equal(address.bed,number);
+    if(previous)assert.deepEqual((await vip.request("/orders/"+previous.id)).address,previous.snapshot);
+    let q;
+    if(channel==="hot_food"){
+      const checkout={data:{readyKind:"ready",cart:[{id:skuId,num:quantity}],plan:{channel},buyPass:false},
+        setData(d){Object.assign(this.data,d)}};
+      await require(customer+"utils/cartReview").refreshQuote.call(checkout);
+      assert.equal(checkout._request.addressId,address.addressId);
+      q=checkout.data.quote;
+    }else q=await vip.request("/checkout/quote",{channel,preview:true,addressId:address.addressId,items:[{skuId,quantity}]});
     assert.equal(auth.getSession().userId,"qa_buyer");
     const {orderId,status}=await vip.pay({},{quoteId:q.quoteId,agreed:true},q.totalFen);
     assert.equal(status,"succeeded");
+    previous={id:orderId,snapshot:(await vip.request("/orders/"+orderId)).address};
+    assert.equal(previous.snapshot.buildingId,building);
+    assert.equal(previous.snapshot.bedLabel,number);
     const replay=await rpc(creation);
     assert.ok([200,201].includes(replay.statusCode));
     assert.equal(replay.data.data.orderId,orderId);
@@ -165,6 +199,9 @@ async function exercise(root,invites,passwords,internal){
     await runner.act(task,"pickup",row.orderNo,row);
     await runner.act(task,"depart");
     const detail=(await require(wb+"api/request").request({url:"/deliveries/"+task.taskId})).data;
+    assert.equal(detail.address.buildingId,building);
+    assert.equal(detail.address.bedLabel,number);
+    console.log("address Page, paid snapshot and assigned runner matched building/bed",number);
     const upload=await runner.uploadDeliveryProof(task.taskId,{contentType:"image/png",
       dataBase64:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="});
     const photo=upload.data.proofPhotoUrl;
