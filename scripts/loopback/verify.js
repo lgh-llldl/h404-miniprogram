@@ -71,13 +71,16 @@ async function exercise(root,invites,passwords,internal){
     assert.ok(!sessions.getSession());
     const p=page(), before=prompts,n=direct;
     await Promise.all([p.choose(tap(name)),p.choose(tap(name))]);
+    assert.equal(direct,n);
+    p.editPin({detail:{value:JSON.parse(fs.readFileSync(path.join(cwd,"staff-test.json"))).pin}});
+    await Promise.all([p.confirmPin(),p.confirmPin()]);
     assert.equal(prompts,before);
     assert.equal(direct,n+1);
     assert.ok(sessions.getSession(),p.data.noticeText);
     assert.equal(staffRequest.body.username,name);
     assert.equal((await rpc(staffRequest)).statusCode,403);
     assert.equal((await rpc({...staffRequest,body:{username:"qa_buyer"}})).statusCode,403);
-    console.log("one tap",name,"double click blocked, replay denied");
+    console.log("PIN verified",name,"double click blocked, replay denied");
   }
   const attempt=invite=>rpc({method:"POST",path:"/api/v1/auth/wechat",invite});
   if(previousTicket)assert.equal((await attempt(previousTicket)).statusCode,403);
@@ -104,10 +107,10 @@ async function exercise(root,invites,passwords,internal){
   console.log("customer auto login: zero prompts, release blocked, replay denied");
   const beforeStaff=direct;
   wx.getDeviceInfo=()=>({platform:"android"});
-  await page().choose(tap("qa_admin"));
+  {const p=page();p.choose(tap("qa_admin"));p.editPin({detail:{value:"wrong"}});await p.confirmPin();}
   wx.getDeviceInfo=()=>({platform:"devtools"});
   wx.getAccountInfoSync=()=>({miniProgram:{envVersion:"release",appId}});
-  await page().choose(tap("qa_admin"));
+  {const p=page();p.choose(tap("qa_admin"));p.editPin({detail:{value:"wrong"}});await p.confirmPin();}
   wx.getAccountInfoSync=info;
   await page().choose(tap("qa_buyer"));
   assert.equal(beforeStaff,direct);

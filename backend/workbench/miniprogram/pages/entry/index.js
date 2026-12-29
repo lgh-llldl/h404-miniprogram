@@ -58,6 +58,7 @@ Page({
     noticeType: 'info',
     username: '',
     password: '',
+    loginRole: "", loginLabel: "",
     passwordVisible: false,
     passwordSubmitting: false,
     restoring: false
@@ -169,6 +170,20 @@ Page({
     this.setData({ username: (event.detail && event.detail.value) || '' });
   },
 
+  chooseRole(e) {
+    if (this.data.loginRole || this.data.restoring || this.data.passwordSubmitting || sessionStore.getSession()) return;
+    const role = e.currentTarget.dataset.role;
+    const labels = { merchant: '商家', runner: '配送员', admin: '管理员' };
+    if (!Object.prototype.hasOwnProperty.call(labels, role)) return;
+    this.setData({ loginRole: role, loginLabel: labels[role], noticeText: '', passwordVisible: false, password: '' });
+  },
+  closeLogin() {
+    if (!this.data.passwordSubmitting) this.setData({ loginRole: '', username: '', password: '', passwordVisible: false, noticeText: '' });
+  },
+  onHide() {
+    if (this.data.loginRole) this.setData({ password: '', passwordVisible: false });
+  },
+
   onInputPassword: function (event) {
     this.setData({ password: (event.detail && event.detail.value) || '' });
   },
@@ -192,8 +207,15 @@ Page({
     const self = this;
     this._restoreSeq = (this._restoreSeq || 0) + 1;
     this.setData({ passwordSubmitting: true, restoring: false, noticeText: '', noticeType: 'info' });
+    const chosen = this.data.loginRole;
+    const revision = manager.sessionRevision();
     authApi.passwordLogin({ username: username, password: password }).then(function (response) {
-      if (self._unloaded) return;
+      if (self._unloaded || revision !== manager.sessionRevision() || (chosen && response.data?.role !== chosen)) {
+        if (response.data?.token && sessionStore.getSession()?.token !== response.data.token) authApi.logout(response.data.token).catch(() => {});
+        if (!self._unloaded) self.setData({ passwordSubmitting: false, password: '', passwordVisible: false,
+          noticeType: 'error', noticeText: '身份不匹配或登录状态已变化，请重新选择。' });
+        return;
+      }
       let established;
       try {
         established = manager.establishPasswordSession(response.data);
@@ -218,7 +240,7 @@ Page({
         return;
       }
       // 登录成功：会话令牌、角色、actorId、显示名与有效期已持久化到本地存储，密码不保存。
-      self.setData({ passwordSubmitting: false, passwordVisible: false, password: '' });
+      self.setData({ loginRole: '', passwordSubmitting: false, passwordVisible: false, password: '' });
       const navigated = replacePage(target, {
         fail: function (error) {
           self.setData({

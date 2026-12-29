@@ -4,17 +4,19 @@
     subtitle="商家 · 跑腿员 · 管理员统一入口"
   />
 
-  <view wx:if="{{noticeText}}" class="notice notice--{{noticeType}}">{{noticeText}}</view>
+  <view wx:if="{{noticeText && !loginRole}}" class="notice notice--{{noticeType}}">{{noticeText}}</view>
 
   <view wx:if="{{restoring}}" class="notice notice--info">正在恢复上次登录…</view>
 
   <view wx:if="{{!restoring}}" class="section login-card">
-    <view class="section__head">
-      <view class="section__head-main">
-        <text class="section__title">账号登录</text>
-      </view>
-    </view>
-
+    <view class="btn btn--secondary role-choice" aria-role="button" bindtap="chooseRole" data-role="merchant">商家</view>
+    <view class="btn btn--secondary role-choice" aria-role="button" bindtap="chooseRole" data-role="runner">配送员</view>
+    <view class="btn btn--secondary role-choice" aria-role="button" bindtap="chooseRole" data-role="admin">管理员</view>
+  </view>
+  <view wx:if="{{loginRole && !restoring}}" class="login-mask">
+    <view class="login-dialog">
+    <view class="section__title">{{loginLabel}} · 账号登录</view>
+    <view wx:if="{{noticeText}}" class="notice notice--{{noticeType}}">{{noticeText}}</view>
     <view class="field">
       <text class="field__label">账号名称</text>
       <input
@@ -48,9 +50,13 @@
       </view>
     </view>
 
-    <view class="btn btn--primary login-submit {{passwordSubmitting ? 'btn--disabled' : ''}}" bindtap="onPasswordLogin">
-      {{passwordSubmitting ? '登录中…' : '登录'}}
+    <view class="login-actions">
+    <view class="btn btn--secondary" aria-role="button" bindtap="closeLogin">取消</view>
+    <view aria-role="button" class="btn btn--primary login-submit {{passwordSubmitting ? 'btn--disabled' : ''}}" bindtap="onPasswordLogin">
+      {{passwordSubmitting ? '登录中…' : '确认登录'}}
     </view>
 
+  </view>
+</view>
   </view>
 </view>

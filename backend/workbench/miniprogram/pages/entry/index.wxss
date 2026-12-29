@@ -132,3 +132,9 @@
   line-height: 1.6;
   color: #9a8f8f;
 }
+
+.role-choice { margin:20rpx 0; min-height:44px }
+.login-mask { position:fixed; top:0; right:0; bottom:0; left:0; z-index:99; background:rgba(0,0,0,.38); display:flex; align-items:center; justify-content:center }
+.login-dialog { width:86%; background:white; border-radius:28rpx; padding:34rpx; box-sizing:border-box; max-height:85vh; overflow-y:auto }
+.login-actions { display:flex; gap:16rpx; margin-top:26rpx }
+.login-actions .btn { flex:1; margin:0; min-height:44px }

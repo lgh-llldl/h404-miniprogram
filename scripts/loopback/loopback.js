@@ -80,6 +80,8 @@ function prepareBuyer(dir){
 }
 // Only emitted into newly generated local projects. The account password stays on the server.
 function prepareStaff(dir,passwords){
+  const {pin}=JSON.parse(fs.readFileSync(path.join(root,"staff-test.json"),"utf8"));
+  check(typeof pin==="string" && /^\d{2,12}$/.test(pin),"LOCAL_PIN_CONFIG");
   const expires=Date.now()+30*60*1000;
   const pending=new Map();
   const labels={qa_shop:"热食 A",qa_shop_b:"热食 B",qa_store:"小卖部",qa_runner:"跑腿员",qa_admin:"运营管理员"};
@@ -102,7 +104,7 @@ function prepareStaff(dir,passwords){
     const platform=api.getDeviceInfo?.().platform || api.getSystemInfoSync?.().platform;
     if(platform!=="devtools" || path!=="/api/v1/auth/workbench/login" || !o.data?.localTicket) throw Error("LOCAL_ONLY");
     data.invite=o.data.localTicket;
-    data.body={username:o.data.username};
+    data.body={username:o.data.username,localPin:o.data.localPin};
   }`));
     const src=fs.readFileSync(entry+".js","utf8");
     check(src.includes("Page({")&&src.includes("  onInputUsername:"),"LOCAL_ENTRY");
@@ -110,12 +112,33 @@ function prepareStaff(dir,passwords){
       .replace("Page({","const localTickets="+JSON.stringify(tickets)+";\nPage({")
       .replace("noticeText: reasonNotice ? reasonNotice.text : '',","noticeText: '',");
     fs.writeFileSync(entry+".js",page+`
-  onUnload(){this._unloaded=true;},
-  async choose(e){
+  onUnload(){this._unloaded=true;this._input='';},
+  onHide(){this.cancelPin();},
+  cancelPin(){
+    this._input='';
+    this.setData({pendingRole:'',pinError:''});
+  },
+  editPin(e){
+    if(this.data.pendingRole && !this.data.passwordSubmitting)this._input=e.detail.value;
+  },
+  choose(e){
     if(this._unloaded||this.data.passwordSubmitting||this.data.restoring||sessionStore.getSession())return;
     const username=e.currentTarget.dataset.id;
     if(!Object.prototype.hasOwnProperty.call(localTickets,username))return;
-    const revision=manager.sessionRevision();
+    if(this.data.pendingRole)return;
+    this._input='';
+    this._rev=manager.sessionRevision();
+    this.setData({pendingRole:username,pinTitle:e.currentTarget.dataset.label,noticeText:'',pinError:''});
+  },
+  async confirmPin(){
+    const username=this.data.pendingRole;
+    if(!username||this._unloaded||this.data.passwordSubmitting||this.data.restoring)return;
+    const revision=this._rev;
+    if(sessionStore.getSession()||revision!==manager.sessionRevision())return this.cancelPin();
+    const localPin=this._input;
+    if(!localPin)return this.setData({pinError:'请输入密码'});
+    this._input='';
+    this.setData({pinError:''});
     this.setData({passwordSubmitting:true,noticeText:'',activeIdentityId:username});
     try{
       const api=wx.getAccountInfoSync().miniProgram;
@@ -127,15 +150,16 @@ function prepareStaff(dir,passwords){
       if(Date.now()>=${expires}||!localTicket)throw Error();
       wx.setStorageSync(key,index+1);
       const response=await require('../../api/request').request({method:'POST',url:'/auth/workbench/login',
-        auth:false,data:{username,localTicket}});
+        auth:false,data:{username,localTicket,localPin}});
       if(this._unloaded||revision!==manager.sessionRevision())return;
       if(response.data?.roleId!==username)throw Error();
       const established=manager.establishPasswordSession(response.data);
+      this.cancelPin();
       this.setData({restoring:true});
       this.enterRole(established.session);
-    }catch(_){
-      if(!this._unloaded&&revision===manager.sessionRevision())
-        this.setData({noticeType:'error',noticeText:'登录未完成。请使用本轮本机模拟器，检查服务后重试。票据过期请停止后重新启动。'});
+    }catch(err){
+      if(!this._unloaded&&revision===manager.sessionRevision()&&this.data.pendingRole)
+        this.setData({pinError:err.statusCode===403?'密码错误或票据失效，请重试':'登录失败，请检查连接和本轮有效期'});
     }finally{
       if(!this._unloaded)this.setData({passwordSubmitting:false,activeIdentityId:''});
     }
@@ -143,17 +167,29 @@ function prepareStaff(dir,passwords){
 });\n`);
     fs.chmodSync(entry+".js",0o600);
     const buttons=Object.entries(labels).map(([id,label])=>
-      `<button hover-class="none" style="width:100%;margin:20rpx 0" bindtap="choose" data-id="${id}" disabled="{{passwordSubmitting}}" loading="{{activeIdentityId==='${id}'}}">${label}</button>`).join("\n");
+      `<button hover-class="none" style="width:100%;margin:20rpx 0" bindtap="choose" data-id="${id}" data-label="${label}" disabled="{{passwordSubmitting}}" loading="{{activeIdentityId==='${id}'}}">${label}</button>`).join("\n");
     fs.writeFileSync(entry+".wxml",`<view class="page">
   <brand-header title="H404 工作台" subtitle="本机模拟 · 选择身份登录" />
   <view wx:if="{{noticeText}}" class="notice notice--{{noticeType}}">{{noticeText}}</view>
   <view wx:if="{{restoring}}" class="notice notice--info">正在恢复上次登录…</view>
   <view wx:else class="section login-card">${buttons}</view>
+  <view wx:if="{{pendingRole}}" style="position:fixed;inset:0;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.38);z-index:99;display:flex;align-items:center;justify-content:center">
+    <view style="width:78%;background:white;border-radius:28rpx;padding:34rpx;box-sizing:border-box">
+      <view style="text-align:center;font-weight:600">{{pinTitle}} · 验证密码</view>
+      <input wx:if="{{!passwordSubmitting}}" password="{{true}}" focus="{{true}}" maxlength="12" placeholder="请输入密码" aria-label="身份密码" confirm-type="done" bindinput="editPin" bindconfirm="confirmPin" style="background:#f6f6f6;border-radius:14rpx;padding:0 20rpx;height:44px;margin:26rpx 0"/>
+      <view wx:if="{{pinError}}" style="color:#b71824;font-size:25rpx;margin-bottom:16rpx">{{pinError}}</view>
+      <view style="display:flex;gap:16rpx">
+        <button style="flex:1;min-height:44px;margin:0" disabled="{{passwordSubmitting}}" bindtap="cancelPin">取消</button>
+        <button style="flex:1;min-height:44px;margin:0;background:#c71825;color:white" disabled="{{passwordSubmitting}}" loading="{{passwordSubmitting}}" bindtap="confirmPin">确认</button>
+      </view>
+    </view>
+  </view>
 </view>`);
   }
-  return (digest,name)=>{
+  return (digest,name,entered)=>{
     if(Date.now()>=expires || typeof name!=="string" || pending.get(digest)!==name)return null;
     pending.delete(digest);
+    if(entered!==pin)return null;
     return {username:name,password:passwords[name]};
   };
 }
