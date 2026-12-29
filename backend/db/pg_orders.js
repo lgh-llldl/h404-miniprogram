@@ -1100,7 +1100,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
       (SELECT id FROM payments WHERE order_id=o.id
         ORDER BY (status='succeeded') DESC, created_at DESC LIMIT 1) AS selected_payment,
       ARRAY(SELECT row_to_json(line) FROM (${lines} WHERE i.order_id=o.id ORDER BY i.created_at,i.id) line) AS line_rows,
-      ARRAY(SELECT json_build_object('id',m.id,'merchant_id',m.merchant_id,
+      ARRAY(SELECT json_build_object('id',m.id,'order_id',m.order_id,'merchant_id',m.merchant_id,'channel',m.channel,
         'kitchen_status',m.kitchen_status,'pickup_code',m.pickup_code,'accept_mode_snapshot',m.accept_mode_snapshot,
         'accept_rule_version',m.accept_rule_version,'version',m.version,'created_at',m.created_at)
         FROM merchant_orders m WHERE m.order_id=o.id ORDER BY m.created_at,m.id) AS store_rows
