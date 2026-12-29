@@ -45,6 +45,12 @@ async function refreshQuote() {
   const { cart, plan, noodleQty = 0, buyPass } = this.data;
   const selected = getSelected();
   const input = vip.quoteInput(cart, plan.channel, noodleQty, buyPass, selected && selected.id);
+  const { localTest, usableAddress } = require("./bedAddress");
+  if (localTest && this.data.readyKind === "ready") {
+    const address = getApp().globalData.address;
+    if (!usableAddress(address)) return this.onShow();
+    input.addressId = address.addressId;
+  }
   this._request = input;
   this.setData({ loading: true, error: "", payTotal: "", couponText: selected ? selected.title : "选券" });
   try {

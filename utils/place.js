@@ -1,4 +1,4 @@
-const BED_PRESETS = ["上铺A", "上铺B", "下铺A", "下铺B"];
+const BED_PRESETS = ["1", "2", "3", "4"];
 
 function normalizeRoom(room) {
   return String(room || "").replace(/房间|寝室|室/g, "").trim();
@@ -36,7 +36,7 @@ function missingField(room, bed, phone) {
   const r = normalizeRoom(room);
   if (!r) return "先填寝室号，如 312";
   if (!roomLooksOk(r)) return "寝室号用 3 到 4 位数字";
-  if (!String(bed || "").trim()) return "点一个床位，或自己写上铺/下铺";
+  if (!BED_PRESETS.includes(bed)) return "请选择床位";
   if (!/^1\d{10}$/.test(normalizePhone(phone))) return "手机号要 11 位，骑手核对用";
   return "";
 }

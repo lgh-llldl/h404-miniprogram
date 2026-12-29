@@ -112,7 +112,7 @@ require("./mock-mini").run(async ({ app, mount, routes, storage, submit }) => {
   assert.equal(deliveryEtaText({ estimatedDeliveryText: "30–40 分钟" }), "30–40 分钟");
   assert.equal(deliveryEtaText({ fulfillment: { estimatedDeliveryMinutesMin: 20, estimatedDeliveryMinutesMax: 30 } }), "20–30 分钟");
   assert.equal(deliveryEtaText({}), "等待确认");
-  assert.equal(checkout.data.addressText, "1号楼 · 614寝室 · 上铺A");
+  assert.equal(checkout.data.addressText, "1号楼 · 614寝室 · 1床");
   assert.equal(checkout.data.etaText, "等待确认");
   const checkoutWxml = read("pages/checkout/checkout.wxml");
   assert.match(checkoutWxml, /预计送达时间/);

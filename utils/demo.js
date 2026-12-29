@@ -4,7 +4,7 @@ function seedDemoAddressIfEmpty() {
   try {
     if (wx.getStorageSync("h404_address")) return false;
   } catch (e) { return false; }
-  const address = { dorm: "1号楼", room: "312", bed: "上铺A", phone: "13800138000" };
+  const address = { dorm: "1号楼", room: "312", bed: "1", phone: "13800138000" };
   try {
     wx.setStorageSync("h404_address", address);
     const app = getApp();
