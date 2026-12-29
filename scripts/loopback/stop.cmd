@@ -7,6 +7,6 @@ node loopback.js stop || goto fail
 pause
 exit /b 0
 :fail
-echo TEST failed. Check Node 24, npm, PG_BIN, Private network and test logs.
+echo TEST failed. Check Node 24, npm, PG_BIN, active.run and progress.log.
 pause
 exit /b 1

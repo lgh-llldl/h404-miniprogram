@@ -20,6 +20,14 @@
 
    确认 no server running，旧启动窗口退出后再用新版。不要批量结束 postgres 或 node、删除 PID 文件、重用旧库或关闭系统服务。
 
+## 只检查，不启动
+
+运行 diagnose.cmd。仅检查 Node、PG_BIN 下的文件、依赖文件、代理和数据库覆盖变量、运行标记，并短暂尝试绑定 127.0.0.1:18112 后释放。不会启动 PG、连接数据库或修改防火墙。OK 不代表程序版本、凭据或业务已验证。新包首次运行 deps.cmd 前 DEPS_FILES 显示 CHECK 属正常。
+
+- 已运行时 PORT_18112_FREE 和 NO_ACTIVE_RUN 显示 CHECK 属正常。未运行时若端口被占用，请勿结束不相关进程。
+- 新版 stop.cmd 单独写本轮停止请求，不再覆盖 active.run。重复停止不会触发其他轮次。STOP_REQUESTED 仅代表请求已写入，仍需核实 STOP OK。异常中断或 CHECK_STOP true 时保留目录按上节核实，不能凭 PID 文件自行删锁。确认旧轮已退出后用新解压目录重开。
+- INVALID_TEST_APPID 请核对测试 AppID。PG_BIN_REQUIRED 或 PG_17_REQUIRED 请核对 PG 17 的 bin。ACTIVE_RUN_OR_INVALID_COMMAND 请先查 active.run。NO_ACTIVE_RUN 不代表没有其他版本的测试进程。
+
 ## 新版操作（每次都创建全新数据）
 
 1. 解压到新的短路径，例如 D:\H404-Fix。Node 24、EDB PG 17.12 便携版、本机开发者工具。已内置上述 bin 路径，必要时用当前窗口 PG_BIN 指向另一份 17 版 bin。

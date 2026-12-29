@@ -191,6 +191,13 @@ async function launch(which){
     dir=path.join(base,fs.readdirSync(base).find(n=>n.startsWith("H404-LOCAL-")));
     if(which==="normal"){
       assert.ok(output.includes("保持窗口打开"),"startup failed");
+      const diag=require("node:child_process").spawnSync(process.execPath,["loopback.js","diagnose"],{cwd,env,encoding:"utf8"});
+      assert.equal(diag.status,1);
+      assert.match(diag.stdout,/PORT_18112_FREE CHECK/);
+      assert.match(diag.stdout,/NO_ACTIVE_RUN CHECK/);
+      assert.match(diag.stdout,/PID_FILE true/);
+      assert.doesNotMatch(diag.stdout,/qa_|[a-f0-9]{32}/);
+      console.log("diagnose active: occupied, PID file, no credentials");
       const invites={},passwords={};
       for(const m of output.matchAll(/(qa_\w+) \w+(?: 密码 ([a-f0-9]{32}))?\r?\n授权码 ([a-f0-9]{64})/g)){
         invites[m[1]]=m[3];passwords[m[1]]=m[2];
@@ -218,7 +225,11 @@ async function launch(which){
     for(const port of [pgport,18112]){
       const s=net.createServer();s.listen(port,"127.0.0.1");await once(s,"listening");s.close();
     }
-    console.log("PG and gateway ports released");
+    assert.ok(!fs.existsSync(path.join(cwd,"stop-"+path.basename(dir)+".request")));
+    const diag=execFileSync(process.execPath,["loopback.js","diagnose"],{cwd,env,encoding:"utf8"});
+    assert.match(diag,/PORT_18112_FREE OK/);
+    assert.match(diag,/NO_ACTIVE_RUN OK/);
+    console.log("PG and gateway ports released, diagnose clean");
     fs.rmSync(base,{recursive:true,force:true});
   }
 }
