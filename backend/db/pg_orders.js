@@ -190,7 +190,10 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
     if (data?.paymentId) paymentInput(await tx.one("SELECT * FROM payments WHERE id=$1", [data.paymentId]), adapter);
     if (data?.refundId) {
       const current = await passes.currentRefund(data.refundId);
-      if (wx) existing.response_body.data = current;
+      // A lost application response may be retried after an independent review.
+      // Refresh only refund views, never a payment exception carrying a refundId.
+      if (wx || (data.status === "pending_review" && data.review === true))
+        existing.response_body.data = current;
     }
     return { status: existing.http_status || 200, body: existing.response_body, replayed: true };
   }
