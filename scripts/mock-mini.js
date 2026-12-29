@@ -40,7 +40,7 @@ async function run(test) {
   };
   require("../app");
   app.onLaunch();
-  app.saveAddress({ dorm: "1号楼", room: "614", bed: "上铺A", phone: "13800138000" });
+  app.saveAddress({ dorm: "1号楼", room: "614", bed: "1", phone: "13800138000" });
   const hours = require("../utils/hours");
   hours.isOpen = () => true;
   hours.closedNotice = () => ({ open: true });

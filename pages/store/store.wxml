@@ -13,12 +13,8 @@
       <view wx:for="{{tabs}}" wx:key="*this" class="category {{active === index ? 'selected' : ''}}" data-id="{{index}}" aria-role="button" aria-pressed="{{active === index}}" bindtap="tapTab">{{item}}</view>
     </scroll-view>
     <view class="right">
-      <view id="listTop" class="promo" bindtap="promote">
-        <view>
-          <view class="headline">H404 深夜食堂</view>
-          <view class="terms">零食 · 泡面 · 冰饮</view>
-        </view>
-        <view class="rush">去选购</view>
+      <view wx:if="{{rows.length && (query || active)}}" class="promo" bindtap="promote" aria-role="button" hover-class="pressed">
+        <text>{{rows.length}} 件商品</text><text class="rush">查看全部 ›</text>
       </view>
       <scroll-view scroll-y class="products" scroll-into-view="{{anchor}}">
         <view wx:if="{{!rows.length}}" class="empty" aria-role="button" bindtap="promote">没有找到相关商品，点击查看全部</view>
@@ -28,9 +24,8 @@
               <image class="photo" src="{{item.image}}" mode="aspectFit"/>
             </view>
             <view class="info">
-              <view class="food-name">{{item.name}}<text wx:if="{{item.badge}}" class="badge">{{item.badge}}</text></view>
+              <view class="food-name">{{item.name}}</view>
               <view class="description">{{item.desc}}</view>
-              <view class="label">{{item.tag}}</view>
               <view class="purchase">
                 <view class="amount"><text class="unit">¥</text>{{item.price}}</view>
                 <view wx:if="{{!counts[item.id]}}" class="add" aria-role="button" aria-label="{{item.flavors.length ? '选择规格' : '加购'}}{{item.name}}" data-id="{{item.id}}" data-delta="1" catchtap="adjust">+ {{item.flavors.length ? '选规格' : '加购'}}</view>

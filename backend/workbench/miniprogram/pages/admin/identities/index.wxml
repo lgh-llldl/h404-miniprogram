@@ -1,5 +1,4 @@
 <view class="page">
-  <brand-header title="身份审核与绑定" subtitle="商家、店员与跑腿员启停及绑定管理" roleText="管理员" />
 
   <view wx:if="{{loading && !ready}}" class="notice">正在加载…</view>
   <view wx:if="{{loadError}}" class="notice notice--error action-notice">{{loadError}}</view>

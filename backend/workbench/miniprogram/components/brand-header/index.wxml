@@ -2,13 +2,13 @@
   <view class="brand-header__top">
     <view class="brand-header__brand">
       <view class="brand-header__mark">H404</view>
-      <view class="brand-header__titles">
-        <text class="brand-header__title">{{title}}</text>
+      <view class="brand-header__titles" wx:if="{{title || subtitle}}">
+        <text class="brand-header__title" wx:if="{{title}}">{{title === 'H404 工作台' ? '工作台' : title}}</text>
         <text wx:if="{{subtitle}}" class="brand-header__subtitle">{{subtitle}}</text>
       </view>
     </view>
     <slot />
-    <view wx:if="{{actionText}}" class="brand-header__action" bindtap="onAction">{{actionText}}</view>
+    <view wx:if="{{actionText}}" class="brand-header__action" aria-role="button" bindtap="onAction">{{actionText}}</view>
   </view>
   <view wx:if="{{roleText || envText}}" class="brand-header__meta">
     <text wx:if="{{roleText}}" class="brand-header__role">{{roleText}}</text>

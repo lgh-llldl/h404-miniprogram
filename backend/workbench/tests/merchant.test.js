@@ -76,6 +76,13 @@ test('entry → merchant A/B and convenience via loopback Mock', async t => {
     assert.equal(page.data.pendingAction, '');
   }
   await login('mer_hot_a');
+  let repeatedReads = 0;
+  injected = () => { repeatedReads += 1; };
+  page.data.loading = true;
+  await page.loadData();
+  assert.equal(repeatedReads, 0);
+  page.data.loading = false;
+  injected = null;
   await manual('b');
   fault = 'offline';
   page.onSelectAcceptMode(tap({ mode: 'manual' }));

@@ -53,7 +53,11 @@ async function exercise(origin, mode) {
   ]) {
     const res = await call(origin, "POST", "/auth/workbench/login", null, bad);
     assert.equal(res.status, 401, mode + " bad credentials " + JSON.stringify(res.body));
-    assert.equal(JSON.stringify(res.body).includes(bad.password) && bad.password !== "wrong", false);
+    // The random hex request ID can legitimately contain the short demo password "11".
+    const { requestId, ...payload } = res.body;
+    assert.match(requestId, /^req_[0-9a-f]{12}$/);
+    assert.equal(JSON.stringify(payload).includes(bad.password), false, "failed login must not echo the password");
+    assert.doesNotMatch(JSON.stringify(payload), /"password"\s*:/i);
   }
   const missing = await call(origin, "POST", "/auth/workbench/login", null, { username: "admin" });
   assert.equal(missing.status, 400);

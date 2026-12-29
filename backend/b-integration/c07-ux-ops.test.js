@@ -149,7 +149,7 @@ async function settle(fn, label = 'settle') {
   assert.fail('did not settle: ' + label);
 }
 
-function customerApp(channel, cart, address = { dorm: '1号楼', room: '312', bed: '上铺A', phone: '13800138000' }) {
+function customerApp(channel, cart, address = { dorm: '1号楼', room: '312', bed: '1', phone: '13800138000' }) {
   const app = { globalData: { carts: { hot_food: [], convenience: [] }, channel, cart, address },
     saveCart(c) { this.globalData.carts[this.globalData.channel] = c; this.globalData.cart = c; wx.setStorageSync('h404_cart', c); } };
   global.getApp = () => app;
@@ -760,7 +760,7 @@ test('C07 refunds, settlement ledger and admin configuration with audit trail', 
 test('C07 workbench audit: admin operational workbench wired (D03); release API base unset; customer client env-aware', async () => {
   const adminWxml = fs.readFileSync(path.join(ROOT, 'backend/workbench/miniprogram/pages/admin/overview/index.wxml'), 'utf8');
   const actions = [...adminWxml.matchAll(/bindtap="(\w+)"/g)].map(m => m[1]);
-  assert.deepEqual([...new Set(actions)].sort(), ['onNavigate', 'onRefresh']);
+  assert.deepEqual([...new Set(actions)].sort(), ['onNavigate', 'onRefresh', 'toggleStats']);
   const wbApp = JSON.parse(fs.readFileSync(path.join(ROOT, 'backend/workbench/miniprogram/app.json'), 'utf8'));
   for (const page of [
     'pages/admin/overview/index',

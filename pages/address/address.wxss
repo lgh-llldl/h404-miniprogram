@@ -1,19 +1,11 @@
 @import "../../styles/warm-sub.wxss";
 
-.form .banner {
-  background: var(--h404-red-soft);
-  color: var(--h404-red);
-  padding: 16rpx 20rpx;
-  border-radius: 16rpx;
-  font-weight: 800;
-  font-size: 24rpx;
-  margin-bottom: 12rpx;
-}
 .label { color: var(--h404-promo); font-size: 25rpx; margin: 24rpx 0 10rpx; font-weight: 800; }
-.chips { display: flex; flex-wrap: wrap; gap: 12rpx; }
-.chip { padding: 16rpx 28rpx; background: #f6f1f1; border-radius: 999rpx; font-weight: 700; color: var(--h404-promo); }
+.chips { display: flex;  gap: 12rpx; }
+.chip { flex:1; min-width:0; min-height:44px; display:flex; align-items:center; justify-content:center; font-size:28rpx; background: #f6f1f1; border-radius: 999rpx; font-weight: 700; color: var(--h404-promo); }
 .chip.on { background: var(--h404-red); color: #fff; box-shadow: 0 6rpx 16rpx rgba(225, 6, 19, 0.22); }
 .field { background: #f8f4f4; border-radius: 16rpx; padding: 22rpx; margin-top: 12rpx; }
-.preview { margin-top: 18rpx; background: var(--h404-blush); color: var(--h404-red-deep); border-radius: 16rpx; padding: 16rpx 20rpx; font-weight: 800; }
-.hint-chips { margin-top: 20rpx; }
-.form .btn-primary.form-btn { margin: 32rpx 0 0; }
+.form .label:first-child { margin-top:0 }
+.form .muted { margin:16rpx 0 24rpx }
+.form .chip:active { opacity:.75 }
+.form { padding-bottom:calc(28rpx + env(safe-area-inset-bottom)) }

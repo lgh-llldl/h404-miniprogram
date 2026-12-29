@@ -6,6 +6,7 @@ const cwd=fs.realpathSync(process.env.LOCAL_PACKAGE);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const random=n=>require("node:crypto").randomBytes(n).toString("hex");
 const buyerId="wx1111111111111111",staffId=buyerId;
+let previousTicket;
 async function exercise(root,invites,passwords,internal){
   const t={diagnostic:console.log};
   const wrong=await new Promise((resolve,reject)=>{
@@ -32,38 +33,132 @@ async function exercise(root,invites,passwords,internal){
   assert.equal((await rpc({method:"POST",path:"/api/v1/auth/wechat",invite:random(32)})).statusCode,403);
   const store=new Map();
   let creation,lastComplete,id="qa_buyer", direct=0;
+  let prompts=0,autoTicket,staffRequest;
   const files=new Map();
-  global.wx={env:{USER_DATA_PATH:"wxfile://usr"},getFileSystemManager:()=>({
+  global.wx={getDeviceInfo:()=>({platform:"devtools"}),env:{USER_DATA_PATH:"wxfile://usr"},getFileSystemManager:()=>({
     writeFileSync:(name,b64)=>files.set(name,b64),unlinkSync:name=>files.delete(name)}),
     showActionSheet:o=>o.success({tapIndex:0}),request(o){
       assert.equal(o.url,"http://127.0.0.1:18112/private-test");
       assert.equal(o.method,"POST");direct++;
+      if(o.data.path==="/api/v1/auth/workbench/login")staffRequest=o.data;
+      if(o.data.path==="/api/v1/auth/wechat"&&!autoTicket)autoTicket=o.data.invite;
       if(o.data.path==="/api/v1/orders"&&o.data.method==="POST")creation=o.data;
       if(o.data.path.endsWith("/complete")) lastComplete=o.data;
       rpc(o.data).then(data=>o.success({statusCode:200,data}),o.fail)
     },login(){assert.fail("real login")},
     getAccountInfoSync:()=>({miniProgram:{envVersion:"develop",appId}}),
-    showModal:o=>o.success({confirm:true,content:invites[id]}),
+    showModal:o=>{if(o.editable)prompts++;o.success({confirm:true,content:invites[id]})},
     setStorageSync:(k,v)=>store.set(k,v),getStorageSync:k=>store.get(k),removeStorageSync:k=>store.delete(k),
     cloud:null};
   const auth=require(customer+"utils/auth"),vip=require(customer+"utils/vip"),staff=require(wb+"api/auth"),
     sessions=require(wb+"session/session"),merchant=require(wb+"api/merchant"),runner=require(wb+"api/runner");
 
+  const manager=require(wb+"session/manager");
+  let entry;
+  global.Page=p=>entry=p;
+  require(wb+"pages/entry/index");
+  wx.redirectTo=o=>{assert.ok(o.url)};
+  function page(){
+    const p={...entry,data:{...entry.data},setData(d){Object.assign(this.data,d)}};
+    p.onLoad({});
+    p.onShow();
+    return p;
+  }
+  const tap=name=>({currentTarget:{dataset:{id:name}}});
   async function login(name){
     appId=staffId;id=name;
-    const result=await staff.passwordLogin({username:id,password:passwords[id]});
-    require(wb+"session/manager").establishPasswordSession(result.data);
-    assert.ok(sessions.getSession());
+    if(sessions.getSession())await manager.logout();
+    assert.ok(!sessions.getSession());
+    const p=page(), before=prompts,n=direct;
+    await Promise.all([p.choose(tap(name)),p.choose(tap(name))]);
+    assert.equal(direct,n);
+    p.editPin({detail:{value:JSON.parse(fs.readFileSync(path.join(cwd,"staff-test.json"))).pin}});
+    await Promise.all([p.confirmPin(),p.confirmPin()]);
+    assert.equal(prompts,before);
+    assert.equal(direct,n+1);
+    assert.ok(sessions.getSession(),p.data.noticeText);
+    assert.equal(staffRequest.body.username,name);
+    assert.equal((await rpc(staffRequest)).statusCode,403);
+    assert.equal((await rpc({...staffRequest,body:{username:"qa_buyer"}})).statusCode,403);
+    console.log("PIN verified",name,"double click blocked, replay denied");
   }
+  const attempt=invite=>rpc({method:"POST",path:"/api/v1/auth/wechat",invite});
+  if(previousTicket)assert.equal((await attempt(previousTicket)).statusCode,403);
+  const info=wx.getAccountInfoSync;
+  wx.getAccountInfoSync=()=>({miniProgram:{envVersion:"release",appId}});
+  await assert.rejects(auth.ensureSession());
+  wx.getAccountInfoSync=info;
+  assert.equal(direct,0);
+  let app;
+  if(!dual){
+    global.App=config=>{app=config};
+    require(customer+"app.js");
+    app.onLaunch();
+    for(let i=0;i<100&&!auth.getSession();i++)await wait(30);
+    assert.equal(auth.getSession()?.userId,"qa_buyer");
+    console.log("App.onLaunch established buyer session");
+  }
+  await Promise.all([auth.ensureSession(),auth.ensureSession()]);
+  assert.equal(auth.getSession().userId,"qa_buyer");
+  assert.equal(prompts,0);
+  assert.ok(autoTicket&&autoTicket!==invites.qa_buyer);
+  assert.equal((await attempt(autoTicket)).statusCode,403);
+  previousTicket=autoTicket;
+  console.log("customer auto login: zero prompts, release blocked, replay denied");
+  const beforeStaff=direct;
+  wx.getDeviceInfo=()=>({platform:"android"});
+  {const p=page();p.choose(tap("qa_admin"));p.editPin({detail:{value:"wrong"}});await p.confirmPin();}
+  wx.getDeviceInfo=()=>({platform:"devtools"});
+  wx.getAccountInfoSync=()=>({miniProgram:{envVersion:"release",appId}});
+  {const p=page();p.choose(tap("qa_admin"));p.editPin({detail:{value:"wrong"}});await p.confirmPin();}
+  wx.getAccountInfoSync=info;
+  await page().choose(tap("qa_buyer"));
+  assert.equal(beforeStaff,direct);
+  assert.ok(!sessions.getSession());
+  await login("qa_shop_b");
   await assert.rejects(staff.passwordLogin({username:"qa_shop",password:"123456"}));
+  if(dual){global.App=config=>{app=config};require(customer+"app.js");app.onLaunch()}
+  global.getApp=()=>app;
+  global.getCurrentPages=()=>[{route:"pages/checkout/checkout"},{}];
+  wx.showToast=()=>{};
+  let previous;
   for(const [channel,skuId,shop,quantity] of [["hot_food","sku_hot_a_800","qa_shop",2],["convenience","shop-noodles::普通桶","qa_store",5]]){
     await login(shop);
     await merchant.updateAcceptMode({acceptMode:"manual"});
     appId=buyerId;id="qa_buyer";
-    const q=await vip.request("/checkout/quote",{channel,preview:true,addressId:vip.mock.addressId,items:[{skuId,quantity}]});
+    const number=String(completed+1), building="building_demo_00"+number;
+    let addressPage,back=0;
+    wx.navigateBack=()=>back++;
+    global.Page=p=>{addressPage=p};
+    const file=customer+"pages/address/address";
+    delete require.cache[require.resolve(file)];
+    require(file);
+    addressPage.setData=d=>Object.assign(addressPage.data,d);
+    addressPage.onLoad({next:"checkout"});
+    addressPage.pickDorm({currentTarget:{dataset:{index:completed}}});
+    addressPage.onRoom({detail:{value:"456"}});
+    addressPage.onPhone({detail:{value:"13800138000"}});
+    addressPage.pickBed({currentTarget:{dataset:{bed:number}}});
+    await addressPage.save();
+    assert.equal(back,1);
+    const address=app.globalData.address;
+    assert.equal(address.dorm,number+"号楼");
+    assert.equal(address.bed,number);
+    if(previous)assert.deepEqual((await vip.request("/orders/"+previous.id)).address,previous.snapshot);
+    let q;
+    if(channel==="hot_food"){
+      const checkout={data:{readyKind:"ready",cart:[{id:skuId,num:quantity}],plan:{channel},buyPass:false},
+        setData(d){Object.assign(this.data,d)}};
+      await require(customer+"utils/cartReview").refreshQuote.call(checkout);
+      assert.equal(checkout._request.addressId,address.addressId);
+      q=checkout.data.quote;
+    }else q=await vip.request("/checkout/quote",{channel,preview:true,addressId:address.addressId,items:[{skuId,quantity}]});
     assert.equal(auth.getSession().userId,"qa_buyer");
     const {orderId,status}=await vip.pay({},{quoteId:q.quoteId,agreed:true},q.totalFen);
     assert.equal(status,"succeeded");
+    previous={id:orderId,snapshot:(await vip.request("/orders/"+orderId)).address};
+    assert.equal(previous.snapshot.buildingId,building);
+    assert.equal(previous.snapshot.bedLabel,number);
     const replay=await rpc(creation);
     assert.ok([200,201].includes(replay.statusCode));
     assert.equal(replay.data.data.orderId,orderId);
@@ -99,7 +194,7 @@ async function exercise(root,invites,passwords,internal){
     assert.deepEqual(messages.data.items.map(x=>x.text),["商品已备好","谢谢"]);
     await merchant.submitOrder(row.merchantOrderId,"ready","",random(16));
     const old=sessions.getSession().token;
-    await staff.logout(old);
+    await manager.logout();
     assert.equal((await rpc({method:"GET",path:"/api/v1/merchant/orders",authorization:"Bearer "+old})).statusCode,401);
     await login("qa_runner");
     const task=(await runner.getAvailableTasks({channel})).data.items[0];
@@ -107,6 +202,9 @@ async function exercise(root,invites,passwords,internal){
     await runner.act(task,"pickup",row.orderNo,row);
     await runner.act(task,"depart");
     const detail=(await require(wb+"api/request").request({url:"/deliveries/"+task.taskId})).data;
+    assert.equal(detail.address.buildingId,building);
+    assert.equal(detail.address.bedLabel,number);
+    console.log("address Page, paid snapshot and assigned runner matched building/bed",number);
     const upload=await runner.uploadDeliveryProof(task.taskId,{contentType:"image/png",
       dataBase64:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="});
     const photo=upload.data.proofPhotoUrl;
@@ -119,6 +217,7 @@ async function exercise(root,invites,passwords,internal){
     const pending=()=>req({url:"/thread-reports",query:{status:"pending"}});
     await assert.rejects(pending(),e=>e.statusCode===403);
     await login("qa_admin");
+    await assert.rejects(req({method:"POST",url:"/admin/refunds/not-real/approve",data:{reason:"模拟鉴权"},headers:{"Idempotency-Key":random(16)}}),e=>e.statusCode===403);
     const queue=(await pending()).data.items;
     assert.equal(queue.length,1);
     assert.doesNotMatch(JSON.stringify(queue),/商品已备好|谢谢|qa_buyer/);
@@ -148,6 +247,21 @@ async function exercise(root,invites,passwords,internal){
     t.diagnostic(channel+" manual acceptance, delivered, bidirectional messages, owner-only proof, account switch cleanup");
   }
   assert.ok(direct>10);
+  const before=prompts;
+  await auth.logout();
+  assert.ok(!auth.getSession());
+  if(app){
+    const calls=direct;
+    app.onLaunch();
+    await wait(50);
+    assert.equal(direct,calls);
+    assert.ok(!auth.getSession());
+  }
+  id="qa_other";
+  await auth.ensureSession();
+  assert.equal(prompts,before+1);
+  assert.equal(auth.getSession().userId,"qa_other");
+  console.log("explicit logout: manual only, other customer isolated");
   const count=direct;
   wx.getAccountInfoSync=()=>({miniProgram:{envVersion:"release",appId}});
   await assert.rejects(vip.request("/orders"));
@@ -202,7 +316,7 @@ async function launch(which){
       for(const m of output.matchAll(/(qa_\w+) \w+(?: 密码 ([a-f0-9]{32}))?\r?\n授权码 ([a-f0-9]{64})/g)){
         invites[m[1]]=m[3];passwords[m[1]]=m[2];
       }
-      assert.equal(Object.keys(invites).length,7);
+      assert.equal(Object.keys(invites).length,2);
       await exercise(path.join(cwd,"projects-"+path.basename(dir)),invites,passwords,Number(output.match(/内部 API (\d+)/)[1]));
     }
   }finally{

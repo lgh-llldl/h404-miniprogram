@@ -205,14 +205,15 @@ async function runFulfillmentFlow(t, mode) {
   const merchantWecom = jobs.filter((j) => j.adapter === "wecom" && j.recipientRef.startsWith("merchant:"));
   const runnerWecom = jobs.filter((j) => j.adapter === "wecom" && j.recipientRef.startsWith("runner:"));
   assert.ok(merchantWecom.length >= 1, "merchant WeCom notification must be dispatched");
+  // The random order number itself can contain "312". Check the room separately.
   for (const j of merchantWecom) {
     assert.ok(j.summary.includes(orderNo), "merchant WeCom must contain orderNo");
-    assert.doesNotMatch(j.summary, /312|号楼|号寝|号床|上铺|床位|寝室|contactPhone|138\d{8}/);
+    assert.doesNotMatch(j.summary.replace(orderNo, " "), /312|号楼|号寝|号床|上铺|床位|寝室|contactPhone|138\d{8}/);
   }
   assert.ok(runnerWecom.length >= 1, "runner WeCom notification must be dispatched");
   for (const j of runnerWecom) {
     assert.ok(j.summary.includes(orderNo), "runner WeCom must contain orderNo");
-    assert.match(j.summary, /312/);
+    assert.match(j.summary.replace(orderNo, " "), /312/);
     assert.doesNotMatch(j.summary, /contactPhone|138\d{8}|deliveryCode|pickupCode/);
   }
   const printJobs = consumer.printStatus(hMerch);

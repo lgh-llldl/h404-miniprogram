@@ -295,3 +295,37 @@ test('username + password login routes merchant, runner and admin to their own w
     assert.equal(store.getSession().role, role);
   }
 });
+
+test('role cards cancel cleanly and reject a valid account for the wrong workspace', async () => {
+  const p=loadEntry();
+  const choose=role=>p.chooseRole({currentTarget:{dataset:{role}}});
+  choose('runner');
+  choose('admin');
+  assert.equal(p.data.loginRole,'runner');
+  p.onInputPassword({detail:{value:'discard'}});
+  p.closeLogin();
+  assert.equal(p.data.password,'');
+  assert.equal(requests.length,0);
+  choose('admin');
+  p.onInputUsername({detail:{value:DEMO.runner.username}});
+  p.onInputPassword({detail:{value:DEMO.runner.password}});
+  p.onPasswordLogin(); p.onPasswordLogin();
+  await until(()=>!p.data.passwordSubmitting);
+  assert.match(p.data.noticeText,/身份不匹配/);
+  assert.equal(store.getSession(),null);
+  assert.equal(routes.length,0);
+});
+
+test('all three cards use existing account authentication and server roles', async () => {
+  for(const account of Object.values(DEMO)){
+    const p=loadEntry();
+    p.chooseRole({currentTarget:{dataset:{role:account.role}}});
+    p.onInputUsername({detail:{value:account.username}});
+    p.onInputPassword({detail:{value:account.password}});
+    p.onPasswordLogin();p.onPasswordLogin();
+    await until(()=>!p.data.passwordSubmitting);
+    assert.equal(store.getSession().role,account.role);
+    assert.equal(routes.at(-1),guard.ROLE_ROUTES[account.role]);
+    manager.clearLocalSession();
+  }
+});

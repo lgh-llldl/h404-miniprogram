@@ -1,62 +1,45 @@
 <view class="mine-page">
-  <view class="head">
-    <view class="avatar">H</view>
-    <view class="who">
-      <view class="rays"></view>
+  <view class="head" bindtap="goAddress" aria-role="button" hover-class="pressed">
+    <view>
       <view class="nickname">H404</view>
-      <view class="head-sub">V我39.9 · 宿舍床位专送 · {{tasteLine}}</view>
       <view class="bed">{{bedText}}</view>
     </view>
+    <text class="edit">编辑床位 ›</text>
   </view>
 
   <view class="wallet">
-    <view class="w" bindtap="goOrders">
+    <view class="w" aria-role="button" hover-class="pressed" bindtap="goOrders">
       <view class="wn">{{orderCount}}</view>
       <view class="wl">订单</view>
     </view>
-    <view class="w" bindtap="goCoupons">
+    <view class="w" aria-role="button" hover-class="pressed" bindtap="goCoupons">
       <view class="wn">{{couponCount}}</view>
       <view class="wl">已领券</view>
     </view>
-    <view class="w" bindtap="goPlay">
+    <view class="w" aria-role="button" hover-class="pressed" bindtap="goPlay">
       <view class="wn">{{taskCount}}</view>
       <view class="wl">任务</view>
     </view>
   </view>
 
-  <view class="vip-entry" bindtap="goVip">
-    <view><text class="mark">H404</text> 付费会员</view>
-    <text>热食直达 / 小卖部月卡 ›</text>
+  <view class="vip-entry" bindtap="goVip" aria-role="button" hover-class="pressed">
+    <text>付费会员</text><text>热食直达 / 小卖部月卡 ›</text>
   </view>
 
-  <view class="section-title">常用</view>
-  <view class="shortcuts">
-    <view class="shortcut" bindtap="goOrders">
-      <image class="shortcut-icon" src="/assets/profile/orders.png" mode="aspectFit" />
-      我的订单
+  <view class="section-title">消息与帮助</view>
+  <view class="links">
+    <view class="link" bindtap="goMessages" aria-role="button" hover-class="pressed">
+      <text>订单通知</text>
+      <text><text wx:if="{{unreadMessages}}" class="unread">{{unreadMessages}} 未读</text> ›</text>
     </view>
-    <view class="shortcut" bindtap="goMessages">
-      <image class="shortcut-icon" src="/assets/profile/support.png" mode="aspectFit" />
-      消息<text wx:if="{{unreadMessages}}" style="color:#e10613;font-weight:700;">({{unreadMessages}})</text>
-    </view>
-    <view class="shortcut" bindtap="goCoupons">
-      <image class="shortcut-icon" src="/assets/profile/wallet.png" mode="aspectFit" />
-      卡包
-    </view>
-    <view class="shortcut" bindtap="goSupport" aria-role="button" aria-label="在线客服">
-      <image class="shortcut-icon" src="/assets/profile/support.png" mode="aspectFit" />
-      在线客服
-    </view>
-    <view class="shortcut" bindtap="goHelp">
-      <image class="shortcut-icon" src="/assets/profile/faq.png" mode="aspectFit" />
-      常见问题
-    </view>
+    <view class="link" bindtap="goSupport" aria-role="button" aria-label="在线客服" hover-class="pressed"><text>在线客服</text><text>›</text></view>
+    <view class="link" bindtap="goHelp" aria-role="button" hover-class="pressed"><text>常见问题</text><text>›</text></view>
   </view>
 
   <view class="section-title">协议与资质</view>
-  <view class="legal-links">
-    <view class="legal-link" bindtap="goPrivacy"><text>隐私政策</text><text class="legal-ar">›</text></view>
-    <view class="legal-link" bindtap="goVipAgreement"><text>会员服务协议与退款规则</text><text class="legal-ar">›</text></view>
-    <view class="legal-link" bindtap="goCompliance"><text>主体资质与投诉</text><text class="legal-ar">›</text></view>
+  <view class="links">
+    <view class="link" aria-role="button" hover-class="pressed" bindtap="goPrivacy"><text>隐私政策</text><text>›</text></view>
+    <view class="link" aria-role="button" hover-class="pressed" bindtap="goVipAgreement"><text>会员服务协议与退款规则</text><text>›</text></view>
+    <view class="link" aria-role="button" hover-class="pressed" bindtap="goCompliance"><text>主体资质与投诉</text><text>›</text></view>
   </view>
 </view>

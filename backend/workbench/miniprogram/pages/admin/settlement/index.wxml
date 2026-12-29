@@ -1,5 +1,4 @@
 <view class="page">
-  <brand-header title="对账与周结报表" subtitle="每日收支统计、应付核对与周结审批（模拟安全态）" roleText="管理员" />
 
   <view class="notice notice--warn action-notice">PROD_LOCKED 生效中：本页面仅做账务核对与模拟审核，严禁且不会触发任何真实资金打款。</view>
   <view wx:if="{{loading && !ready}}" class="notice">正在加载…</view>

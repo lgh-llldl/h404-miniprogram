@@ -10,6 +10,7 @@ function touchX(e) {
 Component({
   properties: {
     text: { type: String, value: '' },
+    hint: { type: String, value: '' },
     disabled: { type: Boolean, value: false },
     busy: { type: Boolean, value: false },
     // Parent bumps this number to put the thumb back at the left (e.g. after

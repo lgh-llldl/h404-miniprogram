@@ -51,7 +51,6 @@
         <view class="step-t">{{item}}</view>
       </view>
     </view>
-    <view class="foot" wx:if="{{lastCred}}">最近送达凭证 {{lastCred}}</view>
     <view class="foot">示意码 · {{tasteLine}}</view>
   </view>
 </view>

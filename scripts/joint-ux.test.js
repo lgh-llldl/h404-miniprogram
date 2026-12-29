@@ -79,7 +79,7 @@ test('address save uses one navigation, releases after failure and cancels a hid
   global.getApp = () => ({ globalData: {}, saveAddress() { saves++; } });
   global.getCurrentPages = () => [{route:'pages/cart/cart'}, {}];
   const page = openPage('address', { next: 'checkout' });
-  page.setData({ room: '318', bed: 'A', phone: '13800000000' });
+  page.setData({ room: '318', bed: '1', phone: '13800000000' });
   page.save();
   page.save();
   assert.equal(saves, 1);
@@ -89,7 +89,7 @@ test('address save uses one navigation, releases after failure and cancels a hid
   assert.equal(calls.length, 2);
   page.onHide();
   const other = openPage('address');
-  other.setData({ room: '318', bed: 'A', phone: '13800000000' });
+  other.setData({ room: '318', bed: '1', phone: '13800000000' });
   other.save();
   other.onHide();
   await new Promise(resolve => setTimeout(resolve, 440));

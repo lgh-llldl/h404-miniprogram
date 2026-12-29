@@ -403,7 +403,10 @@ function releasePaidOrder(order, payment, requestId) {
       kitchenStatus: "pending",
       acceptMode: merchant.acceptMode,
       acceptRuleVersion: merchant.acceptModeVersion,
-      items: items.map(item => ({ ...item, remark: require("./lib/remarks").merchantRemark(order.remark, order.addressSnapshot) })),
+      items: items.map(item => ({
+        ...item, spec: state.catalog.byId.get(item.skuId)?.specLabel || "",
+        remark: require("./lib/remarks").merchantRemark(order.remark, order.addressSnapshot)
+      })),
       version: 1,
       createdAt: nowIso()
     };

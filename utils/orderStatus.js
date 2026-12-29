@@ -1,6 +1,7 @@
 const STATUS = {
   paid: { student: "已付款，等出餐", tag: "active" },
   cooking: { student: "正在做，还没出楼", tag: "active" },
+  ready: { student: "待骑手取餐", tag: "active" },
   picked: { student: "骑手已取，在路上", tag: "active" },
   building: { student: "进楼了，准备当面交", tag: "active" },
   delivered: { student: "已交到床位", tag: "done" }
@@ -18,7 +19,7 @@ function statusTag(status) {
   return row ? row.tag : "active";
 }
 
-const FLOW_KEYS = ["paid", "cooking", "picked", "building", "delivered"];
+const FLOW_KEYS = ["paid", "cooking", "ready", "picked", "building", "delivered"];
 
 function progressSteps(status) {
   const idx = FLOW_KEYS.indexOf(status);

@@ -1,30 +1,28 @@
 <template name="OrderCard">
-  <view class="panel order" data-id="{{order.id}}" bindtap="open">
+  <view class="panel order" aria-role="button" hover-class="pressed" data-id="{{order.id}}" bindtap="open">
     <view class="oh">
-      <view class="shop">
-        <image class="small" mode="aspectFit" src="/assets/home/v2/scooter.png"/>
-        H404 宿舍专送
-      </view>
+      <text class="cred">订单号 {{order.displayOrderNo || order.orderNo || order.id}}</text>
       <text class="status {{order.tagClass}}">{{order.phrase}}</text>
     </view>
     <view class="ob">
-      <view class="meta">
-        <text class="cred">订单号 {{order.displayOrderNo || order.orderNo || order.id}}</text>
-        <text class="time">{{order.timeText}}</text>
-      </view>
-      <view wx:if="{{order.businessDate}}">业务日期 {{order.businessDate}}</view>
+      <view>{{order.timeText}}<text wx:if="{{order.businessDate}}"> · 业务日期 {{order.businessDate}}</text></view>
       <view wx:if="{{order.bedText}}">送到 {{order.bedText}} · 当面交</view>
       <view wx:if="{{order.passName}}">另购{{order.passName}} · 合并实付 ¥{{order.paidTotal}}</view>
       <view wx:if="{{order.coupon}}">券：{{order.coupon}}</view>
     </view>
     <view class="products">
       <view class="art count-{{order.art.length}}" wx:if="{{order.art.length}}">
-        <image wx:for="{{order.art}}" wx:key="*this" class="food slot-{{index}}" mode="aspectFit" src="{{item}}"/>
+        <block wx:for="{{order.art}}" wx:key="*this">
+          <view wx:if="{{item === '/pages/menu/suanmeitang.png'}}" class="food slot-{{index}}">
+            <menu-photo src="{{item}}" mode="aspectFit"/>
+          </view>
+          <image wx:else class="food slot-{{index}}" mode="aspectFit" src="{{item}}"/>
+        </block>
       </view>
       <view class="summary">{{order.summary}}</view>
       <view class="amount">
         <view>合计： <text class="yen">¥<text class="price">{{order.total}}</text></text></view>
-        <view class="reorder" catchtap="reorder" data-id="{{order.id}}">再来一单</view>
+        <view class="reorder" aria-role="button" hover-class="pressed" hover-stop-propagation="{{true}}" catchtap="reorder" data-id="{{order.id}}">再来一单</view>
       </view>
     </view>
   </view>

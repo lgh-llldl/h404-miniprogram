@@ -1,9 +1,8 @@
 <view class="page">
-  <brand-header title="管理员工作台">
+  <brand-header title="">
     <session-bar actionText="退出 / 切换" bind:action="onLogout" />
   </brand-header>
   <view wx:if="{{loadError}}" class="notice notice--error">{{loadError}}</view>
-  <view wx:if="{{loadError}}" class="btn btn--secondary btn--small retry-btn" bindtap="onRefresh">重新加载</view>
 
   <view class="section">
     <view class="section__head">
@@ -23,7 +22,7 @@
       >
         <text class="panel-card__title">{{item.title}}</text>
         <text class="panel-card__desc" wx:if="{{item.key==='after-sales' && ops.loaded}}">待处理 {{ops.openAfterSales}} · 退款 {{ops.pendingRefunds}}</text>
-        <text class="panel-card__desc" wx:else>{{item.desc}}</text>
+        <text class="panel-card__desc" wx:elif="{{item.key==='settlement'}}">{{item.desc}}</text>
       </view>
     </view>
   </view>
@@ -33,7 +32,7 @@
       <view class="section__head-main">
         <view aria-role="button" aria-expanded="{{statsOpen}}" class="work-link" bindtap="toggleStats">{{statsOpen?'收起运营概览':'查看运营概览'}} {{statsOpen?'⌃':'⌄'}}</view>
       </view>
-      <text class="section__action" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新'}}</text>
+      <text class="section__action" aria-role="button" aria-disabled="{{loading}}" bindtap="onRefresh">{{loading ? '刷新中…' : loadError ? '重新加载' : '刷新'}}</text>
     </view>
     <block wx:if="{{statsOpen}}">
     <view wx:if="{{loadedOnce || loading}}" class="metric-grid">
@@ -102,10 +101,8 @@
         />
       </view>
     </view>
-    <view wx:if="{{loadedOnce}}" class="tag-row overview-meta">
-      <status-tag text="订单总数 {{summary.total}}" type="brand" />
-      <status-tag text="已关闭/取消 {{summary.closedOrCancelled}}" type="muted" outline="{{true}}" />
-      <status-tag text="最近刷新：{{lastLoadedAt || '—'}}" type="muted" outline="{{true}}" />
+    <view wx:if="{{loadedOnce}}" class="overview-meta">
+      共 {{summary.total}} 单 · 关闭或取消 {{summary.closedOrCancelled}} 单 · 更新于 {{lastLoadedAt || '—'}}
     </view>
     </block>
     <view class="section__head">
@@ -114,34 +111,30 @@
       </view>
     </view>
     <view wx:if="{{loading && !orders.length}}" class="empty">正在加载订单…</view>
-    <view wx:elif="{{!orders.length}}" class="empty">{{loadError && !loadedOnce ? '订单加载失败，请重试' : '暂无订单'}}</view>
+    <view wx:elif="{{!orders.length && !loadError}}" class="empty">暂无订单</view>
     <view wx:for="{{orders}}" wx:key="key" class="admin-order">
-        <navigator wx:if="{{!loadError && item.orderId}}" url="/pages/inbox/detail?role=support&orderId={{item.orderId}}&businessDate={{item.businessDate}}&orderNo={{item.messageNo}}" class="btn btn--secondary btn--small">发消息</navigator>
       <view class="admin-order__head">
         <view class="admin-order__ids">
-          <text class="admin-order__no mono">订单号 {{item.messageNo || item.orderId}} {{item.businessDate}}</text>
-          <text class="admin-order__id mono">订单 ID {{item.orderId}}</text>
+          <text class="admin-order__no mono">订单号 {{item.messageNo && item.messageNo !== item.orderId ? item.messageNo : '—'}} {{item.businessDate}}</text>
         </view>
         <status-tag text="{{item.paymentLabel}}" type="{{item.paymentTagType}}" />
       </view>
       <view class="admin-order__facts">
         <text class="admin-order__fact">渠道 {{item.channelLabel}}</text>
         <text class="admin-order__fact">金额 {{item.totalText}}</text>
-        <text class="admin-order__fact">履约 {{item.fulfillmentText}}</text>
-        <text wx:if="{{item.deliveryStatus}}" class="admin-order__fact">配送 {{item.deliveryStatus}}</text>
+        <text wx:if="{{item.fulfillmentText !== item.paymentLabel}}" class="admin-order__fact">履约 {{item.deliveryStatus === 'exception' ? '配送异常' : item.deliveryStatus && item.fulfillmentText === item.deliveryStatus ? '待核实' : item.fulfillmentText}}</text>
       </view>
       <view wx:if="{{item.addressText}}" class="admin-order__address">配送地址：{{item.addressText}}</view>
       <view wx:if="{{item.merchantOrders.length}}" class="admin-order__merchants">
         <view wx:for="{{item.merchantOrders}}" wx:for-item="mo" wx:key="key" class="merchant-row">
           <view class="merchant-row__main">
             <text class="merchant-row__store">{{mo.merchantId}}</text>
-            <text class="merchant-row__sub mono">{{mo.merchantOrderId}}</text>
           </view>
-          <status-tag text="{{mo.kitchenStatusLabel}}" type="neutral" />
+          <status-tag text="{{mo.kitchenStatusLabel}}" type="{{mo.kitchenStatusLabel === '待接单' ? 'warn' : 'neutral'}}" />
         </view>
       </view>
       <view wx:else class="admin-order__empty">服务端未返回商家单明细</view>
-      <view wx:if="{{item.hasPendingKitchen}}" class="admin-order__flag">存在待接单商家单</view>
+      <navigator wx:if="{{!loadError && item.orderId}}" url="/pages/inbox/detail?role=support&orderId={{item.orderId}}&businessDate={{item.businessDate}}&orderNo={{item.messageNo}}" class="work-link">发消息</navigator>
     </view>
   </view>
 </view>

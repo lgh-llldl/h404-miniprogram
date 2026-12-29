@@ -1,22 +1,21 @@
 <view class="page">
-  <brand-header title="跑腿工作台">
+  <brand-header title="">
     <session-bar actionText="退出 / 切换" bind:action="onLogout" />
   </brand-header>
   <view class="section">
     <view class="section__head">
-      <text class="section__title">{{trips.length?'进行中 · '+trips.length:'我的行程'}}</text>
+      <text class="section__title">{{trips.length?'进行中 · '+trips.length:loading || error?'我的行程':'暂无行程'}}</text>
       <navigator url="/pages/inbox/index" class="work-link">订单消息</navigator>
-      <text class="section__action" aria-role="button" bindtap="onRefresh">{{loading ? '同步中…' : '刷新'}}</text>
+      <text class="section__action" aria-role="button" aria-disabled="{{loading}}" bindtap="onRefresh">{{loading ? '同步中…' : '刷新'}}</text>
     </view>
     <view wx:if="{{notice}}" class="notice">{{notice}}</view>
     <view wx:if="{{error}}" class="notice notice--error">{{error}}</view>
-    <text wx:if="{{!loading && !error && !trips.length}}" class="section__sub">暂无进行中的行程</text>
     <view wx:for="{{trips}}" wx:key="tripId" wx:for-item="trip" class="trip">
       <view class="heading">{{trip.label}} · {{trip.count}} 单 · {{trip.statusLabel}}</view>
-      <view class="meta">{{trip.tripId}} · 整趟报价 {{trip.reward}}</view>
+      <view class="meta">整趟报价 {{trip.reward}}</view>
       <view wx:if="{{trip.status === 'exception'}}" class="notice notice--error">本趟有异常，请联系管理员核实</view>
       <view wx:for="{{trip.tasks}}" wx:key="taskId" wx:for-item="task" class="task">
-        <view>订单号 {{task.messageNo || task.orderId}} {{task.businessDate}} · {{task.label}}</view>
+        <view>订单号 {{task.messageNo && task.messageNo !== task.orderId ? task.messageNo : '—'}} {{task.businessDate}} · {{task.label}}</view>
         <view wx:for="{{task.pickedStores}}" wx:key="itemId" class="done">已取 · {{item.name}}</view>
         <view wx:if="{{!detail || detail.taskId!==task.taskId}}" wx:for="{{task.pendingStores}}" wx:key="itemId">待取 · {{item.name}}</view>
         <view class="task-actions" wx:if="{{task.active && !stale}}">
@@ -29,9 +28,9 @@
             {{item.name}} · {{item.ready ? '已出餐' : '待出餐'}}
             <slide-confirm wx:if="{{item.ready && task.status === 'assigned'}}" text="我已取餐" reset-key="{{slideReset}}" data-action="pickup" data-sub="{{item.merchantOrderId}}" bind:confirm="onSlideConfirm" />
           </view>
-          <button hover-class="none" wx:if="{{detail.pgActions && task.status === 'picked_up'}}" size="mini" class="primary" data-action="depart" bindtap="onAction">出发配送</button>
-          <view wx:if="{{detail.canComplete}}" class="meta">滑动后拍照，拍清餐品和门牌，避免拍到人脸</view>
-          <slide-confirm wx:if="{{detail.canComplete}}" text="我已送达" reset-key="{{slideReset}}" data-action="complete" bind:confirm="onSlideConfirm" />
+          <view wx:if="{{detail.canComplete}}" capture-bind:touchstart="onProofHint">
+            <slide-confirm text="我已送达" hint="拍清餐品和门牌，避开人脸" reset-key="{{slideReset}}" data-action="complete" bind:confirm="onSlideConfirm" />
+          </view>
           <button hover-class="none" wx:if="{{detail.pgActions}}" size="mini" data-action="exception" bindtap="onAction">上报异常</button>
           <view wx:else class="meta">内存模拟暂不支持出发与异常上报，异常请联系管理员。</view>
         </view>
@@ -42,13 +41,16 @@
   <view class="section">
     <view class="section__title">待领取 · {{tasks.length}}<text wx:if="{{selected.length}}" class="selection">已选 {{selected.length}} / 5</text></view>
     <view class="tabs">
-      <button hover-class="none" class="{{channel === 'hot_food' ? 'primary' : ''}}" data-channel="hot_food" bindtap="onChannel">热食</button>
-      <button hover-class="none" class="{{channel === 'convenience' ? 'primary' : ''}}" data-channel="convenience" bindtap="onChannel">小卖部</button>
+      <button hover-class="none" class="{{channel === 'hot_food' ? 'primary' : ''}}" aria-pressed="{{channel === 'hot_food'}}" data-channel="hot_food" bindtap="onChannel">热食</button>
+      <button hover-class="none" class="{{channel === 'convenience' ? 'primary' : ''}}" aria-pressed="{{channel === 'convenience'}}" data-channel="convenience" bindtap="onChannel">小卖部</button>
     </view>
-    <view wx:if="{{!loading && !stale && !tasks.length}}" class="empty">暂无可领取的{{channel === 'hot_food' ? '热食' : '小卖部'}}订单</view>
-    <view wx:for="{{tasks}}" wx:key="taskId" aria-role="button" aria-pressed="{{item.selected}}" class="task {{item.selected ? 'selected' : ''}}" data-id="{{item.taskId}}" bindtap="onToggle">
-      <view>{{item.selected ? '✓ 已选' : '○ 选择'}} · {{item.count}} 家门店 · 单笔报价 {{item.quote}}</view>
-      <view class="meta">{{item.campus}} · {{item.taskId}}</view>
+    <view wx:if="{{!loading && !stale && !tasks.length}}" class="empty">暂无可领取订单</view>
+    <view wx:for="{{tasks}}" wx:key="taskId" class="task claim-row {{item.selected ? 'selected' : ''}}">
+      <view class="claim-select" hover-class="pressed" aria-role="button" aria-pressed="{{item.selected}}" data-id="{{item.taskId}}" bindtap="onToggle">
+        <view>{{item.selected ? '✓ 已选' : '○ 选择'}} · {{item.count}} 家门店</view>
+        <view class="meta">单笔报价 {{item.quote}}</view>
+      </view>
+      <button hover-class="none" class="primary claim-one" size="mini" data-single="{{item.taskId}}" catchtap="onClaim" disabled="{{stale}}">接单</button>
     </view>
     <button wx:if="{{tasks.length && !stale}}" hover-class="none" class="primary" disabled="{{!selected.length}}" bindtap="onClaim">新建行程 · 领取 {{selected.length}} 单</button>
   </view>

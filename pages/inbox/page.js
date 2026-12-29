@@ -118,7 +118,7 @@ Page({
           this.noteToken=token
           session.request('/messages').then(r=>{
             if(this.noteToken===token&&!this.hidden&&this.session===session&&this.valid())
-              this.setData({note:{count:r.unreadCount,text:r.items?.[0]?.content||'暂无通知',when:time(r.items?.[0]?.createdAt)}})
+              this.setData({note:{count:r.unreadCount,text:require('../../utils/messageApi').deliveryText(r.items?.[0])||'暂无通知',when:time(r.items?.[0]?.createdAt)}})
           }).catch(e=>{
             if(this.noteToken!==token||this.session!==session||this.hidden||!this.valid())return
             if(e.statusCode===401)this.failure(e)

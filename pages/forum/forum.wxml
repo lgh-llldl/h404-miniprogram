@@ -27,7 +27,7 @@
     <view class="subject">{{item.title}}</view>
     <view class="body">{{item.body}}</view>
     <view class="row photos" wx:if="{{item.photos.length}}">
-      <image wx:for="{{item.photos}}" wx:key="*this" mode="aspectFill" src="/assets/home/v2/{{item}}.jpg"/>
+      <image wx:for="{{item.photos}}" wx:key="*this" mode="aspectFill" src="/pages/forum/images/{{item}}.jpg"/>
     </view>
     <view class="metrics"><image src="/pages/forum/images/likes.jpg"/>{{item.likes}}<image src="/pages/forum/images/reply.jpg"/>{{item.replies}}</view>
   </view>

@@ -1,0 +1,129 @@
+<template name="photo">
+  <view class="photo photo-{{pic.key}}" aria-hidden="true">
+    <text class="icon">{{pic.icon}}</text>
+    <image wx:if="{{pic.src}}" class="shot {{pic.src === pic.local ? 'local' : ''}}"
+      mode="aspectFill" lazy-load="{{true}}" webp="{{true}}" src="{{pic.src}}"
+      data-key="{{pic.key}}" data-src="{{pic.src}}" binderror="imageError" aria-hidden="true" />
+  </view>
+</template>
+
+<template name="pause">
+  <view wx:if="{{!still}}" class="pause hit" catchtap="togglePause" hover-class="pressed"
+    aria-role="button" aria-label="{{paused ? '继续' : '暂停'}}{{scope}}">
+    <view class="{{paused ? 'triangle' : 'bars'}}" aria-hidden="true"></view>
+    <text>{{paused ? '继续' : '暂停'}}</text>
+  </view>
+</template>
+
+<view class="showcase {{still ? 'still' : ''}}">
+  <view class="preference" aria-hidden="true"></view>
+  <block wx:if="{{section !== 'center'}}">
+    <view class="hero {{slides[current].key}}">
+      <swiper class="carousel" current="{{current}}" circular="{{true}}" indicator-dots="{{false}}"
+        autoplay="{{cycling}}" interval="4800" duration="{{still ? 0 : 420}}" easing-function="easeInOutCubic"
+        bindchange="changed" bindtouchstart="hold" bindtouchend="release" bindtouchcancel="release">
+        <swiper-item wx:for="{{slides}}" wx:for-item="slide" wx:for-index="page" wx:key="key">
+          <view class="sheet {{slide.key}}" aria-hidden="{{page !== current}}">
+            <view class="mast">
+              <text class="brand">H404</text>
+              <text class="dates">{{slide.dateLine}}</text>
+            </view>
+            <view class="headline">{{slide.title}}</view>
+            <view class="sub">{{slide.subtitle}}</view>
+            <view class="trio">
+              <view wx:for="{{slide.cards}}" wx:key="tag" class="dish hit" hover-class="pressed"
+                data-slot="card" data-slide="{{page}}" data-column="{{index}}" bindtap="open"
+                aria-role="button" aria-label="{{item.tag}}，{{item.food.name}}，{{item.food.amount}}，查看详情">
+                <view class="square">
+                  <template is="photo" data="{{pic: photos[item.food.key]}}" />
+                  <text class="tag">{{item.tag}}</text>
+                </view>
+                <view class="dish-name">{{item.food.name}}</view>
+                <view class="price">¥<text class="digits">{{item.food.price}}</text>{{item.food.suffix}}</view>
+              </view>
+            </view>
+            <view class="cta hit" hover-class="pressed" bindtap="open" data-slot="cta" data-slide="{{page}}"
+              aria-role="button" aria-label="{{slide.cta}}">{{slide.cta}}<text class="arrow">↗</text></view>
+          </view>
+        </swiper-item>
+      </swiper>
+      <view class="pages">
+        <view wx:for="{{slides}}" wx:key="key" class="page-key hit" data-page="{{index}}" catchtap="select"
+          aria-role="button" aria-label="第{{index+1}}页，{{item.title}}{{index === current ? '，当前页' : ''}}">
+          <view class="dot {{index === current ? 'selected' : ''}}"></view>
+        </view>
+      </view>
+      <template is="pause" data="{{paused, still, scope: section === 'all' ? '轮播和短片' : '轮播'}}" />
+    </view>
+
+    <view class="extra hit" hover-class="pressed" bindtap="open" data-slot="extra"
+      aria-role="button" aria-label="{{extra.tag}}，{{extra.food.name}}，{{extra.food.amount}}，查看详情">
+      <view class="extra-pic"><template is="photo" data="{{pic: photos[extra.food.key]}}" /></view>
+      <view class="extra-copy">
+        <view class="eyebrow">{{extra.tag}} <text class="tiny-arrow">↗</text></view>
+        <view class="extra-title">{{extra.title}}</view>
+        <view class="line">{{extra.food.name}}<text class="cost">{{extra.food.amount}}</text></view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:if="{{section !== 'top'}}">
+    <view class="cinema {{section === 'all' ? 'spaced' : ''}}">
+      <view class="film {{rolling ? '' : 'frozen'}}">
+        <video wx:if="{{useVideo}}" id="h404Reel" class="screen" src="{{filmUrl}}" data-src="{{filmUrl}}"
+          poster="{{cover}}" object-fit="cover" muted="{{true}}" autoplay="{{rolling}}" loop="{{true}}"
+          controls="{{false}}" show-center-play-btn="{{false}}" enable-progress-gesture="{{false}}"
+          show-fullscreen-btn="{{false}}" enable-play-gesture="{{false}}" binderror="videoError"
+          bindtap="open" data-slot="motion" aria-role="button"
+          aria-label="{{motion.food.name}}，{{motion.food.amount}}，查看详情" />
+        <view wx:else class="screen" bindtap="open" data-slot="motion" aria-role="button"
+          aria-label="{{motion.food.name}}，{{motion.food.amount}}，芝士、火鸡面、鸡柳和薯条，查看详情">
+          <view class="cut intro" aria-hidden="true">
+            <view class="ticket">H404　/　{{motion.kicker}}</view>
+            <view class="intro-type">{{motion.title}}</view>
+            <view class="strokes"><view class="ray"></view><view class="ray"></view><view class="ray"></view></view>
+          </view>
+          <view class="cut macro" aria-hidden="true">
+            <template is="photo" data="{{pic: photos.dip}}" />
+            <text class="dip-note">{{motion.dip}} ↗</text>
+          </view>
+          <view class="cut strips" aria-hidden="true">
+            <view wx:for="{{motion.stripes}}" wx:key="*this" class="band b{{index}}">
+              <template is="photo" data="{{pic: photos[item]}}" />
+            </view>
+          </view>
+          <view class="cut grid" aria-hidden="true">
+            <view wx:for="{{motion.tiles}}" wx:key="key" class="tile t{{index}}">
+              <template is="photo" data="{{pic: photos[item.key]}}" />
+              <text class="note">{{item.note}}</text>
+            </view>
+            <view class="badge">{{motion.badge}}<text class="badge-amount">{{motion.food.amount}}</text></view>
+          </view>
+          <view class="cut end" aria-hidden="true">
+            <view class="stamp"><view class="wordmark">H404</view><view class="end-line">{{motion.outro}}</view></view>
+          </view>
+        </view>
+      </view>
+      <view class="film-foot">
+        <view class="film-link hit" hover-class="pressed" bindtap="open" data-slot="motion"
+          aria-role="button" aria-label="查看{{motion.food.name}}，{{motion.food.amount}}">
+          {{motion.food.name}}<text class="cost">{{motion.food.amount}}</text><text class="arrow">↗</text>
+        </view>
+        <template is="pause" data="{{paused, still, scope: section === 'all' ? '轮播和短片' : '短片'}}" />
+        <view wx:if="{{section === 'center'}}" class="dismiss hit" catchtap="dismiss" hover-class="pressed"
+          aria-role="button" aria-label="关闭中段广告">×</view>
+      </view>
+    </view>
+
+    <view class="spot hit" hover-class="pressed" bindtap="open" data-slot="spotlight"
+      aria-role="button" aria-label="{{spotlight.food.name}}，{{spotlight.food.amount}}，{{spotlight.line}}查看详情">
+      <template is="photo" data="{{pic: photos[spotlight.food.key]}}" />
+      <view class="paper">
+        <view class="eyebrow">{{spotlight.title}}</view>
+        <view class="spot-title">{{spotlight.food.name}}</view>
+        <view class="flavour">{{spotlight.line}}</view>
+        <view class="spot-price">{{spotlight.food.amount}} <text class="arrow">↗</text></view>
+      </view>
+    </view>
+  </block>
+</view>

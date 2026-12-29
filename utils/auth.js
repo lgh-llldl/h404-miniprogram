@@ -3,10 +3,17 @@
 const env = require("./env");
 
 const SESSION_STORAGE_KEY = "h404_session" + require("./phoneTest").scope;
+const OWNER_KEY = "h404_customer_owner";
+const CUSTOMER_KEYS = ["h404_address", "h404_user", "h404_profile", "h404_phone", "h404_bed_code",
+  "h404_orders", "h404_tickets", "h404_tasks", "h404_claimed", "h404_selected_coupon",
+  "h404_lot", "h404_recent_foods", "h404_pack_opts"];
 const FALLBACK_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const EXPIRY_SKEW_MS = 30 * 1000;
 
 let inflightLogin = null;
+let loginRevision = 0;
+let customerRevision = 0;
+let activeOwner;
 
 function getWx(wxApi) {
   return wxApi || (typeof wx !== "undefined" ? wx : null);
@@ -35,6 +42,8 @@ function normalizeSession(raw) {
     token: raw.token.trim(),
     expiresAt,
     userId: raw.userId.trim(),
+    openId: raw.openId || raw.openid || "",
+    subject: raw.subject || raw.sub || "",
     role: typeof raw.role === "string" && raw.role ? raw.role : "customer",
     addressId: raw.addressId || null,
     mock: Boolean(raw.mock)
@@ -65,38 +74,73 @@ function onSessionChange(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
-function invalidateViews(userId) {
+function onCustomerChange(listener) {
+  return onSessionChange((id, changed) => { if (changed) listener(); });
+}
+function invalidateViews(userId, changed) {
+  if (changed) customerRevision++;
   for (const listener of [...listeners]) {
-    try { listener(userId); } catch (_) { /* A disposed page cannot block logout. */ }
+    try { listener(userId, changed); } catch (_) { /* A disposed page cannot block logout. */ }
   }
 }
+
+function ownerOf(session) {
+  return session && JSON.stringify([SESSION_STORAGE_KEY, session.userId, session.openId, session.subject]);
+}
+
+function removeKey(api, key) {
+  try {
+    if (api.removeStorageSync) return api.removeStorageSync(key);
+  } catch (_) { /* Try overwriting the value below. */ }
+  api.setStorageSync(key, null);
+}
+
+function resetCustomer(api) {
+  const data = typeof getApp === "function" && getApp()?.globalData;
+  if (data) Object.assign(data, { address: null, userInfo: null, profile: null, openSupport: false });
+  for (const key of CUSTOMER_KEYS) removeKey(api, key);
+}
+
+// Never restore unowned data from an older build, an expired login or another TEST scope.
+function restoreCustomerCache(api) {
+  const session = getSession(api);
+  activeOwner = isSessionExpired(session) ? null : ownerOf(session);
+  if (!activeOwner || api.getStorageSync(OWNER_KEY) !== activeOwner) resetCustomer(api);
+  api.setStorageSync(OWNER_KEY, activeOwner);
+}
+
 function saveSession(raw, wxApi) {
   const session = normalizeSession(raw);
   if (!session) throw createAuthError("INVALID_SESSION", "服务端返回的会话信息无效");
   const api = getWx(wxApi);
+  const owner = ownerOf(session);
+  const previous = ownerOf(getSession(api)) || activeOwner || api?.getStorageSync?.(OWNER_KEY);
+  const changed = !!previous && previous !== owner;
+  loginRevision++;
+  inflightLogin = null;
   if (api && typeof api.setStorageSync === "function") {
-    try {
-      api.setStorageSync(SESSION_STORAGE_KEY, session);
-    } catch (err) {
-      // storage write failure should not prevent returning the live session
-    }
+    if (changed) resetCustomer(api);
+    api.setStorageSync(OWNER_KEY, owner);
+    api.setStorageSync(SESSION_STORAGE_KEY, session);
   }
-  invalidateViews(session.userId);
+  activeOwner = owner;
+  invalidateViews(session.userId, changed);
   return session;
 }
 
 function clearSession(wxApi) {
-  invalidateViews();
+  loginRevision++;
+  inflightLogin = null;
+  activeOwner = null;
   const api = getWx(wxApi);
-  if (!api) return;
   try {
-    if (typeof api.removeStorageSync === "function") {
-      api.removeStorageSync(SESSION_STORAGE_KEY);
-    } else if (typeof api.setStorageSync === "function") {
-      api.setStorageSync(SESSION_STORAGE_KEY, null);
+    if (api) {
+      removeKey(api, SESSION_STORAGE_KEY);
+      removeKey(api, OWNER_KEY);
+      resetCustomer(api);
     }
-  } catch (err) {
-    // ignore storage errors on clear
+  } finally {
+    invalidateViews(undefined, true);
   }
 }
 
@@ -155,6 +199,7 @@ function rawRequest(wxApi, opts) {
 }
 
 async function loginWithWechat(options) {
+  const revision = loginRevision;
   const opts = options || {};
   const wxApi = getWx(opts.wx);
   const envVersion = opts.envVersion || env.detectEnvVersion(wxApi);
@@ -175,6 +220,7 @@ async function loginWithWechat(options) {
   });
   const body = (res && res.data) || {};
   if (res && res.statusCode === 200 && body.code === "OK" && body.data && body.data.token) {
+    if (revision !== loginRevision) throw createAuthError("SESSION_CHANGED", "会话已变更");
     return saveSession(body.data, wxApi);
   }
   throw createAuthError(
@@ -194,8 +240,7 @@ function ensureSession(options) {
     }
   }
   if (inflightLogin) return inflightLogin;
-  const p = Promise.resolve()
-    .then(() => loginWithWechat(opts))
+  const p = loginWithWechat(opts)
     .finally(() => {
       if (inflightLogin === p) inflightLogin = null;
     });
@@ -274,6 +319,9 @@ module.exports = {
   getSession,
   isSessionExpired,
   onSessionChange,
+  onCustomerChange,
+  restoreCustomerCache,
+  customerRevision: () => customerRevision,
   saveSession,
   clearSession,
   ensureSession,

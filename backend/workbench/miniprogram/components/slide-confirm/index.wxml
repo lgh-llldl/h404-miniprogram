@@ -1,6 +1,6 @@
 <view
   class="slide {{disabled || busy ? 'slide--locked' : ''}} {{confirming ? 'slide--confirming' : ''}}"
-  aria-label="{{confirming ? '正在确认' : '向右滑动确认：' + text}}"
+  aria-label="{{confirming ? '正在确认' : '向右滑动确认：' + text + (hint ? '。' + hint : '')}}"
   aria-disabled="{{disabled || busy || confirming}}"
   catchtouchstart="onTouchStart"
   catchtouchmove="onTouchMove"

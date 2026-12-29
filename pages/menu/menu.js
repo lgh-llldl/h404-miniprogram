@@ -1,9 +1,12 @@
-const { takeoutMenu, hotFoods: foods, packagingOptions } = require("../../data/menu");
+const { categories, takeoutMenu, hotFoods, foodImage, packagingOptions } = require("../../data/menu");
 const { changeQty, upsert } = require("../../utils/cart");
 const { cartPage } = require("../../components/cart-drawer/cart-page");
 
 const { placeLine } = require("../../utils/place");
 const packs = packagingOptions.filter(p => p.default).map(p => p.label);
+const wed = categories.find(c => c.id === "wed");
+const wednesday = { ...wed, foods: wed.foods.map(f => ({ ...f, image: foodImage(f.id) })) };
+const foods = [...hotFoods, ...wednesday.foods];
 
 Page({
   ...cartPage("hot_food", foods),
@@ -31,7 +34,7 @@ Page({
     q.select(".products").boundingClientRect();
     q.selectAll(".section").boundingClientRect();
     q.exec(([box, rows]) => {
-      if (!box || !rows || rows.length !== takeoutMenu.length || this.data.query) return;
+      if (!box || !rows || rows.length !== this.data.sections.length || this.data.query) return;
       this.offsets = rows.map(row => row.top - rows[0].top);
       this.setData({ lastHeight: "min-height:" + box.height + "px" });
     });
@@ -40,7 +43,7 @@ Page({
     if (!this.offsets || this.data.query) return;
     let active = "hot";
     this.offsets.forEach((top, i) => {
-      if (e.detail.scrollTop + 3 >= top) active = takeoutMenu[i].id;
+      if (e.detail.scrollTop + 3 >= top) active = this.data.sections[i].id;
     });
     if (active !== this.data.active) this.setData({ active });
   },
@@ -60,14 +63,19 @@ Page({
     clearTimeout(this.flashTimer);
   },
   select(id, highlight = false) {
-    const category = takeoutMenu.find(c => c.id === id) || takeoutMenu[0];
+    if (id === "combo") id = "group";
+    // The Wednesday promotion lives in the original catalog, outside the regular tabs.
+    const addWed = id === "wed" && !this._promoMenu;
+    if (addWed) this._promoMenu = [takeoutMenu[0], wednesday, ...takeoutMenu.slice(1)];
+    const menu = this._promoMenu || takeoutMenu;
+    const category = menu.find(c => c.id === id) || menu[0];
     clearTimeout(this.flashTimer);
     const selection = this._selection = {};
-    const restore = !!this.data.query;
-    const patch = restore ? { sections: takeoutMenu, query: "" } : {};
+    const restore = !!this.data.query || addWed;
+    const patch = restore ? { sections: menu, tabs: menu.map(({ id, name }) => ({ id, name })), query: "" } : {};
     this.setData({ ...patch, active: category.id, anchor: "", highlight: false }, () => {
       if (this._selection !== selection) return;
-      if (restore) this.measure();
+      if (restore && this.offsets) this.measure();
       this.setData({ anchor: "sec-" + category.id, highlight });
       if (highlight) this.flashTimer = setTimeout(() => this.setData({ highlight: false }), 1100);
     });
@@ -76,7 +84,7 @@ Page({
     this.select(e.currentTarget.dataset.id);
   },
   promote() {
-    this.select("hot", true);
+    this.select("wed", true);
   },
   detail(e) {
     if (this._detailOpening || this.data.drawer) return;

@@ -5,59 +5,43 @@ require("./mock-mini").run(async ({ mount, routes, app }) => {
   wx.switchTab = options => { wx.navigateTo(options); options.complete?.(); };
   const home = mount("index");
   home.onShow();
-  assert(home.data.adPlaying);
-  for (const current of [1,2,3,0,3,2,1,0]) {
-    home.onAdChange({ detail:{current,source:"touch"} });
-    assert.equal(home.data.adIndex,current);
-  }
-  home.onHide();
-  home.onAdChange({detail:{current:1}});
-  assert(!home.data.adPlaying);
-  home.onShow();
-  assert(home.data.adPlaying && home.data.adIndex===1);
-  console.log("PASS synthetic change events in both directions and hide/show");
-  const adTap = {currentTarget:{dataset:{pair:1,row:1}}};
-  home.onHide();
-  home.openAd(adTap);
-  assert.equal(routes.length,0);
-  home.onShow();
-  const navigate = wx.navigateTo;
-  let failures = 0;
-  wx.navigateTo = o=>{failures++;o.fail()};
-  home.openAd(adTap);
-  assert.equal(failures,1);
-  wx.navigateTo = navigate;
+  let showcase;
+  global.Component = opts => { showcase = opts; };
+  require("../components/h404-ad-showcase/index");
+  const { slides, extra, motion, spotlight } = require("../components/h404-ad-showcase/ad-campaigns");
+  const ad = { ...showcase.methods, data: { navigate: true }, _visible: true, triggerEvent() {} };
   const ids = new Set();
-  for (const [pair, slide] of home.data.ad.pairs.entries()) {
-    home.onAdChange({detail:{current:pair,source:"autoplay"}});
-    assert.equal(home.data.adIndex,pair);
-    for (const [row, item] of slide.rows.entries()) {
-      const tap = { currentTarget: { dataset: { pair, row } } };
-      home.openAd(tap);
-      home.openAd(tap);
-      assert.equal(routes.length, 1);
-      const [path,id] = routes.pop().split("?id=");
-      assert.equal(path, row ? "/pages/store/detail" : "/pages/goods/goods");
-      home.onHide();
-      assert(!home.data.adPlaying);
-      const page = mount(path.split("/")[2], { id }, path.split("/")[3]);
-      const sku = page.data.product || page.data.food;
-      assert.equal(sku.id, item.id);
-      console.log(path, sku.id, sku.name);
-      ids.add(sku.id);
-      home.onShow();
-      assert(home.data.adPlaying);
-    }
+  function visit(dataset, food) {
+    const event = { currentTarget: { dataset } };
+    ad.open(event);
+    ad.open(event);
+    assert.equal(routes.length, 1);
+    const [path, id] = routes.pop().split("?id=");
+    assert.equal(path, "/pages/goods/goods");
+    assert.equal(id, food.id);
+    const page = mount("goods", { id });
+    assert.equal(page.data.food.name, food.name);
+    assert.equal(page.data.food.price, food.price);
+    assert.equal(page.data.imageSrc, food.local);
+    ids.add(id);
+    showcase.pageLifetimes.hide.call(ad);
+    ad.open(event);
+    assert.equal(routes.length, 0);
+    showcase.pageLifetimes.show.call(ad);
   }
+  slides.forEach((slide, i) => slide.cards.forEach((card, column) =>
+    visit({ slot: "card", slide: i, column }, card.food)));
+  visit({ slot: "cta", slide: 1 }, slides[1].cards[2].food);
+  for (const [slot, { food }] of Object.entries({ extra, motion, spotlight })) visit({ slot }, food);
   assert.equal(ids.size, 8);
+  home.goStore();
+  assert.equal(routes.pop(), "/pages/store/store");
+  for (const item of require("../pages/store/catalog").foods)
+    assert.equal(mount("store", { id: item.id }, "detail").data.product.id, item.id);
   home.hideAd();
-  home.openAd(adTap);
-  home.onAdChange({detail:{current:0}});
-  assert.equal(routes.length,0);
-  console.log("PASS hidden / closed taps ignored, failed navigation releases and autoplay selects current pair");
-  home.onHide();
   home.onShow();
-  assert(!home.data.adPlaying && !home.data.ad);
+  assert(!home.data.showCenterAd);
+  console.log("PASS showcase details, double taps, hidden taps, store details and dismissal");
   home.onUnload();
 
   const markup = fs.readFileSync("pages/profile/profile.wxml","utf8");

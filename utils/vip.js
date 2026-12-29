@@ -4,6 +4,7 @@ const { plans, yuan } = require("../data/vip-config");
 const { maskPhone } = require("./format");
 const env = require("./env");
 const auth = require("./auth");
+const { storeVariant } = require("./cart");
 
 let devOverrideBaseUrl = "";
 
@@ -197,7 +198,7 @@ function quoteInput(cart, channel, noodleQty, buyPass, couponId) {
     channel, preview: true, addressId, couponId: couponId || null,
     noodleQty, buyPass, passId: plans[channel].passId,
     items: cart.map(line => ({
-      skuId: line.id + (channel === "convenience" && line.packs && line.packs[0] ? "::" + line.packs[0] : ""),
+      skuId: channel === "convenience" ? storeVariant(line.id, line.packs?.[0]).cartKey : line.id,
       quantity: line.num
     }))
   };

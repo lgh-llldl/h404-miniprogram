@@ -225,9 +225,9 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
     if (pay === "unpaid" || ful === "pending_payment") return { status: "unpaid", statusText: "待支付" };
     if (ful === "cancelled" || pay === "closed") return { status: "cancelled", statusText: "已取消" };
     if (ful === "delivered" || del === "delivered") return { status: "delivered", statusText: "已交到床位" };
-    if (del === "delivering") return { status: "building", statusText: "进楼了，准备当面交" };
-    if (del === "picked_up" || del === "assigned") return { status: "picked", statusText: "骑手已取，在路上" };
-    if (ful === "ready" || ful === "delivering") return { status: "picked", statusText: "骑手已取，在路上" };
+    if (del === "picked_up" || del === "delivering") return { status: "picked", statusText: "骑手已取，在路上" };
+    if (del === "assigned" || ful === "ready") return { status: "ready", statusText: "待骑手取餐" };
+    if (ful === "delivering") return { status: "picked", statusText: "骑手已取，在路上" };
     if (ful === "preparing") return { status: "cooking", statusText: "正在做，还没出楼" };
     if (pay === "refund_pending") return { status: "paid", statusText: "售后中" };
     if (ful === "paid" || pay === "paid" || pay === "partially_refunded" || pay === "refunded") {
@@ -1100,7 +1100,7 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
       (SELECT id FROM payments WHERE order_id=o.id
         ORDER BY (status='succeeded') DESC, created_at DESC LIMIT 1) AS selected_payment,
       ARRAY(SELECT row_to_json(line) FROM (${lines} WHERE i.order_id=o.id ORDER BY i.created_at,i.id) line) AS line_rows,
-      ARRAY(SELECT json_build_object('id',m.id,'merchant_id',m.merchant_id,
+      ARRAY(SELECT json_build_object('id',m.id,'order_id',m.order_id,'merchant_id',m.merchant_id,'channel',m.channel,
         'kitchen_status',m.kitchen_status,'pickup_code',m.pickup_code,'accept_mode_snapshot',m.accept_mode_snapshot,
         'accept_rule_version',m.accept_rule_version,'version',m.version,'created_at',m.created_at)
         FROM merchant_orders m WHERE m.order_id=o.id ORDER BY m.created_at,m.id) AS store_rows
@@ -1174,7 +1174,11 @@ function createOrderPersistence({ db, adapter = serverAdapter(), loginTransport 
   }
 
   function merchantItemView(item, order) {
-    return { ...itemView(item), remark: merchantRemark(item.remark, order.address_snapshot, order.building_name) };
+    return {
+      ...itemView(item),
+      spec: item.spec_snapshot || "",
+      remark: merchantRemark(item.remark, order.address_snapshot, order.building_name)
+    };
   }
 
   function merchantOrderView(row, items, order) {

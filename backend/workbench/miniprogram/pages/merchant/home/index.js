@@ -43,6 +43,7 @@ function mapOrderItems(items) {
     return {
       key: String(raw.itemId || raw.skuId || raw.productId || index) + '-' + index,
       name: String(name),
+      spec: typeof raw.spec === 'string' ? raw.spec.trim() : '',
       qtyText: '×' + qty,
       noodles: raw.noodleServiceQty > 0 ? raw.noodleServiceQty : 0,
       remark: raw.remark ? String(raw.remark) : ''
@@ -214,7 +215,7 @@ Page({
     const revision = manager.sessionRevision();
     if (this._sessionKey !== revision) this.resetAccountData();
     this._sessionKey = revision;
-    if (this.data.busy || this.data.acceptModeSaving) return Promise.resolve();
+    if (this.data.busy || this.data.loading || this.data.acceptModeSaving) return Promise.resolve();
     this.applySession(session);
     const seq = ++this._loadSeq;
 

@@ -15,7 +15,6 @@ Page({
     sub: "没有床位，骑手对不上寝室",
     phoneText: "",
     steps: [],
-    lastCred: "",
     tasteLine: taste.line,
     qrImage: ""
   },

@@ -163,6 +163,19 @@ test('entry → cross-store pickup → clear storage and re-login → one handof
   assert.equal((await f.events('admin')).filter(e => e.eventType === 'delivery.completed').length, 1);
 });
 
+test('runner refresh ignores a second tap while the first read is pending', async t => {
+  const f = await fixture(t);
+  const p = await f.login();
+  let reads = 0;
+  f.inject = () => { reads += 1; return null; };
+  p.data.loading = true;
+  await p.onRefresh();
+  assert.equal(reads, 0);
+  p.data.loading = false;
+  await p.onRefresh();
+  assert.equal(reads, 2, 'available tasks and trips are fetched once each');
+});
+
 test('batch, append, retry, five-order cap, channel separation, cancellation repricing', async t => {
   const f = await fixture(t);
   const orders = [];
@@ -324,4 +337,63 @@ test('runner wxml uses slide-confirm for pickup and delivery instead of buttons'
   assert.match(wxss, /border-radius:\s*999rpx/);
   assert.match(wxss, /#e10613/i);
   assert.match(wxss, /@keyframes slide-sweep/);
+});
+
+test('automatic resume and reconnect keep unchanged picks, never silently shrink a batch', async t => {
+  const f = await fixture(t);
+  await f.paid(single);
+  await f.paid(single);
+  const p = await f.login();
+  const ids = p.data.tasks.map(row => row.taskId);
+  assert.equal(ids.length, 2);
+  ids.forEach(id => p.onToggle(tap({ id })));
+  p.onHide();
+  assert.deepEqual(p.data.selected, []);
+  await p.onShow();
+  console.log('after resume: selected', p.data.selected.length);
+  assert.deepEqual(p.data.selected, ids);
+  const reconnect = async () => {
+    p.online({ isConnected: true });
+    await until(() => !p.data.loading);
+  };
+  await reconnect();
+  assert.deepEqual(p.data.tasks.filter(row => row.selected).map(row => row.taskId), ids);
+  const rows = (await f.api('r1', '/deliveries/available?channel=hot_food')).items;
+  assert.equal(rows.length, 2);
+  f.inject = path => path === '/deliveries/available' ? {items: rows.slice(0, 1)} : null;
+  await reconnect();
+  assert.equal(p.data.tasks.length, 1);
+  assert.equal(p.data.tasks[0].selected, false);
+  assert.deepEqual(p.data.selected, []);
+  assert.match(p.data.notice, /重新选择/);
+  p.onToggle(tap({id: rows[0].taskId}));
+  rows[0].quotedRewardFen += 10;
+  await reconnect();
+  assert.deepEqual(p.data.selected, []);
+  assert.match(p.data.notice, /重新选择/);
+  assert.equal(f.writes.length, 0);
+});
+
+test('quick claim isolates one task from batch selection and appends only to an eligible trip', async t => {
+  const f = await fixture(t);
+  for(let i=0;i<3;i++) await f.paid(single);
+  const p=await f.login();
+  const [a,b,c]=p.data.tasks.map(t=>t.taskId);
+  p.onToggle(tap({id:a}));
+  await f.submit({single:b});
+  assert.equal(f.writes[0].path,'/deliveries/'+b+'/claim');
+  assert.equal(p.data.trips[0].count,1);
+  assert.ok(p.data.tasks.some(t=>t.taskId===a));
+  const trip=p.data.trips[0];
+  await f.submit({single:c});
+  assert.equal(f.writes[1].body.tripId,trip.tripId);
+  assert.equal(p.data.trips.length,1);
+  assert.equal(p.data.trips[0].count,2);
+  for(const patch of [{count:5},{status:'locked'},{status:'exception'},{channel:'convenience'}]){
+    p.setData({trips:[{...trip,...patch}],error:''});
+    p.onClaim(tap({single:a}));
+    assert.ok(p.data.error);
+    assert.equal(p.data.busy,false);
+  }
+  assert.equal(f.writes.length,2);
 });

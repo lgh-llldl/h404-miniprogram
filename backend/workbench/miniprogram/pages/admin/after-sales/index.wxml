@@ -1,5 +1,4 @@
 <view class="page">
-  <brand-header title="售后与退款审核" subtitle="处理顾客少餐工单与待审退款单" roleText="管理员" />
 
   <view wx:if="{{loading && !ready}}" class="notice">正在加载…</view>
   <view wx:if="{{loadError}}" class="notice notice--error action-notice">{{loadError}}</view>
@@ -19,7 +18,7 @@
     <view wx:if="{{ready && !loadError && !tickets.length}}" class="empty">暂无售后工单</view>
     <view wx:for="{{tickets}}" wx:key="ticketId" class="row-card">
       <view class="row-card__head">
-        <text class="row-card__title">{{item.ticketNo}} · {{item.orderNo || item.orderId}}</text>
+        <text class="row-card__title">{{item.ticketNo}} · {{item.displayOrderNo || item.orderNo || '—'}}</text>
         <status-tag text="{{item.status}}" type="{{item.canDecide ? 'warn' : 'success'}}" />
       </view>
       <text class="row-card__sub">金额：{{item.totalText}} · 说明：{{item.description}}</text>

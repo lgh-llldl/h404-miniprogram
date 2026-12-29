@@ -154,9 +154,13 @@ test("A05 address snapshot, ownership, paid merchant and runner privacy", async 
   const list = await api(merchant, "/merchant/orders");
   assertPrivate(list);
   assert.equal(list.items.length, 1);
-  for (const view of [list.items[0], await api(merchant, order)]) {
+  const detail = await api(merchant, order);
+  assert.equal(detail.channel, input.channel);
+  assert.equal(detail.merchantOrderId, list.items[0].merchantOrderId);
+  for (const view of [list.items[0], detail]) {
     assertPrivate(view);
     assert.equal(view.orderId, orderId);
+    assert.equal(view.displayOrderNo, before.display_order_no);
     assert.ok(view.pickupCode && view.kitchenStatus);
     assert.deepEqual(view.items.map(i => [i.merchantId, i.skuId, i.quantity, i.remark]),
       [["mer_hot_a", "sku_hot_a_800", 2, "少辣另装-A05 *** *** *** *** *** *** ***，联系人：***，电话：***，床位***，联系人***（少辣）/分开装，联系人（***），宿舍：***，联系人：***加鸡蛋，宿舍聚会请多给几双筷子，房间：***，宿舍：***，备用联系***，***，***，***，备用联系***，备用联系***，联系***，12:30送到，2份，8.00元，送到***室，***收"]]);

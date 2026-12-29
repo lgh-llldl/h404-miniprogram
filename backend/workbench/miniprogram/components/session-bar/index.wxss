@@ -7,18 +7,13 @@
 }
 
 .session-bar__action {
-  flex-shrink: 0;
-  padding: 18rpx 22rpx;
-  border-radius: 40rpx;
-  border: 2rpx solid #e10613;
-  color: #e10613;
-  font-size: 25rpx;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12rpx;
+  color: #b71824;
+  font-size: 26rpx;
   font-weight: 600;
-  background-color: #ffffff;
 }
 
-.session-bar__action:active {
-  background-color: #fff0f0;
-}
-
-.session-bar__action { min-height:44px; box-sizing:border-box; display:flex; align-items:center }
+.session-bar__action:active { opacity: .65; }

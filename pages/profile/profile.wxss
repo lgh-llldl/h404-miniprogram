@@ -1,98 +1,21 @@
-page { background: #fdf8f4; }
-.mine-page {
-  padding: 26rpx 29rpx calc(168rpx + env(safe-area-inset-bottom));
-  color: #100c0b;
-  background: radial-gradient(ellipse 64% 100rpx at 82% 252rpx, #ffeada, transparent),
-              linear-gradient(#fff 148rpx, #fdf8f4 262rpx);
-}
-.head { display: flex; align-items: center; }
-.avatar {
-  flex: none;
-  width: 114rpx;
-  line-height: 114rpx;
-  text-align: center;
-  color: red;
-  background: #fff;
-  border: 6rpx solid #ffebdf;
-  border-radius: 50%;
-  font-size: 48rpx;
-  font-weight: 700;
-}
-.who { position: relative; margin-left: 17rpx; flex: 1; min-width: 0; }
-.nickname { font-size: 40rpx; line-height: 50rpx; font-weight: 700; color: #000; }
-.rays, .rays::before, .rays::after {
-  position: absolute;
-  width: 5rpx;
-  height: 23rpx;
-  border: 3rpx solid #ff8000;
-  border-radius: 12rpx;
-}
-.rays { right: 52rpx; top: 8rpx; transform: rotate(22deg); }
-.rays::before, .rays::after { content: ""; }
-.rays::before { left: -28rpx; top: 7rpx; transform: rotate(-30deg); }
-.rays::after { left: 19rpx; top: 8rpx; transform: rotate(32deg); height: 20rpx; }
-.head-sub, .bed, .wl { color: #342722; font-size: 19.5rpx; line-height: 28rpx; }
-.head-sub { margin: 5rpx 0 8rpx; letter-spacing: .65rpx; }
-.bed {
-  width: fit-content;
-  max-width: 100%;
-  box-sizing: border-box;
-  word-break: break-all;
-  padding: 7rpx 15rpx;
-  background: #ffecde;
-  border-radius: 20rpx;
-  font-weight: 600;
-}
-.wallet, .shortcuts {
-  display: flex;
-  background: #fff;
-  border-radius: 30rpx;
-  box-shadow: 0 10rpx 20rpx rgba(49, 30, 20, .08);
-}
-.wallet { margin-top: 30rpx; }
-.w { flex: 1; text-align: center; padding: 17rpx 0 21rpx; }
-.w + .w { border-left: 1rpx solid #eceaea; }
-.wn { color: red; font-size: 40rpx; font-weight: 700; line-height: 53rpx; }
-.section-title {
-  display: flex;
-  align-items: center;
-  margin: 28rpx 7rpx 10rpx;
-  font-size: 31rpx;
-  font-weight: 800;
-  line-height: 42rpx;
-}
-.section-title::before {
-  content: "";
-  width: 8rpx;
-  height: 28rpx;
-  margin-right: 14rpx;
-  border-radius: 5rpx;
-  background: red;
-}
-.shortcuts { padding: 15rpx 15rpx 19rpx; }
-.shortcuts .shortcut {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin: 0;
-  padding: 0;
-  background: transparent;
-  color: #090605;
-  font-size: 21rpx;
-  font-weight: 700;
-  line-height: 30rpx;
-  border: 0;
-}
-.shortcut::after { border: none; }
-.shortcut-icon { width: 99rpx; height: 88rpx; margin-bottom: 7rpx; }
-
-.vip-entry { display: flex; justify-content: space-between; align-items: center; padding: 30rpx 26rpx; margin-top: 26rpx; background: linear-gradient(110deg,#f8dfb7,#fffaed); border-radius: 26rpx; color: #64421c; font-size: 24rpx; }
-.vip-entry view { font-size: 30rpx; font-weight: 700; }
-.vip-entry .mark { color: var(--h404-red); font-style: italic; font-weight: 900; }
-
-/* D05 协议与资质入口 */
-.legal-links { background: #fff; border-radius: 24rpx; padding: 4rpx 28rpx; }
-.legal-link { display: flex; justify-content: space-between; align-items: center; padding: 26rpx 0; border-bottom: 1rpx solid #f1ebe7; font-size: 28rpx; }
-.legal-link:last-child { border-bottom: none; }
-.legal-ar { color: #b3a7a1; font-size: 34rpx; }
+page { background: #f7f7f8; }
+.mine-page { padding: 28rpx 30rpx calc(168rpx + env(safe-area-inset-bottom)); color: #201c1b; }
+.head, .vip-entry, .link { display: flex; align-items: center; justify-content: space-between; gap: 24rpx; }
+.head { padding: 8rpx 6rpx 30rpx; }
+.nickname { font-size: 40rpx; font-weight: 700; }
+.bed, .wl { color: #625b58; font-size: 25rpx; }
+.bed { margin-top: 6rpx; word-break: break-all; }
+.edit, .unread { color: #b71824; font-size: 25rpx; flex: none; }
+.wallet, .vip-entry, .links { background: #fff; border-radius: 16rpx; }
+.wallet { display: flex; }
+.w { flex: 1; text-align: center; padding: 22rpx 0; }
+.w + .w { border-left: 1rpx solid #eeeceb; }
+.wn { font-size: 38rpx; font-weight: 700; }
+.vip-entry { margin-top: 18rpx; padding: 0 28rpx; font-weight: 600; }
+.vip-entry text:last-child { font-weight: 400; font-size: 24rpx; color: #81521f; }
+.section-title { margin: 34rpx 6rpx 12rpx; font-size: 27rpx; font-weight: 600; }
+.links { padding: 0 28rpx; }
+.vip-entry, .link { min-height: 98rpx; }
+.link + .link { border-top: 1rpx solid #eeeceb; }
+.link > text:last-child { color: #817976; font-size: 34rpx; }
+.pressed { opacity: .62; }
