@@ -199,8 +199,11 @@ Page({
     const { lines, address, quote, coupon } = this._snapshot;
     try {
       if (!this._attempt && !isOpen()) throw new Error("已打烊，无法提交订单");
+      const packs = this.data.packOpts.filter(p => p.on).map(p => p.label);
+      const packText = packs.length ? "分装：" + packs.join("、") : "";
+      const remark = [packText, (this.data.note || "").trim()].filter(Boolean).join("；").slice(0, 120);
       const result = await vip.pay(this, {
-        quoteId: quote.quoteId, agreed: this.data.agreed, remark: this.data.note
+        quoteId: quote.quoteId, agreed: this.data.agreed, remark
       }, quote.totalFen);
       if (result.status !== "succeeded") {
         wx.showToast({ title: vip.outcome(result.status), icon: "none" });

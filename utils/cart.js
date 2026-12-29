@@ -13,6 +13,14 @@ function storeOnly(list) {
   return list.length > 0 && list.every(isStoreLine);
 }
 
+// Orders carry the full SKU. Cart counts and noodle eligibility use the product ID.
+function storeVariant(skuId, spec) {
+  const [id, suffix] = skuId.split("::");
+  const flavor = suffix || spec;
+  const packs = flavor ? [flavor] : [];
+  return { id, packs, cartKey: [id, ...packs].join("::") };
+}
+
 function calcTotal(list) {
   if ((list || []).some(isStoreLine)) {
     return list.reduce((sum, item) =>
@@ -84,4 +92,4 @@ function qtyOf(list, id) {
   return list.filter((x) => x.id === id).reduce((n, x) => n + x.num, 0);
 }
 
-module.exports = { isStoreLine, storeOnly, MAX_QTY, calcTotal, calcCount, upsert, changeQty, qtyOf, cloneLines };
+module.exports = { isStoreLine, storeOnly, storeVariant, MAX_QTY, calcTotal, calcCount, upsert, changeQty, qtyOf, cloneLines };

@@ -1,3 +1,3 @@
 <view class="session-bar">
-  <view wx:if="{{actionText}}" class="session-bar__action" bindtap="onAction">{{actionText}}</view>
+  <view wx:if="{{actionText}}" class="session-bar__action" aria-role="button" bindtap="onAction">{{actionText}}</view>
 </view>

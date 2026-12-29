@@ -1,17 +1,11 @@
-.retry-btn {
-  margin-bottom: 20rpx;
-}
-
-.overview-meta {
-  margin-top: 20rpx;
-}
+.overview-meta { margin: 8rpx 0 28rpx; font-size: 24rpx; color: #635956; }
 
 .admin-order {
   border: 2rpx solid #f0e4e4;
   border-radius: 16rpx;
   padding: 22rpx;
   margin-bottom: 18rpx;
-  background-color: #fffafa;
+  background-color: #fff;
 }
 
 .admin-order:last-of-type {
@@ -35,13 +29,6 @@
   font-size: 29rpx;
   font-weight: 700;
   color: #211c1c;
-}
-
-.admin-order__id {
-  display: block;
-  margin-top: 6rpx;
-  font-size: 21rpx;
-  color: #8f8383;
 }
 
 .admin-order__facts {
@@ -88,33 +75,12 @@
   color: #211c1c;
 }
 
-.merchant-row__sub {
-  display: block;
-  margin-top: 4rpx;
-  font-size: 21rpx;
-  color: #8f8383;
-}
-
 .admin-order__empty {
   margin-top: 14rpx;
   border-top: 2rpx solid #f5eded;
   padding-top: 12rpx;
   font-size: 23rpx;
   color: #9a8f8f;
-}
-
-.admin-order__flag {
-  margin-top: 10rpx;
-  padding: 8rpx 14rpx;
-  border-radius: 10rpx;
-  background-color: #fff1f1;
-  font-size: 22rpx;
-  color: #e10613;
-}
-
-.foot-note {
-  margin-top: 10rpx;
-  padding: 0 8rpx;
 }
 
 .panel-grid {
@@ -125,12 +91,16 @@
 
 .panel-card {
   width: 48%;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   box-sizing: border-box;
   border: 2rpx solid #f0e4e4;
   border-radius: 16rpx;
   padding: 20rpx;
   margin-bottom: 16rpx;
-  background-color: #fffafa;
+  background-color: #fff;
 }
 
 .panel-card__title {

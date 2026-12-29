@@ -1,0 +1,317 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+.showcase {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 22rpx;
+  overflow-x: hidden;
+  color: #1b1312;
+  font-size: 26rpx;
+  line-height: 1.35;
+}
+.preference {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.hit {
+  box-sizing: border-box;
+  min-height: 44px;
+  min-width: 44px;
+  transition: transform 180ms cubic-bezier(.2,.82,.3,1.12);
+}
+.pressed { transform: scale(.977); }
+.photo, .shot, .screen, .cut {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffd776;
+}
+.photo-tofu, .photo-fries, .photo-solo { background: #b8e5d7; }
+.photo-roll, .photo-chicken, .photo-bucket { background: #ffb593; }
+.photo-pork { background: #e5915d; }
+.icon { font-size: 92rpx; }
+.shot { display: block; }
+
+/* Two themes, one fixed-height sheet. Only the native swiper moves sideways. */
+.hero, .carousel, .sheet { width: 100%; height: 642rpx; }
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24rpx;
+  transform: translateZ(0);
+}
+.bell { color: #fff; background: #e10613; }
+.room { color: #102c34; background: #83ded9; }
+.sheet {
+  box-sizing: border-box;
+  padding: 22rpx 20rpx;
+  overflow: hidden;
+}
+.mast, .trio, .extra, .film-foot, .film-link, .line, .pause, .cta, .pages, .page-key {
+  display: flex;
+  align-items: center;
+}
+.mast { justify-content: space-between; height: 34rpx; }
+.brand {
+  font: italic 900 32rpx/34rpx Arial, sans-serif;
+  letter-spacing: -1rpx;
+}
+.brand::after {
+  content: "";
+  display: inline-block;
+  vertical-align: top;
+  width: 10rpx;
+  height: 10rpx;
+  margin: 3rpx 0 0 6rpx;
+  border-radius: 50%;
+  background: #ffe589;
+}
+.room .brand::after { background: #e10613; }
+.dates { font-size: 22rpx; font-weight: 600; letter-spacing: 1rpx; }
+.headline { margin-top: 6rpx; font-size: 60rpx; line-height: 72rpx; font-weight: 900; }
+.sub { font-size: 26rpx; line-height: 40rpx; }
+.trio { margin-top: 18rpx; }
+.dish {
+  flex: 1;
+  overflow: hidden;
+  height: 310rpx;
+  border-radius: 12rpx;
+  background: #fffdf8;
+  text-align: center;
+  color: #1b1312;
+}
+.dish + .dish { margin-left: 10rpx; }
+.square { position: relative; height: 214rpx; overflow: hidden; }
+.tag, .note, .dip-note {
+  position: absolute;
+  top: 10rpx;
+  left: 10rpx;
+  padding: 0 14rpx;
+  background: #211916;
+  color: #fff;
+  font-size: 21rpx;
+  line-height: 38rpx;
+  border-radius: 24rpx;
+  font-weight: 700;
+}
+.dish-name { padding-top: 4rpx; font-size: 23rpx; font-weight: 700; line-height: 38rpx; white-space: nowrap; }
+.price { color: #cb0611; font-size: 23rpx; font-weight: 700; line-height: 44rpx; }
+.digits { margin: 0 3rpx; font: 900 39rpx/44rpx Arial, sans-serif; letter-spacing: -1rpx; }
+.cta {
+  justify-content: center;
+  margin: 18rpx auto 0;
+  width: 264rpx;
+  height: 100rpx;
+  color: #241716;
+  background: #ffe58a;
+  border-radius: 60rpx;
+  font-weight: 800;
+  font-size: 30rpx;
+}
+.room .cta { background: #102c34; color: #fff; }
+.arrow { margin-left: 14rpx; font-size: 32rpx; font-weight: 700; }
+.pages, .hero .pause { position: absolute; bottom: 20rpx; height: 104rpx; }
+.pages { left: 4rpx; }
+.page-key { width: 88rpx; height: 100%; justify-content: center; }
+.dot { width: 14rpx; height: 14rpx; border-radius: 10rpx; background: currentColor; opacity: .55; }
+.selected { opacity: 1; width: 36rpx; }
+.pause {
+  width: 140rpx;
+  height: 96rpx;
+  justify-content: center;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+.hero .pause { right: 12rpx; }
+.bars { width: 6rpx; height: 21rpx; border-left: 6rpx solid; border-right: 6rpx solid; margin-right: 12rpx; }
+.triangle { width: 0; height: 0; border: 11rpx solid transparent; border-left: 17rpx solid currentColor; }
+
+/* Small dining-room feature and a paper-grain product label. */
+.extra, .spot, .spaced { margin-top: 20rpx; }
+.extra {
+  height: 210rpx;
+  background: #fff1d8;
+  border-radius: 16rpx;
+  overflow: hidden;
+}
+.extra-pic { position: relative; flex: none; width: 258rpx; height: 100%; }
+.extra-copy { padding: 0 20rpx 0 26rpx; }
+.eyebrow { color: #a22b12; font-size: 23rpx; letter-spacing: 2rpx; font-weight: 700; }
+.tiny-arrow { margin-left: 6rpx; }
+.extra-title { font-size: 39rpx; line-height: 66rpx; font-weight: 900; }
+.line { font-size: 24rpx; font-weight: 600; }
+.cost { font-weight: 800; margin-left: 16rpx; font-size: 28rpx; color: #c5030e; }
+.spot {
+  position: relative;
+  width: 100%;
+  height: 353rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  background: #e5915d;
+}
+.spot .icon { margin-left: 40%; font-size: 144rpx; }
+.spot .local { width: 67%; left: 33%; }
+.paper, .end {
+  background-color: #fff2d9;
+  background-image: radial-gradient(circle, rgba(115,55,21,.15) 1rpx, transparent 1.6rpx);
+  background-size: 8rpx 8rpx;
+}
+.paper {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: 43%;
+  height: 100%;
+  padding: 48rpx 0 0 30rpx;
+  border-right: 4rpx dashed #dbaf81;
+}
+.spot-title { margin: 8rpx 0; font-size: 60rpx; font-weight: 900; }
+.flavour { font-size: 22rpx; }
+.spot-price { margin-top: 22rpx; color: #c5030e; font-size: 46rpx; font-weight: 900; }
+
+/* 706 x 397 image, controls clear of native video and the fast cuts. */
+.cinema { overflow: hidden; border-radius: 26rpx; background: #fff6ee; }
+.film { position: relative; overflow: hidden; width: 100%; height: 397rpx; background: #211916; }
+.film-foot { min-height: 96rpx; justify-content: space-between; }
+.film-link { flex: 1; padding-left: 26rpx; height: 96rpx; font-size: 28rpx; font-weight: 700; }
+.dismiss { display: flex; align-items: center; justify-content: center; height: 96rpx; font-size: 36rpx; }
+.cut {
+  opacity: 0;
+  animation-duration: 5s;
+  animation-timing-function: cubic-bezier(.21,.78,.29,1);
+  animation-iteration-count: infinite;
+}
+.intro {
+  opacity: 1;
+  background: #e10613;
+  color: #fff;
+  animation-name: h404-title;
+}
+.ticket {
+  display: inline-block;
+  margin: 68rpx 0 0 48rpx;
+  padding: 8rpx 20rpx;
+  color: #181411;
+  background: #91e6df;
+  font-size: 26rpx;
+  font-weight: 900;
+  transform: rotate(-4deg);
+}
+.intro-type { position: relative; margin: 16rpx 0 0 42rpx; font-size: 96rpx; font-weight: 900; letter-spacing: -4rpx; }
+.strokes { position: absolute; top: 58rpx; right: 88rpx; transform: rotate(24deg); }
+.ray { display: inline-block; width: 12rpx; height: 54rpx; margin: 0 8rpx; background: #ffe58a; }
+.ray:first-child { transform: rotate(-28deg) translateY(12rpx); }
+.ray:last-child { transform: rotate(28deg) translateY(12rpx); }
+.macro { animation-name: h404-dip; }
+.macro .icon { font-size: 196rpx; }
+.dip-note { top: auto; bottom: 40rpx; left: 34rpx; font-size: 30rpx; line-height: 56rpx; padding: 0 24rpx; border-radius: 6rpx; }
+.strips { animation-name: h404-split; background: #fff6ee; }
+.band { position: relative; height: 33.3334%; overflow: hidden; box-sizing: border-box; }
+.band + .band { border-top: 4rpx solid #fff6ee; }
+.band .photo { animation: h404-pan 5s ease-out infinite; }
+.b1 .photo { animation-name: h404-return; }
+.grid { display: flex; flex-wrap: wrap; animation-name: h404-grid; background: #fff6ee; }
+.tile { position: relative; width: 50%; height: 50%; overflow: hidden; box-sizing: border-box; }
+.t0, .t2 { border-right: 4rpx solid #fff6ee; }
+.t0, .t1 { border-bottom: 4rpx solid #fff6ee; }
+.note { top: 20rpx; left: 20rpx; font-size: 25rpx; line-height: 46rpx; background: #fff6ee; color: #1b1312; }
+.t1 .note, .t3 .note { left: auto; right: 20rpx; }
+.t2 .note, .t3 .note { top: auto; bottom: 20rpx; }
+.badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%) rotate(-5deg);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  width: 170rpx;
+  height: 170rpx;
+  border-radius: 50%;
+  background: #e10613;
+  border: 5rpx solid #fff6ee;
+  color: white;
+  font-size: 26rpx;
+  font-weight: 800;
+}
+.badge-amount { font: 900 45rpx/54rpx Arial, sans-serif; }
+.end { display: flex; justify-content: center; align-items: center; animation-name: h404-end; }
+.stamp { padding: 16rpx 36rpx; color: #d10814; text-align: center; border: 5rpx solid; transform: rotate(-4deg); }
+.wordmark { font: italic 900 116rpx/126rpx Arial, sans-serif; letter-spacing: -6rpx; }
+.end-line { padding-left: 12rpx; font-size: 26rpx; letter-spacing: 6rpx; font-weight: 800; }
+
+/* The local square photo has four distinct crops. Remote art is already framed. */
+.photo-dip .local { transform: scale(1.34); }
+.band .local { height: 706rpx; top: -288rpx; }
+.tile .local { height: 354rpx; top: -78rpx; }
+.photo-cheese .local { transform: scale(2.1) translate(16%,-1%); }
+.photo-noodle .local { transform: scale(2.1) translate(-23%,-3%); }
+.photo-chicken .local { transform: scale(2.1) translate(22%,-13%); }
+.photo-fries .local { transform: scale(2.1) translate(4%,-29%); }
+.frozen .cut, .frozen .band .photo { animation-play-state: paused; }
+
+@keyframes h404-title {
+  0% { opacity: 1; transform: scale(.96); }
+  6% { opacity: 1; transform: scale(1.012); }
+  19.99% { opacity: 1; transform: scale(1); }
+  20%, 100% { opacity: 0; }
+}
+@keyframes h404-dip {
+  0%, 19.99% { opacity: 0; }
+  20% { opacity: 1; transform: scale(1); }
+  39.99% { opacity: 1; transform: scale(1.055); }
+  40%, 100% { opacity: 0; }
+}
+@keyframes h404-split {
+  0%, 39.99%, 60%, 100% { opacity: 0; }
+  40%, 59.99% { opacity: 1; }
+}
+@keyframes h404-pan {
+  0%, 40% { transform: translateX(-3%) scale(1.08); }
+  60%, 100% { transform: translateX(3%) scale(1.08); }
+}
+@keyframes h404-return {
+  0%, 40% { transform: translateX(3%) scale(1.08); }
+  60%, 100% { transform: translateX(-3%) scale(1.08); }
+}
+@keyframes h404-grid {
+  0%, 59.99% { opacity: 0; }
+  60% { opacity: 1; transform: scale(1.055); }
+  65%, 79.99% { opacity: 1; transform: scale(1); }
+  80%, 100% { opacity: 0; }
+}
+@keyframes h404-end {
+  0%, 79.99% { opacity: 0; }
+  80% { opacity: 1; transform: scale(1.035); }
+  85%, 100% { opacity: 1; transform: scale(1); }
+}
+.still .cut, .still .band .photo { animation: none; }
+.still .intro { opacity: 0; }
+.still .grid { opacity: 1; }
+.still .hit { transition: none; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .preference { width: 2px; }
+  .cut, .band .photo { animation: none; }
+  .intro { opacity: 0; }
+  .grid { opacity: 1; }
+  .hit { transition: none; transform: none; }
+}

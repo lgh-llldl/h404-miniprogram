@@ -2,7 +2,7 @@
   <view class="nav {{navSolid ? 'nav-solid' : ''}}" style="padding-top: {{statusBar}}px; height: {{navBar}}px; padding-right: {{capsulePad}}px;">
     <view class="brand">H404</view>
     <view class="nav-link" hover-class="dim" bindtap="goWed">崩溃星期三</view>
-    <view class="nav-link" hover-class="dim" data-id="night-fix" bindtap="goFood">夜修补给</view>
+    <view class="nav-link {{nightHint && shopOpen ? 'hot' : ''}}" hover-class="dim" data-id="night-fix" bindtap="goFood">夜修补给</view>
   </view>
 
   <view class="hero" style="padding-top: {{statusBar + navBar}}px;">
@@ -11,10 +11,8 @@
       <view class="title">冬天的</view>
       <view class="title">第一顿<text class="hot">热食</text></view>
       <view class="flourish-hero" aria-hidden="true"></view>
-      <view class="caption">DORM NIGHT FOOD</view>
     </view>
     <view class="notice" wx:if="{{!shopOpen}}">{{hoursText}}</view>
-    <view class="notice" wx:elif="{{nightHint}}" hover-class="dim" data-id="night-fix" bindtap="goFood">夜修补给可点 <text class="arrow"></text></view>
     <view class="v2-stage" aria-hidden="true">
       <view wx:for="{{characters}}" wx:key="id" class="v2-body {{partner.id === item.id && ready[item.id] ? 'is-current' : ''}} {{bouncing ? 'is-bounce' : ''}}">
         <image style="{{item.bodyStyle}}" src="{{item.src}}" data-id="{{item.id}}" data-part="body" bindload="onArtLoad" binderror="onArtError" />
@@ -29,23 +27,8 @@
   </view>
 
   <view class="services">
-    <view class="promo">
-      <view class="promo-clip">
-        <swiper class="promo-carousel" current="{{promoIndex}}" duration="{{transitionMs}}"
-          easing-function="easeInOutCubic" indicator-dots="{{false}}" circular="{{true}}" autoplay="{{false}}"
-          bindchange="onPromoChange" bindanimationfinish="onPromoFinish"
-          bindtouchstart="onPromoTouchStart" bindtouchend="onPromoTouchEnd" bindtouchcancel="onPromoTouchEnd">
-          <swiper-item wx:for="{{slides}}" wx:for-item="slide" wx:key="key">
-            <view class="promo-slide" data-index="{{index}}" bindtap="openPromo"
-              aria-role="{{slide.targetName ? 'button' : 'img'}}" aria-label="{{slide.title}}，{{slide.targetName || '仅预览'}}">
-              <image class="promo-photo" src="{{slide.cardSrc}}" mode="aspectFill" style="{{slide.crop}}"
-                data-index="{{index}}" lazy-load="{{false}}" bindload="onPromoLoad" aria-hidden="true" />
-            </view>
-          </swiper-item>
-        </swiper>
-      </view>
-      <image class="chicken-pop" wx:if="{{promo.popSrc}}" src="{{promo.popSrc}}" mode="aspectFit" aria-hidden="true" />
-    </view>
+    <h404-ad-showcase section="top" asset-base="{{adBase}}" navigate="{{true}}"
+      reduced-motion="{{reduceAds}}" />
 
     <view class="fulfill">
       <view class="entry" hover-class="pressed" bindtap="goMenu" aria-role="button">
@@ -75,34 +58,22 @@
         <text>星期三</text>
       </view>
     </view>
-    <view class="recent" wx:if="{{recentFood}}" hover-class="dim" data-id="{{recentFood.id}}" catchtap="goFood">
+    <view class="recent" wx:if="{{recentFood}}" aria-role="button" hover-class="dim" data-id="{{recentFood.id}}" catchtap="goFood">
       <text>最近</text>
       <text class="recent-name">{{recentFood.name}}</text>
-      <text>¥{{recentFood.price}}</text>
+      <text>¥{{recentFood.price}}{{recentFood.suffix || ''}}</text>
     </view>
 
-    <view class="v2-ad" wx:if="{{ad}}">
-      <swiper autoplay="{{adPlaying}}" circular interval="4600" duration="420" bindchange="onAdChange">
-        <swiper-item wx:for="{{ad.pairs}}" wx:for-item="slide" wx:key="key" wx:for-index="pair">
-          <view wx:for="{{slide.rows}}" wx:key="id" class="strip {{item.kind}} {{adPlaying && adIndex===pair?'enter':''}}" data-pair="{{pair}}" data-row="{{index}}" bindtap="openAd" aria-role="button" aria-label="{{item.tag}}，{{item.label}}，查看商品">
-            <image src="{{item.src}}" mode="aspectFill" binderror="hideAd" />
-            <view class="wash"></view>
-            <view class="ad-tag">{{item.tag}}　›</view>
-            <view class="product">{{item.title}}</view>
-          </view>
-        </swiper-item>
-      </swiper>
-      <view class="v2-dismiss" catchtap="hideAd" aria-role="button" aria-label="关闭商品广告"><text>×</text></view>
+    <view class="ad-space" wx:if="{{showCenterAd}}">
+      <h404-ad-showcase section="center" asset-base="{{adBase}}" video-src="{{adVideo}}"
+        poster="{{adPoster}}" reduced-motion="{{reduceAds}}" navigate="{{true}}" bind:dismiss="hideAd" />
     </view>
 
     <view class="member" bindtap="goProfile">
       <view class="member-main">
         <image mode="aspectFit" src="/assets/home/v2/bed.png" class="member-icon bed" hover-class="dim" catchtap="goAddress" aria-role="button" aria-label="{{dormText}}" />
         <view class="member-copy">
-          <view class="member-heading">
-            <view class="member-title">{{memberTitle}}</view>
-            <view class="vip-link" catchtap="goVip">付费会员 ›</view>
-          </view>
+          <view class="member-title">{{memberTitle}}</view>
           <view class="stats">
             <view class="stat" hover-class="dim" catchtap="goAddress">床位 <text>{{bedShort}}</text></view>
             <view class="stat" hover-class="dim" catchtap="goCoupons">卡券 <text>{{couponText}}</text></view>

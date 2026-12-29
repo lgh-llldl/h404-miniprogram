@@ -1,4 +1,7 @@
 {
+  "usingComponents": {
+    "h404-ad-showcase": "/components/h404-ad-showcase/index"
+  },
   "navigationBarTitleText": "H404",
   "navigationStyle": "custom",
   "navigationBarTextStyle": "black",

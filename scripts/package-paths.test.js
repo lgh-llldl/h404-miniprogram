@@ -57,18 +57,16 @@ for (const project of ['.', 'backend/workbench']) {
       for (const [, route] of text.matchAll(/['"` ]\/(pages\/(?:[\w-]+\/)+[\w-]+)(?=[?'"`#])/g)) {
         if (!file.endsWith('.json')) assert(routes.includes(route), file + ' -> ' + route);
       }
-      // homeBackground also holds the disabled legacy slideshow. Check only its active rows below.
-      if (file !== 'data/homeBackground.js') {
-        for (const [src] of text.matchAll(/\/(?:assets|pages)\/[\w./-]+\.(?:png|jpe?g|svg|webp|gif)\b/gi)) image(src);
-      }
+      for (const [src] of text.matchAll(/\/(?:assets|pages)\/[\w./-]+\.(?:png|jpe?g|svg|webp|gif)\b/gi)) image(src);
     }
 
     if (project === '.') {
-      const home = require('../data/homeBackground');
-      const slides = home.preview ? home.promos : [home.original];
-      for (const row of [...slides, ...home.ad.pairs.flatMap(pair => pair.rows), ...home.characters]) {
-        [row.cardSrc, row.popSrc, row.src, row.handsSrc].filter(Boolean).forEach(image);
+      for (const row of require('../data/homeBackground').characters) {
+        image(row.src);
+        image(row.handsSrc);
       }
+      for (const food of Object.values(require('../components/h404-ad-showcase/ad-campaigns').foods))
+        image(food.local);
       const menu = require('../data/menu');
       for (const food of [...menu.categories.flatMap(c => c.foods), ...menu.hotFoods]) image(menu.foodImage(food.id));
       const { displayCart } = require('../utils/cartReview');

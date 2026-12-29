@@ -24,8 +24,15 @@ for(const root of ['.','backend/workbench/miniprogram']){
     for(const view of views){
     const w=fs.readFileSync(view,'utf8').replace(/<!--[\s\S]*?-->/g,s=>' '.repeat(s.length).split('').map((_,i)=>s[i]==='\n'?'\n':' ').join(''))
     console.log('\n## '+root+'/'+file)
-    for(const m of w.matchAll(/<([\w-]+)\b(?:"[^"]*"|'[^']*'|[^'">])*>/g)){
-      const tag=m[0], type=m[1]
+    const stack=[]
+    for(const m of w.matchAll(/<(\/?)([\w-]+)\b(?:"[^"]*"|'[^']*'|[^'">])*>/g)){
+      const tag=m[0], type=m[2]
+      if(m[1]){
+        const open=stack.pop()
+        if(open!==type)problems.push([view,'mismatched tag',open,tag])
+        continue
+      }
+      if(!tag.endsWith('/>'))stack.push(type)
       if(type==='include'||type==='import')views.add(path.resolve(path.dirname(view),tag.match(/src="([^"]+)"/)[1]))
       if(tag.includes('data-path=')){
         const url=tag.match(/data-path="\/([^"]+)"/)[1]
@@ -43,6 +50,7 @@ for(const root of ['.','backend/workbench/miniprogram']){
         if(!pages.includes(url)||tabs.includes(url)!==tag.includes('switchTab'))problems.push([file,line,url])
       }
     }
+    if(stack.length)problems.push([view,'unclosed tags',stack])
   }
     }
   console.error(root,pages.length,'pages',entries.size-pages.length,'components',count,'interactive tags')

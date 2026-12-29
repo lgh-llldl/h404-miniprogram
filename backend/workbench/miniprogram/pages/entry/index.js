@@ -145,16 +145,26 @@ Page({
 
   enterRole: function (session) {
     const target = guard.routeForRole(session.role);
-    if (!target) return;
+    if (!target) {
+      manager.clearLocalSession();
+      this.setData({ restoring: false, noticeType: 'error', noticeText: '角色无效，请重新登录。' });
+      return;
+    }
     manager.syncAppGlobalData(session);
-    const self = this;
-    const navigated = replacePage(target, {
-      fail: function () {
-        // 跳转失败时恢复显示登录表单，避免停在只有“正在恢复上次登录”的空白页。
-        self.setData({ restoring: false, noticeText: '自动进入工作台失败，请重新登录。', noticeType: 'error' });
-      }
-    });
-    if (!navigated) this.setData({ restoring: false });
+    this._retryToken = null;
+    this.setData({ restoring: true, noticeText: '' });
+    const fail = () => {
+      if (this._unloaded || sessionStore.getSession()?.token !== session.token) return;
+      this._retryToken = session.token;
+      this.setData({
+        restoring: false, submitting: false, passwordSubmitting: false, activeIdentityId: '',
+        loginRole: '', username: '', password: '', passwordVisible: false,
+        noticeType: 'error', noticeText: '进入工作台失败，点击原身份重试，或选择其他身份登录。'
+      });
+    };
+    try {
+      if (!replacePage(target, { fail })) fail();
+    } catch (_) { fail(); }
   },
 
   onInputUsername: function (event) {
@@ -162,10 +172,18 @@ Page({
   },
 
   chooseRole(e) {
-    if (this.data.loginRole || this.data.restoring || this.data.passwordSubmitting || sessionStore.getSession()) return;
+    if (this.data.loginRole || this.data.restoring || this.data.passwordSubmitting || this.data.submitting) return;
     const role = e.currentTarget.dataset.role;
     const labels = { merchant: '商家', runner: '配送员', admin: '管理员' };
     if (!Object.prototype.hasOwnProperty.call(labels, role)) return;
+    const current = sessionStore.getSession();
+    if (current) {
+      if (current.token !== this._retryToken) return;
+      this._retryToken = null;
+      if (current.role === role && !sessionStore.isSessionExpired(current)) return this.enterRole(current);
+      // Switching roles clears local state synchronously before prompting for credentials.
+      manager.logout();
+    }
     this.setData({ loginRole: role, loginLabel: labels[role], noticeText: '', passwordVisible: false, password: '' });
   },
   closeLogin() {
@@ -219,30 +237,8 @@ Page({
         });
         return;
       }
-      const target = guard.routeForRole(established.session.role);
-      if (!target) {
-        manager.clearLocalSession();
-        self.setData({
-          passwordSubmitting: false,
-          password: '',
-          noticeText: '服务端返回的角色没有对应工作台首页，已清除会话。',
-          noticeType: 'error'
-        });
-        return;
-      }
-      // 登录成功：会话令牌、角色、actorId、显示名与有效期已持久化到本地存储，密码不保存。
       self.setData({ loginRole: '', passwordSubmitting: false, passwordVisible: false, password: '' });
-      const navigated = replacePage(target, {
-        fail: function (error) {
-          self.setData({
-            noticeText: '登录成功，但跳转角色首页失败：' + describeError(error),
-            noticeType: 'error'
-          });
-        }
-      });
-      if (!navigated) {
-        self.setData({ noticeText: '当前运行环境不支持页面跳转。', noticeType: 'error' });
-      }
+      self.enterRole(established.session);
     }).catch(function (error) {
       if (self._unloaded) return;
       const status = error && error.statusCode;
@@ -303,30 +299,8 @@ Page({
       }
 
       // 只信任服务端响应校验后的会话角色，绝不按账号前缀或请求参数猜测。
-      const target = guard.routeForRole(established.session.role);
-      if (!target) {
-        manager.clearLocalSession();
-        self.setData({
-          submitting: false,
-          activeIdentityId: '',
-          noticeText: '服务端返回的角色没有对应工作台首页，已清除会话。',
-          noticeType: 'error'
-        });
-        return;
-      }
-
       self.setData({ submitting: false, activeIdentityId: '' });
-      const navigated = replacePage(target, {
-        fail: function (error) {
-          self.setData({
-            noticeText: '认证成功，但跳转角色首页失败：' + describeError(error),
-            noticeType: 'error'
-          });
-        }
-      });
-      if (!navigated) {
-        self.setData({ noticeText: '当前运行环境不支持页面跳转。', noticeType: 'error' });
-      }
+      self.enterRole(established.session);
     }).catch(function (error) {
       if (self._unloaded) return;
       self.setData({ submitting: false, activeIdentityId: '' });

@@ -1,5 +1,4 @@
 <view class="page">
-  <brand-header title="超时与费率配置" subtitle="按渠道维护超时提醒、电话升级与跑腿阶梯费率" roleText="管理员" />
 
   <view wx:if="{{loading && !ready}}" class="notice">正在加载…</view>
   <view wx:if="{{loadError}}" class="notice notice--error action-notice">{{loadError}}</view>

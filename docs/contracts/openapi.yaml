@@ -417,7 +417,7 @@ paths:
               properties:
                 quoteId: { type: string }
                 agreed: { type: boolean, description: 加购月卡时必填 true }
-                remark: { type: string }
+                remark: { type: string, maxLength: 500, description: 制作备注及顾客选中的包装要求，商家仅见脱敏内容 }
             example: { quoteId: q_test, remark: 当面交 }
       responses:
         "200":
@@ -639,6 +639,7 @@ paths:
     get:
       tags: [Merchant]
       summary: 本店工作台查询
+      description: 本店商品行的 spec 为下单时的口味或规格，未选规格时为空字符串。remark 仅含脱敏后的制作备注和包装要求。
       operationId: listMerchantOrders
       security:
         - bearerAuth: []

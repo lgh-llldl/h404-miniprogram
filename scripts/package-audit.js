@@ -1,22 +1,26 @@
-// Git blob (LF) tracked bytes only. DevTools may filter and transform files.
-// Usage: node scripts/package-audit.js [tree-ish]  (default: HEAD)
+// Default to working files, including new, non-ignored components.
+// Pass a tree-ish (e.g. HEAD) for Git blob sizes. DevTools may transform files.
 const { execFileSync } = require('node:child_process');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 
-const ref = process.argv[2] || 'HEAD';
-// Git object sizes are authoritative across Windows CRLF checkouts.
+const ref = process.argv[2] || 'WORKTREE';
+const working = ref === 'WORKTREE';
 const git = args => execFileSync('git', ['-c', 'core.autocrlf=false', ...args], {
-  encoding: 'buffer', maxBuffer: 64 * 1024 * 1024
+  stdio: ['ignore', 'pipe', 'pipe'], encoding: 'buffer', maxBuffer: 64 * 1024 * 1024
 });
 const gitText = args => git(args).toString('utf8');
-const tree = gitText(['ls-tree', '-r', '-l', '-z', ref]).split('\0').filter(Boolean).map(row => {
+const tree = working ? gitText(['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
+  .split('\0').filter(path => path && fs.existsSync(path))
+  .map(path => ({ path, size: fs.statSync(path).size }))
+  : gitText(['ls-tree', '-r', '-l', '-z', ref]).split('\0').filter(Boolean).map(row => {
   const match = /^(\d+) blob ([0-9a-f]+)\s+(\d+)\t(.+)$/.exec(row);
   if (!match) throw new Error('Unexpected tree row: ' + row);
   return { mode: match[1], sha: match[2], size: Number(match[3]), path: match[4] };
 });
 const byPath = new Map(tree.map(file => [file.path, file]));
-const show = path => gitText(['show', ref + ':' + path]);
-const showBlob = path => git(['show', ref + ':' + path]);
+const showBlob = path => working ? fs.readFileSync(path) : git(['show', ref + ':' + path]);
+const show = path => showBlob(path).toString('utf8');
 const json = path => JSON.parse(show(path));
 const loadModule = path => {
   const module = { exports: {} };
@@ -38,12 +42,10 @@ for (const base of ['', 'backend/workbench/']) {
   const groups = {};
   const sources = [];
   const media = [];
-  // The old single-card design remains in the repository. Switching back
-  // requires removing both legacy exclusions from project.config.json.
   const home = base ? null : loadModule('data/homeBackground.js');
-  const legacy = home ? [home.original.cardSrc, home.original.popSrc] : [];
-  if (home) {
-    for (const src of legacy) assert(byPath.has(src.slice(1)), src);
+  // Historical trees may still use the legacy slideshow.
+  if (home?.original) {
+    for (const src of [home.original.cardSrc, home.original.popSrc]) assert(byPath.has(src.slice(1)), src);
     const active = home.preview ? home.promos : [home.original];
     for (const slide of [...active, ...home.ad.pairs.flatMap(pair => pair.rows)])
       for (const src of [slide.cardSrc, slide.popSrc, slide.src])
@@ -75,8 +77,12 @@ for (const base of ['', 'backend/workbench/']) {
       assert(included.has(image) && !included.has('assets/' + name + '.jpg'), image);
       assert(showBlob(image).equals(showBlob('assets/' + name + '.jpg')), image);
     }
-    const background = loadModule('data/homeBackground.js');
-    for (const character of background.characters)
+    if (json('pages/index/index.json').usingComponents?.['h404-ad-showcase']) {
+      for (const file of ['ad-campaigns.js', 'index.js', 'index.json', 'index.wxml', 'index.wxss'])
+        assert(included.has('components/h404-ad-showcase/' + file), file);
+      assert(groups.main.total < 2 * 1024 * 1024, 'Customer main package exceeds 2 MiB');
+    }
+    for (const character of home.characters)
       for (const file of [character.src, character.handsSrc]) assert(included.has(file.slice(1)), file);
     assert.equal([...included].filter(file => /^pages\/store\/\d\d-.*\.jpg$/.test(file)).length, 9);
     assert(included.has('pages/menu/suanmeitang.png') && included.has('pages/help/tree.jpg'));

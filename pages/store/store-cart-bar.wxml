@@ -5,7 +5,7 @@
   </view>
   <view class="summary" bindtap="toggleDrawer">
     <view class="total" wx:if="{{count}}">¥{{total}}</view>
-    <view class="{{count ? 'small' : ''}}">宿舍专送 ｜ 当面交，不进柜</view>
+    <view wx:else>购物车为空</view>
   </view>
   <view class="pay" bindtap="checkout">去结算</view>
 </view>

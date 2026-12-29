@@ -19,22 +19,8 @@ page {
   box-sizing: border-box;
   overflow: hidden;
 }
-.empty-mark {
-  width: 96rpx;
-  height: 96rpx;
-  border-radius: 28rpx;
-  background: var(--h404-red, #e10613);
-  color: #fff;
-  font-weight: 900;
-  font-size: 36rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 20rpx;
-}
 .name { font-weight: 900; font-size: 34rpx; color: var(--h404-promo, #2a1214); }
 .step { padding: 8rpx 0; color: var(--h404-promo, #2a1214); }
-.taste { margin-top: 8rpx; color: var(--h404-muted-warm, #8d6f68); }
 .bed-btn { margin-top: 24rpx; }
 .empty .btn-ghost {
   border-color: var(--h404-red, #e10613);
@@ -42,26 +28,11 @@ page {
   background: #fff;
 }
 
-.promo {
-  margin: 16rpx 24rpx 0;
-  padding: 28rpx 28rpx 22rpx;
-  border-radius: 24rpx;
-  background: linear-gradient(145deg, #2a1214 0%, #6e1520 100%);
-  color: var(--h404-promo-ink, #fff6f1);
-  overflow: hidden;
-  box-sizing: border-box;
-}
-.promo-k { font-size: 22rpx; letter-spacing: 2rpx; font-weight: 800; opacity: 0.75; }
-.promo-t { margin-top: 8rpx; font-size: 40rpx; font-weight: 900; }
-.promo-s { margin-top: 8rpx; font-size: 24rpx; opacity: 0.8; }
-.promo-row {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 22rpx;
-  font-size: 26rpx;
-  font-weight: 800;
-}
-.promo-clear { opacity: 0.7; font-weight: 500; }
+.bag-head { display: flex; align-items: center; margin: 16rpx 24rpx 0; font-size: 30rpx; font-weight: 600; }
+.more, .clear { padding: 0 16rpx; line-height: 44px; font-size: 26rpx; }
+.more { margin-left: auto; color: #b71824; }
+.clear { font-weight: 400; color: #645b59; }
+.pressed { opacity: .6; }
 .closed {
   margin: 12rpx 24rpx 0;
   padding: 14rpx 18rpx;

@@ -1,5 +1,4 @@
 const { usableAddress } = require("../../utils/bedAddress");
-const taste = require("../../utils/taste");
 const { storeOnly, calcTotal, calcCount, changeQty } = require("../../utils/cart");
 const { isOpen, closedNotice, emptyCartGuide } = require("../../utils/hours");
 const infoLink = require("../../utils/infoLink");
@@ -9,7 +8,6 @@ Page({
   data: {
     cart: [],
     total: "0.00",
-    tasteLine: taste.line,
     count: 0,
     guideTitle: "",
     guideLines: [],

@@ -6,12 +6,11 @@
     <text wx:else class="stage-emoji">{{food.emoji || '🍗'}}</text>
   </view>
   <view class="info">
-    <view class="kicker">H404</view>
     <view class="name-row">
       <view class="name">{{food.name}}</view>
       <view class="tag" wx:if="{{food.tag}}">{{food.tag}}</view>
     </view>
-    <view class="price">¥{{food.price}}</view>
+    <view class="price">¥{{food.price}}{{food.suffix || ''}}</view>
     <view class="desc">{{food.desc}}</view>
     <view class="muted" wx:if="{{imgErr}}">图片没出来，不影响下单</view>
     <view class="chips">
@@ -19,19 +18,16 @@
       <text class="chip" wx:if="{{food.packHint}}">{{food.packHint}}</text>
     </view>
   </view>
-  <view class="ribbon">
-    <view class="ribbon-t">宿舍专送</view>
-    <view class="ribbon-s">当面交 · 不进柜 · 热食到床</view>
-  </view>
+  <view class="delivery" wx:if="{{food.single}}">宿舍专送 · 当面交 · 不进柜</view>
   <view class="card" wx:if="{{!food.single}}">
-    <pack-bar title="履约与分装" tip="宿舍专送 · 当面交 · 不进柜" options="{{packOpts}}" bind:toggle="onPackToggle" />
+    <pack-bar title="配送与分装" options="{{packOpts}}" bind:toggle="onPackToggle" />
   </view>
   <view class="card">
     <view class="kicker">数量</view>
     <view class="ops">
-      <view class="op minus" bindtap="minus">−</view>
+      <view class="op minus" aria-role="button" aria-label="减少数量" hover-class="pressed" bindtap="minus">−</view>
       <text class="n">{{num}}</text>
-      <view class="op plus" bindtap="plus">+</view>
+      <view class="op plus" aria-role="button" aria-label="增加数量" hover-class="pressed" bindtap="plus">+</view>
     </view>
   </view>
   <view class="foot">

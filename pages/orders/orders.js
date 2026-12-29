@@ -13,7 +13,6 @@ function orderArt({ id }) {
   return id && findFood(id) ? foodImage(id) : "";
 }
 
-const taste = require("../../utils/taste");
 const { statusText } = require("../../utils/hours");
 const { fmtTime } = require("../../utils/format");
 const { statusPhrase, statusTag, emptyListCopy } = require("../../utils/orderStatus");
@@ -25,7 +24,6 @@ Page({
     list: [],
     filter: "all",
     unreadMessages: 0,
-    tasteLine: taste.line,
     hoursText: statusText(),
     emptyTitle: "还没有订单",
     emptySub: "点一单，当面交到床位",
