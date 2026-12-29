@@ -130,3 +130,11 @@
 .actions button[disabled] {
   opacity: .48;
 }
+
+.queue-line { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin:24rpx 0; color:#71625f; font-size:24rpx }
+.work-modes .segmented__item { min-height:44px; display:flex; align-items:center; justify-content:center; box-sizing:border-box }
+.order-card__foot { flex-wrap:wrap }
+.actions { margin-left:auto }
+.actions button { min-height:44px; min-width:44px; padding:0 16rpx; margin:0 0 0 12rpx; display:flex; align-items:center; font-size:27rpx }
+.actions button:not(.primary) { color:#71625f; background:white }
+.order-card__pickup { font-size:34rpx }

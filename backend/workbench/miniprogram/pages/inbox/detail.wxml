@@ -1,10 +1,10 @@
 <view class="chat">
 <view wx:if="{{thread}}" class="card">
  <view class="body">{{thread.name}} · {{thread.business}}<view>订单 {{thread.shown}} {{thread.businessDate}}</view><view class="red">{{thread.state}}</view></view>
- <text class="red" bindtap="order" aria-role="button">{{staff?'返回列表':'查看订单'}} ›</text>
+ <text class="red touch" bindtap="order" aria-role="button">{{staff?'返回列表':'查看订单'}} ›</text>
 </view>
 <scroll-view class="history" scroll-y bindscrolltoupper="browsing" scroll-into-view="{{anchor}}">
-<view class="hint" bindtap="latest" aria-role="button">{{ended?'返回登录页':loading?'同步中…':'点击刷新 · 长按收到的消息举报'}}</view>
+<view class="hint touch" bindtap="latest" aria-role="button">{{ended?'返回登录页':loading?'同步中…':'点击刷新 · 长按收到的消息举报'}}</view>
 <button hover-class="none" wx:if="{{cursor}}" bindtap="more" loading="{{loading}}">更早消息</button>
 <view wx:for="{{messages}}" wx:key="messageId">
  <view class="hint">{{item.when}}</view>
@@ -12,7 +12,7 @@
 </view>
 <view id="end" style="height:16px"></view>
 </scroll-view>
-<view wx:if="{{status || error}}" class="hint red" bindtap="latest">{{error || status}}</view>
+<view wx:if="{{status || error}}" class="hint red touch" aria-role="button" bindtap="latest">{{error || status}}</view>
 <view class="compose" wx:if="{{thread.canReply}}">
  <input maxlength="200" cursor-spacing="24" bindinput="edit" value="{{draft}}" disabled="{{sending}}" placeholder="输入消息，最多200字" aria-label="订单消息"/>
  <button hover-class="none" bindtap="send" disabled="{{!draft}}" loading="{{sending || loading}}">{{retry?'重试':'发送'}}</button>

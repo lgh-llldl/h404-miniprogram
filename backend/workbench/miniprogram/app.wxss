@@ -316,3 +316,9 @@ button.button-hover {
   font-size: 23rpx;
   word-break: break-all;
 }
+
+.page { padding-bottom:calc(48rpx + env(safe-area-inset-bottom)) }
+.work-link,.section__action { min-width:44px; min-height:44px; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; color:#b71824; font-size:26rpx; padding:0 12rpx }
+.section__head { align-items:center; flex-wrap:wrap }
+.work-link,.section__action,.panel-card,.actions button,.task button,.tabs button,.segmented__item { transition:opacity .12s ease }
+.work-link:active,.section__action:active,.panel-card:active,.actions button:active,.task button:active,.tabs button:active,.segmented__item:active { opacity:.72 }

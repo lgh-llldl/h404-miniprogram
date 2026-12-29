@@ -65,3 +65,7 @@
   0% { left: -36%; }
   100% { left: 100%; }
 }
+@media screen and (max-width: 393px) {
+  .slide { height:50px }
+  .slide__thumb { left:3px; top:3px; width:44px; height:44px }
+}

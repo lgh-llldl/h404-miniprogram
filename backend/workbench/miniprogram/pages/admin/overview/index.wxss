@@ -146,3 +146,7 @@
   font-size: 22rpx;
   color: #6f6464;
 }
+
+.panel-card.priority { order:-1; background:#fff2f2; border-color:#f4babe }
+.priority .panel-card__title { color:#b71824 }
+.panel-card { overflow-wrap:anywhere }

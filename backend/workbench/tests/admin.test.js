@@ -53,6 +53,11 @@ test('admin overview loads live ops counts and navigates to all 4 operational pa
   const page = openPage('/pages/admin/overview/index');
   await until(() => !page.data.loading);
   assert.equal(page.data.summary.total, 1);
+  assert.equal(page.data.statsOpen, false);
+  page.toggleStats();
+  assert.equal(page.data.statsOpen, true);
+  page.toggleStats();
+  assert.equal(page.data.statsOpen, false);
   assert.equal(page.data.ops.loaded, true);
   assert.equal(page.data.ops.openAfterSales, 1);
   assert.equal(page.data.ops.pendingRefunds, 1);

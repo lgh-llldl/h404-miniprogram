@@ -128,6 +128,14 @@ Page({
         if(!current())return
         if(r.thread.threadId!==this.id||r.items.some(m=>m.threadId!==this.id))throw {statusCode:404}
         const previous=this.data.messages
+        // While browsing, recheck authorization and reply permissions, but never replace
+        // the earlier page with the newest window or acknowledge unseen messages.
+        if(this.history&&!cursor&&previous.length){
+          const status=r.thread.unreadCount?'有新消息 · 查看最新':'返回最新消息'
+          this.setData({thread:card(r.thread),status,error:''})
+          this.failures=0
+          return
+        }
         const bySeq=new Map((cursor?previous:[]).map(m=>[m.seq,m]))
         for(const m of r.items)bySeq.set(m.seq,{...m,when:time(m.createdAt)})
         const all=[...bySeq.values()].sort((a,b)=>a.seq-b.seq)
@@ -140,7 +148,7 @@ Page({
         const jump=!cursor&&!this.history&&(changed||!quiet)
         if(jump)this.setData({anchor:''})
         let status=this.data.retry?'发送未确认，请重试':this.data.status==='会话有更新，请核对后再发送'?this.data.status:''
-        if(this.history&&r.thread.unreadCount)status='有新消息，点击查看'
+        if(this.history)status=r.thread.unreadCount?'有新消息 · 查看最新':'返回最新消息'
         this.setData({thread:card(r.thread),messages,cursor:next,anchor:jump?'end':'',error:'',status})
         if(!this.history&&latest&&r.thread.unreadCount&&!cursor&&current()){
           if(this.read?.seq!==latest)this.read={seq:latest,key:key()}

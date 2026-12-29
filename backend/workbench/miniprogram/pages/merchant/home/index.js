@@ -72,6 +72,7 @@ function mapOrder(order) {
 
 Page({
   data: {
+    expandedId: '',
     envLabel: '',
     roleLabel: '商家',
     actorId: '',
@@ -110,6 +111,7 @@ Page({
   },
 
   onLoad: function () {
+    this._stopSession = manager.onSessionChange(() => this.resetAccountData());
     this._loadSeq = 0;
     this._sessionKey = '';
     this._attempts = new Map();
@@ -129,6 +131,7 @@ Page({
   },
 
   onUnload: function () {
+    this._stopSession?.();
     this._visible = false;
     if (wx.offNetworkStatusChange) wx.offNetworkStatusChange(this._online);
     this._sessionKey = null;
@@ -168,7 +171,7 @@ Page({
     this._pendingAcceptAttempt = null;
     this.setData({
       envLabel: '',
-      actorId: '',
+      actorId: '', expandedId: '',
       mock: false,
       expiryText: '—',
       expiryNote: '',
@@ -285,6 +288,11 @@ Page({
         loadError: '加载商家数据失败：' + describeError(error)
       });
     });
+  },
+
+  toggleOrder(event) {
+    const id = event.currentTarget.dataset.id;
+    this.setData({ expandedId: this.data.expandedId === id ? '' : id });
   },
 
   onOrderAction: function (event) {

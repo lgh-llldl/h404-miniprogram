@@ -14,3 +14,9 @@ button { margin: 16rpx 10rpx 0 0; font-size: 27rpx; }
 button[disabled] { opacity: .55; }
 .selected, .detail { background: #fff3ed; padding: 20rpx; border-radius: 16rpx; }
 .done { color: #176d50; }
+
+.task-actions { display:flex; align-items:center; justify-content:space-between; gap:12rpx; margin-top:12rpx }
+.task-actions button { margin:0; font-size:28rpx }
+.task button,.tabs button { min-height:44px; min-width:44px; display:flex; align-items:center; justify-content:center }
+.task .detail { margin-top:12rpx }
+.selection { margin-left:20rpx; color:#b71824; font-size:26rpx }

@@ -110,7 +110,12 @@ test('entry → cross-store pickup → clear storage and re-login → one handof
   assert.equal(p.data.trips[0].reward, '¥1.50');
   assert.equal(task().pendingStores.length, 2);
   assert.equal(await f.api('r2', '/orders/' + orderId, null, 403), 'FORBIDDEN');
+  const opening = p.onDetail(tap({ id }));
+  assert.equal(p.data.openingId, id);
   await p.onDetail(tap({ id }));
+  assert.equal(p.data.openingId, id);
+  await opening;
+  assert.equal(p.data.openingId, '');
   assert.match(p.data.detail.destination, /312/);
   assert.ok(p.data.detail.pending.every(s => !s.ready));
   p.onHide();
