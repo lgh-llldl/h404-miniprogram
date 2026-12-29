@@ -29,9 +29,9 @@
             {{item.name}} · {{item.ready ? '已出餐' : '待出餐'}}
             <slide-confirm wx:if="{{item.ready && task.status === 'assigned'}}" text="我已取餐" reset-key="{{slideReset}}" data-action="pickup" data-sub="{{item.merchantOrderId}}" bind:confirm="onSlideConfirm" />
           </view>
-          <button hover-class="none" wx:if="{{detail.pgActions && task.status === 'picked_up'}}" size="mini" class="primary" data-action="depart" bindtap="onAction">出发配送</button>
-          <view wx:if="{{detail.canComplete}}" class="meta">滑动后拍照，拍清餐品和门牌，避免拍到人脸</view>
-          <slide-confirm wx:if="{{detail.canComplete}}" text="我已送达" reset-key="{{slideReset}}" data-action="complete" bind:confirm="onSlideConfirm" />
+          <view wx:if="{{detail.canComplete}}" capture-bind:touchstart="onProofHint">
+            <slide-confirm text="我已送达" reset-key="{{slideReset}}" data-action="complete" bind:confirm="onSlideConfirm" />
+          </view>
           <button hover-class="none" wx:if="{{detail.pgActions}}" size="mini" data-action="exception" bindtap="onAction">上报异常</button>
           <view wx:else class="meta">内存模拟暂不支持出发与异常上报，异常请联系管理员。</view>
         </view>

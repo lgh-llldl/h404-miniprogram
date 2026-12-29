@@ -378,6 +378,11 @@ Page({
     }
   },
   // 「我已送达」: photo of food + dorm door plate is the delivery proof.
+  onProofHint() {
+    if (this.available() && this.data.detail?.canComplete) {
+      wx.showToast({ title: "拍清餐品和门牌，避开人脸", icon: "none", duration: 1600 });
+    }
+  },
   async completeWithPhoto(task) {
     const revision = manager.sessionRevision();
     this.proofFlow = true;
