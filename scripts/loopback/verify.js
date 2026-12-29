@@ -225,7 +225,10 @@ async function launch(which){
     for(const port of [pgport,18112]){
       const s=net.createServer();s.listen(port,"127.0.0.1");await once(s,"listening");s.close();
     }
-    assert.ok(!fs.existsSync(path.join(cwd,"stop-"+path.basename(dir)+".request")));
+    const marker=JSON.parse(fs.readFileSync(path.join(dir,"run.identity"),"utf8"));
+    assert.equal(marker.run,dir);
+    assert.equal(marker.pid,child.pid);
+    assert.ok(!fs.existsSync(path.join(cwd,"stop-"+marker.id+".request")));
     const diag=execFileSync(process.execPath,["loopback.js","diagnose"],{cwd,env,encoding:"utf8"});
     assert.match(diag,/PORT_18112_FREE OK/);
     assert.match(diag,/NO_ACTIVE_RUN OK/);

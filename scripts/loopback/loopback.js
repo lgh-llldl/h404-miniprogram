@@ -156,15 +156,34 @@ async function start(bin,run,cancelled){
 }
 const signal=path.join(root,"active.run");
 // A stop request must not erase the path needed to identify an orphaned PG.
-const stopFile=run=>path.join(root,"stop-"+path.basename(run)+".request");
-function activeRun(){
-  const stat=fs.lstatSync(signal);
-  check(stat.isFile()&&stat.size<=8192,"INVALID_RUN_MARKER");
-  const run=fs.readFileSync(signal,"utf8");
-  check(process.env.LOCALAPPDATA&&path.dirname(run)===path.resolve(process.env.LOCALAPPDATA)
-    &&/^H404-LOCAL-[a-zA-Z0-9]{6}$/.test(path.basename(run))
-    &&fs.lstatSync(run).isDirectory(),"INVALID_RUN_MARKER");
-  return run;
+// Public run identifiers prevent accidental reuse. They are not credentials.
+const stopFile=id=>path.join(root,"stop-"+id+".request");
+function markerText(file){
+  const stat=fs.lstatSync(file);
+  check(stat.isFile()&&stat.nlink===1&&stat.size>0&&stat.size<=8192,"INVALID_RUN_MARKER");
+  return fs.readFileSync(file,"utf8");
+}
+function activeRun(expected){
+  try{
+    const raw=markerText(signal);
+    const {run,id,pid,project}=JSON.parse(raw);
+    check(typeof run==="string"&&typeof id==="string"&&/^[a-f0-9]{24}$/.test(id)
+      &&Number.isSafeInteger(pid)&&pid>0&&pid<=2147483647&&project===root
+      &&process.env.LOCALAPPDATA&&run===path.join(path.resolve(process.env.LOCALAPPDATA),path.basename(run))
+      &&/^H404-LOCAL-[a-zA-Z0-9]{6}$/.test(path.basename(run))
+      &&fs.lstatSync(run).isDirectory()&&(!expected||expected===raw)
+      &&markerText(path.join(run,"run.identity"))===raw
+      &&!fs.existsSync(path.join(run,"check-stop")),"INVALID_RUN_MARKER");
+    // Signal zero is an existence check only. Never send a termination signal.
+    if(pid!==process.pid)process.kill(pid,0);
+    return {run,id};
+  }catch{throw Object.assign(Error("INVALID_RUN_MARKER"),{code:"INVALID_RUN_MARKER"})}
+}
+function requested(id){
+  const file=stopFile(id);
+  if(!fs.lstatSync(file,{throwIfNoEntry:false}))return false;
+  check(markerText(file)==="STOP","INVALID_STOP_REQUEST");
+  return true;
 }
 async function diagnose(bin){
   // Never connect to, start or stop a database. No secrets or raw log lines.
@@ -188,8 +207,8 @@ async function diagnose(bin){
   finally{if(probe.listening)await new Promise(resolve=>probe.close(resolve))}
   report("NO_ACTIVE_RUN",!fs.existsSync(signal));
   if(fs.existsSync(signal)){
-    const run=activeRun();
-    console.log("RUN",path.basename(run),"STOP_REQUESTED",fs.existsSync(stopFile(run)),
+    const {run,id}=activeRun();
+    console.log("RUN",path.basename(run),"STOP_REQUESTED",requested(id),
       "PID_FILE",fs.existsSync(path.join(run,"pg","postmaster.pid")),
       "CHECK_STOP",fs.existsSync(path.join(run,"check-stop")));
     console.log("请保留 active.run，按 00-READ-FIRST.md 核对旧轮次。PID 文件不能证明进程仍在运行。");
@@ -201,25 +220,36 @@ async function cli(){
   if(process.argv[2]==="diagnose")return diagnose(bin);
   if(process.argv[2]==="stop"){
     check(fs.existsSync(signal),"NO_ACTIVE_RUN");
-    const request=stopFile(activeRun());
+    const {id}=activeRun();
+    const request=stopFile(id);
     try{fs.writeFileSync(request,"STOP",{flag:"wx",mode:0o600})}
-    catch(e){if(e.code!=="EEXIST")throw e}
+    catch(e){if(e.code!=="EEXIST"||!requested(id))throw e}
     console.log("已请求停止，请在原窗口确认 PG STOPPED 和 STOP OK。");return;
   }
-  check(process.argv[2]==="start"&&!fs.existsSync(signal),"ACTIVE_RUN_OR_INVALID_COMMAND");
+  if(fs.lstatSync(signal,{throwIfNoEntry:false})){
+    activeRun();
+    check(false,"ACTIVE_RUN_OR_INVALID_COMMAND");
+  }
+  check(process.argv[2]==="start","ACTIVE_RUN_OR_INVALID_COMMAND");
   check(!process.env.NODE_USE_ENV_PROXY && !process.execArgv.includes("--use-env-proxy"),"PROXY_NOT_ALLOWED");
   check(path.isAbsolute(bin)&&fs.existsSync(path.join(bin,win?"initdb.exe":"initdb")),"PG_BIN_REQUIRED");
   const rl=createInterface({input:process.stdin,output:process.stdout});
   let appId;
   try { appId=(await rl.question("开发工具测试 AppID: ")).trim() } finally { rl.close() }
   check(/^wx[a-f0-9]{16}$/.test(appId),"INVALID_TEST_APPID");
-  const run=fs.mkdtempSync(path.join(process.env.LOCALAPPDATA,"H404-LOCAL-"));
+  const run=fs.mkdtempSync(path.join(path.resolve(process.env.LOCALAPPDATA),"H404-LOCAL-"));
   const dir=path.join(root,"projects-"+path.basename(run));
   prepare(dir,"127.0.0.1",appId,hex(8));
   console.log("本轮数据目录",run,"\n导入目录",dir);
-  fs.writeFileSync(signal,run,{flag:"wx"});
+  const id=hex(12);
+  const identity=JSON.stringify({run,id,pid:process.pid,project:root});
+  fs.writeFileSync(path.join(run,"run.identity"),identity,{flag:"wx",mode:0o600});
+  fs.writeFileSync(signal,identity,{flag:"wx",mode:0o600});
   let stopping=false;
-  const cancelled=()=>stopping||fs.existsSync(stopFile(run))||fs.readFileSync(signal,"utf8")!==run;
+  const cancelled=()=>{
+    activeRun(identity);
+    return stopping||requested(id);
+  };
   process.on("SIGINT",()=>{stopping=true});
   try {
     const close=await start(bin,run,cancelled);
@@ -230,13 +260,15 @@ async function cli(){
         await new Promise(r=>setTimeout(r,800));
     } finally {await close()}
   } finally {
-    if(!fs.existsSync(path.join(run,"check-stop"))&&fs.readFileSync(signal,"utf8")===run){
-      fs.rmSync(stopFile(run),{force:true});
+    if(!fs.existsSync(path.join(run,"check-stop"))){
+      activeRun(identity);
+      if(requested(id))fs.unlinkSync(stopFile(id));
       fs.unlinkSync(signal);
     }
   }
 }
 if(require.main===module)cli().catch(e=>{
+  if(e.code==="INVALID_RUN_MARKER")console.error("无法确认本轮归属或旧版标记。请保留原目录，按 00-READ-FIRST.md 手工核查。");
   console.error("LOCAL TEST 未完成",safeCode(e),"请运行 diagnose.cmd，核对本轮 progress.log。保留 active.run，不要强制结束 postgres。");
   process.exit(1);
 });
