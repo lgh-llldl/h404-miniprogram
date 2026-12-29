@@ -123,7 +123,7 @@ Page({
   onLoad() {
     this._stopSession = manager.onSessionChange(() => { this.hiddenView = null; this.clear(); });
     this.seq = 0;
-    this.online = e => { if (e.isConnected && this.visible) this.onRefresh(); };
+    this.online = e => { if (e.isConnected && this.visible && !this.data.loading) this.refresh('', undefined, true); };
     if (wx.onNetworkStatusChange) wx.onNetworkStatusChange(this.online);
   },
   onShow() {
@@ -132,7 +132,7 @@ Page({
     this.resolveVisibleWaiters();
     // 送达凭证拍照/选图期间页面会隐藏再显示；此时由凭证流程自己在完成后同步，避免中途刷新打断。
     if (this.proofFlow) return;
-    return this.onRefresh();
+    return this.refresh('', undefined, true);
   },
   onHide() {
     this.visible = false;
@@ -164,7 +164,7 @@ Page({
       revision,
       channel: d.channel,
       view: {
-        tasks: d.tasks, trips: d.trips, selected: d.selected, detail: null, stale: d.stale,
+        tasks: d.busy ? d.tasks.map(t => ({ ...t, selected: false })) : d.tasks, trips: d.trips, selected: d.busy ? [] : d.selected, detail: null, stale: d.stale,
         notice: d.notice, error: d.error, actorId: d.actorId, mock: d.mock,
         expiryText: d.expiryText, expiryNote: d.expiryNote, envLabel: d.envLabel || ''
       }
@@ -215,7 +215,7 @@ Page({
     return true;
   },
   onRefresh() { return this.refresh(''); },
-  async refresh(notice, requestedChannel) {
+  async refresh(notice, requestedChannel, automatic = false) {
     if (!this.visible || this.data.busy) return;
     const access = guard.ensurePageAccess('runner', wx);
     if (!access.allowed) return this.clear();
@@ -231,12 +231,21 @@ Page({
     try {
       const [pool, mine] = await Promise.all([api.getAvailableTasks({ channel }), api.getTrips()]);
       if (!this.current(seq)) return;
-      // 与原先一致：同步完成后清空已选任务并收起取送详情；列表本身直接整体替换，不会先变空。
+      // 仅在同一会话自动同步时保留整批选择，变价或缺单均要求重新选择。
       const tasks = pool.data.items.filter(t => t.channel === channel && t.status === 'unassigned')
         .map(t => ({ taskId: t.taskId, campus: t.campusId, count: t.merchantCount,
           quote: format.formatCurrencyFen(t.quotedRewardFen), selected: false }));
       const trips = mine.data.items.map(mapTrip);
-      this.setData({ channel, stale: false, tasks, trips, selected: [], detail: null, loading: false });
+      const picks = automatic ? this.data.selected : [];
+      const keep = picks.every(id => {
+        const old = this.data.tasks.find(t => t.taskId === id);
+        const next = tasks.find(t => t.taskId === id);
+        return old && next && old.quote === next.quote && old.campus === next.campus && old.count === next.count;
+      });
+      const selected = keep ? picks : [];
+      if (selected.length) tasks.forEach(t => { t.selected = selected.includes(t.taskId); });
+      this.setData({ channel, stale: false, tasks, trips, selected, detail: null, loading: false,
+        notice: keep ? notice : '所选任务有变化，请重新选择' });
     } catch (e) {
       if (!this.current(seq)) return;
       if (guard.handleAuthError(e, wx)) return this.clear();

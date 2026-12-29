@@ -325,3 +325,38 @@ test('runner wxml uses slide-confirm for pickup and delivery instead of buttons'
   assert.match(wxss, /#e10613/i);
   assert.match(wxss, /@keyframes slide-sweep/);
 });
+
+test('automatic resume and reconnect keep unchanged picks, never silently shrink a batch', async t => {
+  const f = await fixture(t);
+  await f.paid(single);
+  await f.paid(single);
+  const p = await f.login();
+  const ids = p.data.tasks.map(row => row.taskId);
+  assert.equal(ids.length, 2);
+  ids.forEach(id => p.onToggle(tap({ id })));
+  p.onHide();
+  assert.deepEqual(p.data.selected, []);
+  await p.onShow();
+  console.log('after resume: selected', p.data.selected.length);
+  assert.deepEqual(p.data.selected, ids);
+  const reconnect = async () => {
+    p.online({ isConnected: true });
+    await until(() => !p.data.loading);
+  };
+  await reconnect();
+  assert.deepEqual(p.data.tasks.filter(row => row.selected).map(row => row.taskId), ids);
+  const rows = (await f.api('r1', '/deliveries/available?channel=hot_food')).items;
+  assert.equal(rows.length, 2);
+  f.inject = path => path === '/deliveries/available' ? {items: rows.slice(0, 1)} : null;
+  await reconnect();
+  assert.equal(p.data.tasks.length, 1);
+  assert.equal(p.data.tasks[0].selected, false);
+  assert.deepEqual(p.data.selected, []);
+  assert.match(p.data.notice, /重新选择/);
+  p.onToggle(tap({id: rows[0].taskId}));
+  rows[0].quotedRewardFen += 10;
+  await reconnect();
+  assert.deepEqual(p.data.selected, []);
+  assert.match(p.data.notice, /重新选择/);
+  assert.equal(f.writes.length, 0);
+});
