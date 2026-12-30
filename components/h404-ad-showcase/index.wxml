@@ -26,7 +26,6 @@
           <view class="sheet {{slide.key}}" aria-hidden="{{page !== current}}">
             <view class="mast">
               <text class="brand">H404</text>
-              <text class="dates">{{slide.dateLine}}</text>
             </view>
             <view class="headline">{{slide.title}}</view>
             <view class="sub">{{slide.subtitle}}</view>

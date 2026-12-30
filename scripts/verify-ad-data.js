@@ -79,7 +79,7 @@ assert.deepEqual(slides.map(s => s.route), [menuUrl(), goodsUrl('bucket-4')])
 assert.equal(Object.keys(art).length, 13)
 slides.forEach((s, i) => {
   assert.equal(s.cards.length, 3, s.key)
-  assert.match(s.dateLine, /待确认$/)
+  assert.ok(!('dateLine' in s), s.key)
   assert.equal(!!s.dates.start, !!s.dates.end)
   s.cards.forEach(({ food }, j) => check('card', i, j, food, food.route))
   check('cta', i, null, Object.values(foods).find(f => f.route === s.route), s.route)

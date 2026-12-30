@@ -51,12 +51,6 @@ const slides = [
   }
 ]
 
-function dateLine(dates) {
-  const { start, end } = dates
-  return start && end ? start + ' — ' + end + ' · 待确认' : '档期待确认'
-}
-slides.forEach(slide => { slide.dateLine = dateLine(slide.dates) })
-
 const extra = { title: '室友说，只尝一块', tag: '寝室加菜', food: foods.feast }
 const spotlight = { title: '午休前的软着陆', line: '软糯卤猪脚，配一口饭。', food: foods.pork }
 
@@ -90,4 +84,4 @@ function resolveAction(slot, slideIndex, column) {
   }
 }
 
-module.exports = { foods, art, slides, extra, spotlight, motion, dateLine, tabs, menuRoute, resolveAction }
+module.exports = { foods, art, slides, extra, spotlight, motion, tabs, menuRoute, resolveAction }

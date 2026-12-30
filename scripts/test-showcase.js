@@ -48,6 +48,7 @@ for (const tag of slots) {
 }
 const template = fs.readFileSync(path.join(dir, 'index.wxml'), 'utf8')
 assert.equal(template.match(/<swiper\b(?!-)/g).length, 1)
+assert.doesNotMatch(template, /档期待确认|\b(?:dateLine|dates)\b/)
 assert.match(template, /autoplay="{{cycling}}" interval="4800" duration="{{still \? 0 : 420}}"/)
 assert.match(template, /bindtouchstart="hold" bindtouchend="release" bindtouchcancel="release"/)
 assert.match(template, /wx:for="{{slide.cards}}"[^>]*data-slide="{{page}}" data-column="{{index}}" bindtap="open"/)
