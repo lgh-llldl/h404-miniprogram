@@ -161,13 +161,50 @@ test("A06-2 list keeps tasks grouped by trip and scoped to each runner", async (
   const review = (await api(runner, trips)).items.find(trip => trip.tripId === batch.tripId);
   assert.deepEqual(review, { ...locked, status: "exception" });
 });
+test("A06-2 two merchants share one task, one photo, one completion and one customer message", async t => {
+  const { api, db, order } = await setup(t);
+  const o = await order(hot, true);
+  assert.equal(o.stores.length, 2);
+  assert.deepEqual(await db.many("SELECT id FROM delivery_tasks WHERE order_id=$1", [o.id]), [{ id: o.task }]);
+  await api(runner, o.path + "/claim", {});
+  for (const [index, store] of o.stores.entries()) {
+    await o.ready(store);
+    assert.equal((await o.pickup(store)).status, index === 0 ? "assigned" : "picked_up");
+  }
+  const proofPhotoUrl = await o.uploadProof();
+  const done = await api(runner, o.path + "/complete", { proofPhotoUrl });
+  assert.equal(done.status, "delivered");
+  const delivered = await api(buyer, "/orders/" + o.id);
+  assert.equal(delivered.fulfillmentStatus, "delivered");
+  assert.equal(delivered.deliveryStatus, "delivered");
+  assert.equal(delivered.deliveryProofUrl, proofPhotoUrl);
+  assert.deepEqual(delivered.merchantOrders.map(m => m.kitchenStatus), ["completed", "completed"]);
+  const items = await db.many(
+    `SELECT merchant_order_id, pickup_status, dropoff_status, delivery_proof_url
+       FROM delivery_items WHERE task_id=$1 AND order_id=$2`, [o.task, o.id],
+  );
+  assert.deepEqual(items.map(i => i.merchant_order_id).sort(), o.stores.map(m => m.id).sort());
+  for (const item of items) {
+    assert.equal(item.pickup_status, "picked_up");
+    assert.equal(item.dropoff_status, "delivered");
+    assert.equal(item.delivery_proof_url, proofPhotoUrl);
+  }
+  const photos = await db.many("SELECT id FROM delivery_proofs WHERE order_id=$1", [o.id]);
+  assert.deepEqual(photos.map(p => "/api/v1/delivery-proofs/" + p.id), [proofPhotoUrl]);
+  const messages = await api(buyer, "/messages");
+  assert.deepEqual(messages.items.map(m => [m.orderId, m.messageId, m.type, m.photoUrl]),
+    [[o.id, done.messageId, "order_delivered", proofPhotoUrl]]);
+  assert.equal((await db.many(
+    "SELECT event_id FROM outbox_events WHERE event_type='delivery.completed' AND aggregate_id=$1", [o.task],
+  )).length, 1);
+});
 test("A06-2 multi-store pickup, replay and one ledger posting after restart", async (t) => {
   const { api, db, order, restart } = await setup(t);
   const { path, stores, ready, pickup, uploadProof } = await order(hot, true);
   const claim = () => api(runner, path + "/claim", {}, 200, "POST", "claim");
   assert.deepEqual(await claim(), await claim());
   const { items } = await api(runner, path);
-  const finish = path + "/items/" + items[0].itemId + "/complete";
+  const finish = path + "/complete";
   const proofPhotoUrl = await uploadProof();
   await pickup(stores[0], 409);
   await ready(stores[0]);
@@ -176,6 +213,7 @@ test("A06-2 multi-store pickup, replay and one ledger posting after restart", as
   await ready(stores[1]);
   await pickup(stores[1]);
   await api(other, finish, { proofPhotoUrl }, 403);
+  await api(runner, path + "/items/unknown/complete", { proofPhotoUrl }, 404);
   await restart();
   const done = () => api(runner, finish, { proofPhotoUrl }, 200, "POST", "done");
   await Promise.all([done(), done()]);
@@ -185,6 +223,7 @@ test("A06-2 multi-store pickup, replay and one ledger posting after restart", as
     { proofPhotoUrl },
     409,
   );
+  assert.deepEqual((await api(buyer, "/messages")).items.map(m => m.photoUrl), [proofPhotoUrl]);
   assert.deepEqual(
     await db.many(
       "SELECT amount_fen::int FROM settlement_entries WHERE entry_type='runner_payable'",

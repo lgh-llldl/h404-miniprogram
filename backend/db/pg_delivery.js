@@ -363,8 +363,10 @@ async function advance(tx, a, taskId, action, itemId, b, requestId) {
   const items = await tx.many("SELECT * FROM delivery_items WHERE task_id=$1", [
     taskId,
   ]);
-  if (!items.some((i) => i.id === itemId)) fail("NOT_FOUND", "明细不存在", 404);
+  // The legacy item URL validates membership only. Both routes deliver the whole task.
+  if (itemId && !items.some((i) => i.id === itemId)) fail("NOT_FOUND", "明细不存在", 404);
   if (
+    !items.length ||
     items.some(
       (i) => i.pickup_status !== "picked_up" || i.dropoff_status !== "pending",
     )
@@ -489,7 +491,7 @@ async function deliveryRequest(path, b, a, requestId, write) {
   }
   if (a.role !== "runner") denied();
   const match = path.match(
-    /^\/(?:deliveries|delivery-tasks)\/([^/]+)\/(claim|pickup|depart|exception|items\/([^/]+)\/(complete|pickup))$/,
+    /^\/(?:deliveries|delivery-tasks)\/([^/]+)\/(claim|pickup|depart|exception|complete|items\/([^/]+)\/(complete|pickup))$/,
   );
   if (path === "/deliveries/trips")
     return write((tx) => claim(tx, a, b.taskIds, b.tripId, b.forceNewTrip === true));

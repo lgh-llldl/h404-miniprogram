@@ -8,6 +8,8 @@ async function fixture(t) {
   const ctx = await setup(t);
   const storage = new Map();
   const writes = [];
+  const uploads = [];
+  const selections = [];
   let route, modal, pending = 0, page;
   global.wx = {
     getAccountInfoSync: () => ({ miniProgram: { envVersion: 'develop' } }),
@@ -18,6 +20,7 @@ async function fixture(t) {
     reLaunch: e => { route = e.url; },
     showModal: m => { assert.ok(!modal); modal = m; },
     chooseMedia: opts => {
+      selections.push(opts.count);
       if (ctx.cancelPhoto) return opts.fail && opts.fail({ errMsg: 'chooseMedia:fail cancel' });
       opts.success({ tempFiles: [{ tempFilePath: '/tmp/proof_test.png' }] });
     },
@@ -29,6 +32,7 @@ async function fixture(t) {
       const path = target.pathname.replace('/api/v1', '');
       pending++;
       try {
+        if (method === 'POST' && path === '/uploads/delivery-proof') uploads.push(data.taskId);
         if (method === 'POST' && path.startsWith('/deliveries/')) {
           writes.push({ path, key: header['Idempotency-Key'], body: data });
           if (ctx.offline) return fail({});
@@ -92,7 +96,7 @@ async function fixture(t) {
     await ctx.api('admin', '/admin/refunds/' + refundId + '/approve', body);
     await page.onRefresh();
   }
-  return Object.assign(ctx, { storage, writes, login, submit, slide, refund });
+  return Object.assign(ctx, { storage, writes, uploads, selections, login, submit, slide, refund });
 }
 
 test('entry → cross-store pickup → clear storage and re-login → one handoff', async t => {
@@ -126,6 +130,7 @@ test('entry → cross-store pickup → clear storage and re-login → one handof
     const orderNo = (await f.api(role, '/merchant/orders')).items[0].orderNo;
     await p.onDetail(tap({ id }));
     assert.equal(p.data.detail.orderNo, orderNo);
+    assert.equal(p.data.detail.canComplete, false);
     if (role === 'a') {
       assert.equal(await f.api('r1', '/deliveries/' + id + '/pickup', { merchantOrderId: sub, orderNo: 'WRONG' }, 400), 'VALIDATION_ERROR');
       assert.equal(task().pickedStores.length, 0);
@@ -143,20 +148,30 @@ test('entry → cross-store pickup → clear storage and re-login → one handof
     }
   }
   assert.equal(task().status, 'picked_up');
+  assert.match(p.data.notice, /已取齐/);
   await p.onDetail(tap({ id }));
+  assert.equal(p.data.detail.canComplete, true);
+  assert.equal(task().pickedStores.length, 2);
   const itemId = task().pickedStores[0].itemId;
   assert.equal(await f.api('r1', '/deliveries/' + id + '/items/' + itemId + '/complete', {}, 400), 'DELIVERY_PROOF_REQUIRED');
   await f.slide({ action: 'complete' });
+  assert.deepEqual(f.selections, [1]);
+  assert.deepEqual(f.uploads, [id]);
+  assert.deepEqual(f.writes.filter(w => w.path.endsWith('/complete')).map(w => w.path),
+    ['/deliveries/' + id + '/complete']);
   assert.match(p.data.notice, /送达凭证/);
   assert.deepEqual(p.data.trips, []);
   assert.doesNotMatch(JSON.stringify([...f.storage]), /312号|上铺|roomNo|deliveryCode|pickupCode/);
   const { path, key } = f.writes.at(-1);
   const { deliveryProofUrl } = await f.api('customer', '/orders/' + orderId);
   assert.ok(deliveryProofUrl);
+  assert.deepEqual(f.writes.at(-1).body, { proofPhotoUrl: deliveryProofUrl });
   assert.equal((await f.api('r1', path, { proofPhotoUrl: deliveryProofUrl }, 200, key)).status, 'delivered');
   assert.equal((await f.api('a', '/merchant/orders')).items[0].kitchenStatus, 'completed');
   assert.equal((await f.api('b', '/merchant/orders')).items[0].kitchenStatus, 'completed');
   const msgs = await f.api('customer', '/messages');
+  assert.equal(msgs.items.length, 1);
+  assert.equal(msgs.items[0].orderId, orderId);
   assert.equal(msgs.unreadCount, 1);
   assert.match(msgs.items[0].content, /订单已送达/);
   assert.equal(msgs.items[0].photoUrl, deliveryProofUrl);
@@ -325,6 +340,7 @@ test('runner wxml uses slide-confirm for pickup and delivery instead of buttons'
   const path = require('node:path');
   const root = path.join(__dirname, '../miniprogram');
   const wxml = fs.readFileSync(path.join(root, 'pages/runner/pool/index.wxml'), 'utf8');
+  assert.equal(wxml.match(/data-action="complete"/g).length, 1);
   assert.match(wxml, /<slide-confirm[^>]*text="我已取餐"[^>]*bind:confirm="onSlideConfirm"/);
   assert.match(wxml, /<slide-confirm[^>]*text="我已送达"[^>]*bind:confirm="onSlideConfirm"/);
   assert.doesNotMatch(wxml, /按订单号取餐|拍照上传送达凭证/);

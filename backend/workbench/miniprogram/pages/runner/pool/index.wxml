@@ -29,6 +29,7 @@
             <slide-confirm wx:if="{{item.ready && task.status === 'assigned'}}" text="我已取餐" reset-key="{{slideReset}}" data-action="pickup" data-sub="{{item.merchantOrderId}}" bind:confirm="onSlideConfirm" />
           </view>
           <view wx:if="{{detail.canComplete}}" capture-bind:touchstart="onProofHint">
+            <view wx:if="{{task.pickedStores.length > 1}}" class="done">{{task.pickedStores.length}} 家已取齐，整单只需拍 1 张送达照片</view>
             <slide-confirm text="我已送达" hint="拍清餐品和门牌，避开人脸" reset-key="{{slideReset}}" data-action="complete" bind:confirm="onSlideConfirm" />
           </view>
           <button hover-class="none" wx:if="{{detail.pgActions}}" size="mini" data-action="exception" bindtap="onAction">上报异常</button>

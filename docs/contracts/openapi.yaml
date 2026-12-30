@@ -985,10 +985,29 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /api/v1/deliveries/{id}/complete:
+    post:
+      tags: [Delivery]
+      summary: 所有门店取齐后，凭一张照片确认整单送达
+      description: 每个主订单调用一次。未取齐或已送达时返回 409，同一幂等键重试返回原结果。
+      operationId: completeDelivery
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        $ref: "#/components/requestBodies/DeliveryCompletion"
+      responses:
+        "200": { $ref: "#/components/responses/DeliveryCompleted" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/v1/deliveries/{id}/items/{itemId}/complete:
     post:
       tags: [Delivery]
-      summary: 核验顾客送达码，PG 取齐后一次交付该主单所有门店明细
+      summary: 兼容旧客户端，校验明细归属后按整个配送任务送达
       operationId: completeDeliveryItem
       security:
         - bearerAuth: []
@@ -1000,46 +1019,14 @@ paths:
           schema: { type: string }
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [proofPhotoUrl]
-              properties:
-                proofPhotoUrl: { type: string, description: "通过 /api/v1/uploads/delivery-proof 上传得到的送达凭证照片地址（食物+寝室门牌号）" }
+        $ref: "#/components/requestBodies/DeliveryCompletion"
       responses:
-        "200":
-          description: 一次正确送达码完成同一主订单全部明细；跨店只做一次顾客交付
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Envelope" }
-              example:
-                code: OK
-                message: 成功
-                data: { taskId: tsk_demo, status: delivered }
-                requestId: req_demo
-        "400":
-          description: 送达码错误；错误次数已记入审计，同键重放不重复计数
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
-              examples:
-                invalidCode:
-                  value: { code: DELIVERY_CODE_INVALID, message: 送达码核验失败, data: null, requestId: req_demo }
+        "200": { $ref: "#/components/responses/DeliveryCompleted" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "409":
-          description: 尚未取齐、重复送达或错误次数耗尽
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
-              examples:
-                locked:
-                  value: { code: DELIVERY_CODE_LOCKED, message: 送达码尝试次数耗尽, data: null, requestId: req_demo }
-                state:
-                  value: { code: ORDER_STATE_CONFLICT, message: 尚未取齐或已交付, data: null, requestId: req_demo }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/v1/admin/membership/purchases:
     get:
       tags: [Admin]
@@ -2684,7 +2671,29 @@ components:
         channelTradeNo: { type: string }
         amountFen: { type: integer }
         mock: { type: boolean, const: true }
+  requestBodies:
+    DeliveryCompletion:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [proofPhotoUrl]
+            properties:
+              proofPhotoUrl:
+                type: string
+                description: 本任务通过 /api/v1/uploads/delivery-proof 上传的照片地址，缺失或无效时返回 DELIVERY_PROOF_REQUIRED
   responses:
+    DeliveryCompleted:
+      description: 整单送达，所有门店明细共用一张凭证，顾客收到一条含照片的消息
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Envelope" }
+          example:
+            code: OK
+            message: 成功
+            data: { taskId: tsk_demo, status: delivered, deliveryProofUrl: /api/v1/delivery-proofs/proof_12345678, merchantOrdersCompleted: true, messageId: msg_demo }
+            requestId: req_demo
     Ok:
       description: 成功
       content:

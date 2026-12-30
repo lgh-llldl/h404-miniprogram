@@ -1170,7 +1170,8 @@ async function handle(req, res, reviewGate) {
     });
   }
 
-  const completeMatch = path.match(/^\/api\/v1\/(?:deliveries|delivery-tasks)\/([^/]+)\/items\/([^/]+)\/complete$/);
+  // Legacy item URLs identify the same handoff and must still belong to this task.
+  const completeMatch = path.match(/^\/api\/v1\/(?:deliveries|delivery-tasks)\/([^/]+)(?:\/items\/([^/]+))?\/complete$/);
   if (method === "POST" && completeMatch) {
     const auth = requireAuth(req, res, requestId, ["runner"]);
     if (!auth) return;
@@ -1179,10 +1180,11 @@ async function handle(req, res, reviewGate) {
       if (!task) return { status: 404, body: envelope("NOT_FOUND", "任务不存在", null, requestId) };
       if (task.status === "cancelled") return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "已取消", null, requestId) };
       if (task.runnerId !== auth.runnerId) return { status: 403, body: envelope("FORBIDDEN", "不是本人任务", null, requestId) };
-      const item = task.items.find((row) => row.itemId === completeMatch[2]);
+      const itemId = completeMatch[2];
       const order = state.orders.get(task.orderId);
-      if (!item) return { status: 404, body: envelope("NOT_FOUND", "配送明细不存在", null, requestId) };
-      if (!["picked_up","delivering"].includes(task.status) ||
+      if (itemId && !task.items.some(row => row.itemId === itemId))
+        return { status: 404, body: envelope("NOT_FOUND", "配送明细不存在", null, requestId) };
+      if (!task.items.length || !["picked_up","delivering"].includes(task.status) ||
           task.items.some(row => row.pickupStatus !== "picked_up" || row.dropoffStatus !== "pending"))
         return { status: 409, body: envelope("ORDER_STATE_CONFLICT", "尚未取齐或已交付", null, requestId) };
       const proof = extractProofPhotoUrl(body);

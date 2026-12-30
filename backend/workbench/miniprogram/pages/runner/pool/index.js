@@ -368,11 +368,13 @@ Page({
       return this.clear();
     }
     try {
-      await api.act(task, 'pickup', ono, shop);
+      const response = await api.act(task, 'pickup', ono, shop);
       if (!this.current(seq)) return;
       this.setData({ busy: false });
       this.resetSlides();
-      await this.refresh('已按订单号 ' + (task.messageNo || ono) + ' 确认取餐');
+      const allPicked = response.data.status === 'picked_up' && task.pickedStores.length > 0;
+      await this.refresh(allPicked ? '本单已取齐，送达时只需拍 1 张照片' :
+        '已按订单号 ' + (task.messageNo || ono) + ' 确认取餐');
     } catch (err) {
       if (!this.current(seq)) return;
       this.resetSlides();

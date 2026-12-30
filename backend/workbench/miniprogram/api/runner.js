@@ -42,8 +42,7 @@ function act(task, action, value, store) {
   const path = encodeURIComponent(task.taskId) + '/';
   switch (action) {
     case 'pickup': return post(path + 'pickup', { merchantOrderId: store.merchantOrderId, orderNo: value });
-    case 'complete': return post(path + 'items/' + encodeURIComponent(task.pickedStores[0].itemId) +
-      '/complete', { proofPhotoUrl: value });
+    case 'complete': return post(path + 'complete', { proofPhotoUrl: value });
     case 'depart': return post(path + 'depart', {});
     case 'exception': return post(path + 'exception', { reason: value });
     default: throw new Error('INVALID_ACTION');
