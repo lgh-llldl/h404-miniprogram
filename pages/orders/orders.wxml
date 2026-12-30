@@ -7,6 +7,7 @@
     <view class="delivery">
       <image class="ride" mode="aspectFit" src="/assets/home/v2/scooter.png"/>
       <view class="subbar">{{hoursText}} · {{tasteLine}}</view>
+      <view style="margin-left:auto;padding:8rpx 20rpx;border-radius:999rpx;background:#fee2e2;color:#e10613;font-size:24rpx;font-weight:600;" bindtap="goMessages">消息<text wx:if="{{unreadMessages}}"> ({{unreadMessages}})</text></view>
     </view>
     <view class="tabs">
       <view class="tab {{filter==='all'?'on':''}}" data-f="all" bindtap="setFilter">

@@ -1,0 +1,263 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const sessionStore = require('../miniprogram/session/session');
+const manager = require('../miniprogram/session/manager');
+
+const ROOT = path.join(__dirname, '../miniprogram');
+const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const tap = dataset => ({ currentTarget: { dataset } });
+
+function loadPage(route) {
+  let page;
+  global.Page = definition => { page = definition; };
+  const file = require.resolve('../miniprogram' + route);
+  delete require.cache[file];
+  require(file);
+  delete global.Page;
+  page.data = JSON.parse(JSON.stringify(page.data));
+  page.setData = update => Object.assign(page.data, update);
+  return page;
+}
+
+async function until(done) {
+  for (let i = 0; i < 400; i++) {
+    if (done()) return;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  assert.fail('page did not settle');
+}
+
+function installWx(role, actorId, handler) {
+  const storage = new Map();
+  const nav = [];
+  const gate = { hold: false, waiting: [] };
+  global.wx = {
+    getAccountInfoSync: () => ({ miniProgram: { envVersion: 'develop' } }),
+    getStorageSync: key => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+    removeStorageSync: key => storage.delete(key),
+    getStorageInfoSync: () => ({ keys: [...storage.keys()] }),
+    reLaunch: e => nav.push(['reLaunch', e.url]),
+    redirectTo: e => nav.push(['redirectTo', e.url]),
+    navigateTo: e => nav.push(['navigateTo', e.url]),
+    stopPullDownRefresh: () => {},
+    request: ({ url, method, success, fail }) => {
+      const u = new URL(url);
+      const respond = () => {
+        try {
+          const res = handler({ method, path: u.pathname, query: u.searchParams });
+          success({ statusCode: res.status || 200, data: res.body });
+        } catch (err) {
+          fail({ errMsg: String(err) });
+        }
+      };
+      if (gate.hold && method === 'GET') gate.waiting.push(respond);
+      else setTimeout(respond, 0);
+    }
+  };
+  sessionStore.saveSession(sessionStore.createSession({
+    token: 'mock-' + role + '-' + actorId,
+    role, actorId,
+    merchantId: role === 'merchant' ? actorId : undefined,
+    expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+    mock: true
+  }));
+  gate.release = () => { gate.hold = false; const w = gate.waiting; gate.waiting = []; w.forEach(fn => fn()); };
+  return { nav, gate, storage };
+}
+
+const ok = data => ({ body: { code: 'OK', message: 'ok', data, requestId: 'r' } });
+
+test('workbench buttons disable the default WeChat press flash and do not grey out while busy or loading', () => {
+  const wxmls = [];
+  const walk = dir => {
+    for (const name of fs.readdirSync(dir)) {
+      const full = path.join(dir, name);
+      if (fs.statSync(full).isDirectory()) walk(full);
+      else if (name.endsWith('.wxml')) wxmls.push(full);
+    }
+  };
+  walk(ROOT);
+  let buttons = 0;
+  for (const file of wxmls) {
+    const src = fs.readFileSync(file, 'utf8');
+    for (const tag of src.match(/<button\b[^>]*>/g) || []) {
+      buttons++;
+      assert.match(tag, /hover-class="none"/, file + ' button must set hover-class="none": ' + tag);
+      assert.doesNotMatch(tag, /disabled="\{\{[^}]*\b(busy|loading|acceptModeSaving)\b/, file + ' transient disabled flash: ' + tag);
+    }
+  }
+  assert.ok(buttons >= 9, 'expected workbench buttons, found ' + buttons);
+  const appWxss = read('app.wxss');
+  assert.match(appWxss, /-webkit-tap-highlight-color:\s*transparent/);
+  assert.match(appWxss, /button\.button-hover\s*\{\s*opacity:\s*1;?\s*\}/);
+  const app = JSON.parse(read('app.json'));
+  assert.equal(app.window.backgroundColor, '#f6f3f3');
+  assert.equal(app.window.backgroundColorTop, '#f6f3f3');
+  assert.equal(app.window.backgroundColorBottom, '#f6f3f3');
+  const runner = read('pages/runner/pool/index.wxml');
+  assert.doesNotMatch(runner, /<slide-confirm[^>]*disabled="\{\{busy \|\| loading\}\}"/);
+  assert.match(runner, /disabled="\{\{!selected\.length\}\}"/, 'claim stays disabled until a task is selected');
+});
+
+test('remembered session: entry hides the login form on first render and replaces itself with the role home', async t => {
+  const { nav } = installWx('runner', 'run_demo_001', ({ path: p }) => {
+    if (p.endsWith('/auth/me')) {
+      return ok({ role: 'runner', actorId: 'run_demo_001', active: true });
+    }
+    return { status: 404, body: { code: 'NOT_FOUND', message: 'nf', data: null } };
+  });
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = loadPage('/pages/entry/index');
+  page.onLoad({});
+  assert.equal(page.data.restoring, true, 'first render must already be in restoring state');
+  assert.match(read('pages/entry/index.wxml'), /<view wx:if="\{\{!restoring\}\}" class="section login-card">/);
+  page.onShow();
+  await until(() => nav.length > 0);
+  assert.deepEqual(nav, [['redirectTo', '/pages/runner/pool/index']]);
+  assert.equal(page.data.restoring, true, 'login form stays hidden until the redirect happens');
+});
+
+test('no remembered session: entry shows the login form immediately', t => {
+  installWx('runner', 'run_demo_001', () => ok({}));
+  manager.clearLocalSession();
+  t.after(() => { delete global.wx; });
+  const page = loadPage('/pages/entry/index');
+  page.onLoad({});
+  assert.equal(page.data.restoring, false);
+  page.onShow();
+  assert.equal(page.data.restoring, false);
+});
+
+const tripRow = status => ({
+  tripId: 'trip_1', channel: 'hot_food', status: 'assigned', orderCount: 1, rewardFen: 150,
+  tasks: [{ taskId: 'task_1', orderId: 'ord_1', orderNo: 'NO1', status: status || 'assigned',
+    pickedStores: [], pendingStores: [{ itemId: 'it_1', merchantOrderId: 'mo_1', merchantName: '热食商家 A' }] }]
+});
+const poolRow = { taskId: 'task_2', channel: 'hot_food', status: 'unassigned', campusId: 'campus_demo', merchantCount: 1, quotedRewardFen: 150 };
+
+test('runner refresh, channel switch and returning from background keep the current lists until new data arrives', async t => {
+  const { gate } = installWx('runner', 'run_demo_001', ({ path: p }) => {
+    if (p.endsWith('/deliveries/available')) return ok({ items: [poolRow] });
+    if (p.endsWith('/deliveries/trips')) return ok({ items: [tripRow()] });
+    return { status: 404, body: { code: 'NOT_FOUND', message: 'nf', data: null } };
+  });
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = loadPage('/pages/runner/pool/index');
+  page.onLoad();
+  page.onShow();
+  await until(() => !page.data.loading);
+  assert.equal(page.data.tasks.length, 1);
+  assert.equal(page.data.trips.length, 1);
+
+  gate.hold = true;
+  const refresh = page.onRefresh();
+  assert.equal(page.data.loading, true);
+  assert.equal(page.data.tasks.length, 1, 'refresh must not blank available tasks');
+  assert.equal(page.data.trips.length, 1, 'refresh must not blank trips');
+  gate.release();
+  await refresh;
+  assert.equal(page.data.loading, false);
+
+  gate.hold = true;
+  const channel = page.onChannel(tap({ channel: 'convenience' }));
+  assert.equal(page.data.trips.length, 1, 'channel switch must not blank trips');
+  gate.release();
+  await channel;
+
+  page.onHide();
+  assert.deepEqual(page.data.trips, [], 'hidden page still clears its data');
+  assert.equal(page.data.detail, null);
+  gate.hold = true;
+  const shown = page.onShow();
+  assert.equal(page.data.trips.length, 1, 'returning to the page restores the last view immediately');
+  assert.equal(page.data.tasks.length, 0, 'convenience channel had no available tasks');
+  gate.release();
+  await shown;
+  await until(() => !page.data.loading);
+  assert.equal(page.data.trips.length, 1);
+  page.onUnload();
+});
+
+test('runner delivery proof continues after the camera hides and re-shows the page', async t => {
+  const posts = [];
+  installWx('runner', 'run_demo_001', ({ path: p, method }) => {
+    if (p.endsWith('/deliveries/available')) return ok({ items: [] });
+    if (p.endsWith('/deliveries/trips')) return ok({ items: [Object.assign(tripRow('picked_up'), {
+      tasks: [Object.assign(tripRow().tasks[0], { status: 'picked_up',
+        pickedStores: [{ itemId: 'it_1', merchantOrderId: 'mo_1', merchantName: '热食商家 A' }], pendingStores: [] })]
+    })] });
+    if (p.endsWith('/uploads/delivery-proof')) { posts.push('upload'); return ok({ proofPhotoUrl: 'proof://x' }); }
+    if (method === 'POST' && p.includes('/complete')) { posts.push('complete'); return ok({ status: 'delivered', taskId: 'task_1' }); }
+    return { status: 404, body: { code: 'NOT_FOUND', message: 'nf', data: null } };
+  });
+  let page;
+  global.wx.chooseMedia = opts => {
+    // Opening the camera hides the page; the result arrives after it is shown again.
+    page.onHide();
+    setTimeout(() => {
+      page.onShow();
+      opts.success({ tempFiles: [{ tempFilePath: '/tmp/proof.png' }] });
+    }, 10);
+  };
+  global.wx.getFileSystemManager = () => ({ readFile: ({ success }) => success({ data: 'iVBORw0KGgo=' }) });
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  page = loadPage('/pages/runner/pool/index');
+  page.onLoad();
+  page.onShow();
+  await until(() => !page.data.loading);
+  page.data.detail = { taskId: 'task_1', orderNo: 'NO1', pending: [], canComplete: true, pgActions: false };
+  await page.onSlideConfirm(tap({ action: 'complete' }));
+  await until(() => posts.includes('complete') && !page.data.loading);
+  assert.deepEqual(posts, ['upload', 'complete']);
+  page.onUnload();
+});
+
+test('admin overview refresh keeps metric values instead of flashing placeholders', async t => {
+  const { gate } = installWx('admin', 'adm_demo', ({ path: p }) => {
+    if (p.endsWith('/admin/orders')) return ok({ items: [{ orderId: 'ord_1', orderNo: 'NO1', paymentStatus: 'paid', merchantOrders: [] }] });
+    return ok({ items: [] });
+  });
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = loadPage('/pages/admin/overview/index');
+  page.onLoad();
+  assert.equal(page.data.loadedOnce, false);
+  page.onShow();
+  await until(() => !page.data.loading);
+  assert.equal(page.data.loadedOnce, true);
+  gate.hold = true;
+  page.onShow();
+  assert.equal(page.data.loading, true);
+  assert.equal(page.data.loading && !page.data.loadedOnce, false, 'returning to overview keeps previous metric values');
+  assert.equal(page.data.orders.length, 1);
+  gate.release();
+  await until(() => !page.data.loading);
+  const wxml = read('pages/admin/overview/index.wxml');
+  assert.equal((wxml.match(/loading="\{\{loading && !loadedOnce\}\}"/g) || []).length, 8);
+  assert.doesNotMatch(wxml, /loading="\{\{loading\}\}"/);
+});
+
+test('merchant refresh keeps existing orders while loading', async t => {
+  const { gate } = installWx('merchant', 'mer_hot_a', ({ path: p }) => {
+    if (p.endsWith('/merchant/settings')) return ok({ merchantId: 'mer_hot_a', acceptMode: 'manual', businessStatus: 'open' });
+    if (p.endsWith('/merchant/orders')) return ok({ items: [{ merchantOrderId: 'mo_1', merchantId: 'mer_hot_a', orderNo: 'NO1', kitchenStatus: 'pending', items: [{ name: '面', qty: 1, merchantId: 'mer_hot_a' }] }] });
+    return ok({ items: [] });
+  });
+  t.after(() => { manager.clearLocalSession(); delete global.wx; });
+  const page = loadPage('/pages/merchant/home/index');
+  page.onLoad();
+  page.onShow();
+  await until(() => !page.data.loading);
+  assert.equal(page.data.orders.length, 1, page.data.loadError);
+  gate.hold = true;
+  const refresh = page.onRefresh();
+  assert.equal(page.data.loading, true);
+  assert.equal(page.data.orders.length, 1, 'refresh must not blank merchant orders');
+  gate.release();
+  await refresh;
+  await until(() => !page.data.loading);
+  assert.equal(page.data.orders.length, 1);
+  page.onUnload();
+});

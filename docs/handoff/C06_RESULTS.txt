@@ -1,0 +1,63 @@
+H404 C06 SECURITY, DR & OPS READINESS — ACTUAL COMMANDS & RESULTS
+=================================================================
+Date: 2026-12-27 (UTC+8)
+Branch: feat/c06-security-readiness
+Baseline: feat/c05-capacity-verification (4893a0d651931ff00b20e339f5c1eea44ccf66c4)
+Untouched branches: main (bdaad70), feat/a12-prod-readiness (02eafd5), feat/b01-4-merchant-workbench (b5dea03), feat/c02-integrated-test (c6f9697), feat/c03-payment-readiness (4d59fb2), feat/c04-notification-readiness (4df4c60), feat/c05-capacity-verification (4893a0d)
+Environment: Grok Bot cloud computer, Node v24.24.0, OpenSSL, isolated temp PostgreSQL 17.12 on 127.0.0.1:55498 (ssl=on, TLSv1.2+, SCRAM-SHA-256, non-superuser c06_test)
+PROD_LOCKED: ACTIVE (no public network, no real PII/payment/settlement/WeCom/print/voice/publish)
+GitHub push: NOT PUSHED
+
+1. C06 dedicated suite (real local PG 17.12 + local test CA TLS):
+   CMD: H404_PG_TEST_DATABASE_URL="postgresql://c06_test:***@127.0.0.1:55498/h404_pgtest_c06" H404_C06_PG_TLS_PORT=55498 H404_C06_PG_TLS_CA=/tmp/h404-c06-pg-zAX4EM/pki/ca.pem node --test tests/c06_security_readiness.test.js
+   RESULT: 5 pass, 0 fail, 0 skipped (2627.7 ms)
+   - Blocker 1 (Local Test CA only): loopback HTTPS & PG 17.12 TLS valid PASS; expired/wrong-host/untrusted-CA/disabled-verify/non-loopback REJECTED
+   - Sensitive data masking & probe log hygiene: PASS
+   - Blocker 2: T0 pg_dump snapshot + independent digest verify/tamper-reject + isolated pg_restore + T1 order-level catch-up (remainingGaps=0) + 2nd-run idempotency: PASS
+   - Blocker 3: H404_ADMIN_RBAC_SEPARATION=1 deny-by-default ops vs funds-approval separation, 4x durable admin.rbac_denied audit logs, role revocation: PASS
+   - C05 runner-cap fix: cross-store parent order=1, sequential 5 pass / 6th DELIVERY_CAPACITY_EXCEEDED (with & without tripId), 8 concurrent claims -> 5 pass / 3 rejected, payout comparison verified (hot_food 750 vs 450 fen; convenience 600 vs 350 fen): PASS
+
+2. Full backend/db regression (real local PG 17.12):
+   CMD: (cd backend/db && npm test)
+   RESULT: 294 pass, 0 fail, 0 skipped (47083.0 ms)
+
+3. backend/mock checks & tests:
+   CMD: (cd backend/mock && npm run check:sql)
+   RESULT: PASS (0001_init .. 0022_payment_callback_audit applied, "sql migration check ok")
+   CMD: (cd backend/mock && npm run check:contracts)
+   RESULT: FAIL (environment missing Python module 'yaml' / PyYAML; not a code regression)
+   CMD: (cd backend/mock && npm test && node tests/membership.test.js)
+   RESULT: PASS ("contract tests ok", "membership tests ok")
+
+4. backend/workbench (Mock):
+   CMD: H404_MOCK_SERVER=/workspace/h404/h404-import/backend/mock/server.js node --test backend/workbench/tests/*.test.js
+   RESULT: 13 pass, 0 fail, 0 skipped (368.4 ms)
+
+5. backend/b-notify (Mock):
+   CMD: node --test backend/b-notify/tests/flow.test.js backend/b-notify/tests/lease.test.js backend/b-notify/tests/recovery.test.js backend/b-notify/tests/rules.test.js
+   RESULT: 33 pass, 0 fail, 0 skipped (502.5 ms)
+   CMD: node --test backend/b-notify/tests/printer.test.js
+   RESULT: 9 pass, 0 fail, 0 skipped (844.2 ms)
+   CMD: node --test backend/b-notify/tests/c04_notify.test.js
+   RESULT: 11 pass, 0 fail, 0 skipped (285.3 ms)
+
+6. backend/b-integration (real local PG 17.12):
+   CMD: H404_PG_TEST_DATABASE_URL="postgresql://c06_test:***@127.0.0.1:55498/h404_pgtest_b031" node --test backend/b-integration/first-order.test.js
+   RESULT: 4 pass, 0 fail, 0 skipped (2896.2 ms)
+   CMD: H404_PG_TEST_DATABASE_URL="postgresql://c06_test:***@127.0.0.1:55498/h404_pgtest_c02" node --test backend/b-integration/c02-integrated.test.js
+   RESULT: 5 pass, 0 fail, 0 skipped (2921.5 ms)
+   CMD: H404_PG_TEST_DATABASE_URL="postgresql://c06_test:***@127.0.0.1:55498/h404_pgtest_c04" node --test backend/b-integration/c04-notify.test.js
+   RESULT: 5 pass, 0 fail, 0 skipped (7317.2 ms)
+
+TOTAL node --test COUNT: 374 pass, 0 fail, 0 skipped (+ contract.test.js PASS, membership.test.js PASS, check:sql PASS).
+
+ENVIRONMENT COVERAGE:
+- Mock: VERIFIED
+- Real local PG 17.12 (with local test CA TLS): VERIFIED
+- Real cloud (prod TLS, off-site trusted backup custody, remote alerting): 未验证 (BLOCKED)
+- Real device (WeChat/WeCom/cloud printer/voice): 未验证 (PROD_LOCKED)
+
+CLEANUP & SECRET SCAN:
+- Temporary PG 17.12 stopped and /tmp/h404-c06-pg-zAX4EM deleted; 0 postgres processes running.
+- Leftover idle c04_notify.test.js processes (5 pairs from prior work) left untouched.
+- Secret scan on git diff and new files: CLEAN (no real secrets/keys committed).

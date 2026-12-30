@@ -4,3 +4,16 @@ project.private.config.json
 *.log
 .idea/
 .vscode/
+.env
+.env.*
+!.env.example
+*.env
+*.pem
+*.p12
+*.key
+*.dump
+*.dump.manifest.json
+*.dump.sha256
+
+# A12 private local regression evidence
+/backend/db/.a12-evidence/

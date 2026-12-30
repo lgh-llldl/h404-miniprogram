@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "无权限访问",
+  "usingComponents": {
+    "brand-header": "/components/brand-header/index",
+    "status-tag": "/components/status-tag/index"
+  }
+}

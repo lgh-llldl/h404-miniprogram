@@ -1,0 +1,43 @@
+.status-tag {
+  display: inline-block;
+  font-size: 22rpx;
+  line-height: 1.2;
+  padding: 8rpx 16rpx;
+  border-radius: 24rpx;
+  white-space: nowrap;
+}
+
+.status-tag--brand {
+  background-color: #fff0f0;
+  color: #e10613;
+}
+
+.status-tag--success {
+  background-color: #edf8f0;
+  color: #1f7a3f;
+}
+
+.status-tag--warn {
+  background-color: #fff5df;
+  color: #966200;
+}
+
+.status-tag--danger {
+  background-color: #ffeceb;
+  color: #b70510;
+}
+
+.status-tag--neutral {
+  background-color: #f3f0f0;
+  color: #5c5252;
+}
+
+.status-tag--muted {
+  background-color: #f7f4f4;
+  color: #8f8383;
+}
+
+.status-tag--outline {
+  background-color: transparent;
+  border: 2rpx solid currentColor;
+}

@@ -1,0 +1,16 @@
+.trip, .task {
+  padding: 24rpx 12rpx;
+  border-top: 2rpx solid #eee6e3;
+  font-size: 27rpx;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.heading { font-size: 30rpx; font-weight: bold; }
+.meta { font-size: 24rpx; color: #71625f; margin: 10rpx 0; }
+.tabs { display: flex; gap: 16rpx; }
+.tabs button { flex: 1; }
+button { margin: 16rpx 10rpx 0 0; font-size: 27rpx; }
+.primary { background: #b71824; color: white; }
+button[disabled] { opacity: .55; }
+.selected, .detail { background: #fff3ed; padding: 20rpx; border-radius: 16rpx; }
+.done { color: #176d50; }

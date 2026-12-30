@@ -90,3 +90,9 @@ page { background: #fdf8f4; }
 .vip-entry { display: flex; justify-content: space-between; align-items: center; padding: 30rpx 26rpx; margin-top: 26rpx; background: linear-gradient(110deg,#f8dfb7,#fffaed); border-radius: 26rpx; color: #64421c; font-size: 24rpx; }
 .vip-entry view { font-size: 30rpx; font-weight: 700; }
 .vip-entry .mark { color: var(--h404-red); font-style: italic; font-weight: 900; }
+
+/* D05 协议与资质入口 */
+.legal-links { background: #fff; border-radius: 24rpx; padding: 4rpx 28rpx; }
+.legal-link { display: flex; justify-content: space-between; align-items: center; padding: 26rpx 0; border-bottom: 1rpx solid #f1ebe7; font-size: 28rpx; }
+.legal-link:last-child { border-bottom: none; }
+.legal-ar { color: #b3a7a1; font-size: 34rpx; }

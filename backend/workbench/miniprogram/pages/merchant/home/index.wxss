@@ -1,0 +1,131 @@
+.retry-btn {
+  margin-bottom: 20rpx;
+}
+
+.action-notice {
+  margin-top: 20rpx;
+  margin-bottom: 0;
+}
+
+.accept-meta {
+  margin-top: 20rpx;
+}
+
+.order-card {
+  border: 2rpx solid #f0e4e4;
+  border-radius: 16rpx;
+  padding: 22rpx;
+  margin-bottom: 18rpx;
+  background-color: #fffafa;
+}
+
+.order-card:last-of-type {
+  margin-bottom: 0;
+}
+
+.order-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.order-card__ids {
+  flex: 1;
+  min-width: 0;
+  margin-right: 16rpx;
+}
+
+.order-card__id {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #211c1c;
+}
+
+.order-card__pickup {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #e10613;
+}
+
+.order-items {
+  margin-top: 16rpx;
+  border-top: 2rpx solid #f5eded;
+  padding-top: 12rpx;
+}
+
+.order-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 6rpx 0;
+  font-size: 25rpx;
+  color: #3a3232;
+}
+
+.order-item__name {
+  flex: 1;
+  min-width: 0;
+  margin-right: 12rpx;
+}
+
+.order-item__qty {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: #211c1c;
+}
+
+.order-item__remark {
+  display: block;
+  width: 100%;
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: #8f8383;
+}
+
+.order-items-empty {
+  margin-top: 16rpx;
+  border-top: 2rpx solid #f5eded;
+  padding-top: 14rpx;
+  font-size: 23rpx;
+  color: #9a8f8f;
+}
+
+.order-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+  padding-top: 12rpx;
+  border-top: 2rpx solid #f5eded;
+}
+
+.order-card__meta {
+  flex-shrink: 0;
+  margin-left: 12rpx;
+  font-size: 20rpx;
+  color: #9a8f8f;
+}
+
+.foot-note {
+  margin-top: 10rpx;
+  padding: 0 8rpx;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.actions button {
+  margin: 8rpx 0 0 10rpx;
+}
+.actions .primary {
+  background: #bd1624;
+  color: white;
+}
+.actions button[disabled] {
+  opacity: .48;
+}

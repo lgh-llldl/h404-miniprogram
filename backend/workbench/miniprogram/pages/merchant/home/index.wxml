@@ -1,0 +1,78 @@
+<view class="page">
+  <brand-header
+    title="商家工作台"
+    subtitle="{{storeName}}"
+  />
+
+  <session-bar
+    roleLabel="{{roleLabel}}"
+    actorId="{{actorId}}"
+    expiryText="{{expiryText}}"
+    expiryNote="{{expiryNote}}"
+    mock="{{mock}}"
+    actionText="退出登录 / 切换账号"
+    bind:action="onLogout"
+  />
+
+  <view wx:if="{{loadError}}" class="notice notice--error">
+    {{loadError}}
+  </view>
+  <view wx:if="{{loadError}}" class="btn btn--secondary btn--small retry-btn" bindtap="onRefresh">重新加载</view>
+
+  <view class="section">
+    <view class="section__head">
+      <view class="section__head-main">
+        <text class="section__title">{{businessStatusLabel}}</text>
+        <text wx:if="{{businessStatusNote === '暂停接单，已接订单请继续处理'}}" class="section__sub">{{businessStatusNote}}</text>
+      </view>
+      <text class="section__action" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新'}}</text>
+    </view>
+    <view class="segmented">
+      <view
+        class="segmented__item {{acceptMode === 'auto' ? 'segmented__item--active' : ''}}"
+        bindtap="onSelectAcceptMode"
+        data-mode="auto"
+      >自动接单</view>
+      <view
+        class="segmented__item {{acceptMode === 'manual' ? 'segmented__item--active' : ''}}"
+        bindtap="onSelectAcceptMode"
+        data-mode="manual"
+      >手动接单</view>
+    </view>
+    <view wx:if="{{actionNotice}}" class="notice notice--success action-notice">{{actionNotice}}</view>
+    <view wx:if="{{actionError}}" class="notice notice--error action-notice">{{actionError}}</view>
+    <text class="definition-item">{{acceptModeSaving ? '正在保存…' : acceptModeLabel}} · 待接 {{summary.pending}} · 制作 {{summary.making}} · 待取 {{summary.pickup}}</text>
+  </view>
+  <view class="section">
+    <text class="section__title">本店子单 · {{summary.total}}</text>
+    <view wx:if="{{orderError}}" class="notice notice--error">{{orderError}}</view>
+    <view wx:if="{{loadError}}" class="empty">请重新加载订单</view>
+    <view wx:elif="{{loading && !orders.length}}" class="empty">正在加载订单…</view>
+    <view wx:elif="{{!orders.length}}" class="empty">当前门店暂无订单</view>
+    <view wx:for="{{orders}}" wx:key="merchantOrderId" class="order-card">
+      <view class="order-card__head">
+        <view class="order-card__ids">
+          <text class="order-card__id mono">子单 {{item.merchantOrderId}}</text>
+          <text class="order-card__pickup">订单号 {{item.orderNo}}</text>
+        </view>
+        <status-tag text="{{item.kitchenStatusLabel}}" type="{{item.kitchenStatusType}}" />
+      </view>
+      <view wx:if="{{item.items.length}}" class="order-items">
+        <view wx:for="{{item.items}}" wx:for-item="orderItem" wx:key="key" class="order-item">
+          <text class="order-item__name">{{orderItem.name}}</text>
+          <text class="order-item__qty">{{orderItem.qtyText}}</text>
+          <text wx:if="{{orderItem.noodles}}" class="order-item__remark">冲泡 {{orderItem.noodles}} 份 · {{item.kitchenStatusLabel}}</text>
+          <text wx:if="{{orderItem.remark}}" class="order-item__remark">备注：{{orderItem.remark}}</text>
+        </view>
+      </view>
+      <view wx:else class="order-items-empty">服务端未返回商品明细</view>
+      <view class="order-card__foot">
+        <status-tag text="接单方式：{{item.acceptModeLabel}}" type="muted" outline="{{true}}" />
+        <view class="actions">
+          <button hover-class="none" wx:if="{{item.canAccept}}" size="mini" bindtap="onOrderAction" data-id="{{item.merchantOrderId}}" data-action="reject">拒单</button>
+          <button hover-class="none" wx:if="{{item.canAccept || item.canReady}}" class="primary" size="mini" bindtap="onOrderAction" data-id="{{item.merchantOrderId}}" data-action="{{item.canAccept ? 'accept' : 'ready'}}">{{item.canAccept ? '接单制作' : '确认出餐'}}</button>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

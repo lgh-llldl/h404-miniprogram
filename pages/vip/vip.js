@@ -47,6 +47,8 @@ Page({
     this.setData({ plan: plans[channel], current: this.data.states[channel] || {} });
   },
   openAgreement() { vip.agreement(this.data.plan); },
+  openPrivacy() { wx.navigateTo({ url: "/pages/privacy/privacy" }); },
+  openCompliance() { wx.navigateTo({ url: "/pages/compliance/compliance" }); },
   openConfirm() {
     const { loading, error, current, plan } = this.data;
     if (error) return this.refresh();

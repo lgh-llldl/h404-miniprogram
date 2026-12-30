@@ -1,0 +1,24 @@
+H404 D02 VERIFICATION RESULTS (2026-12-27 UTC+8)
+Branch: feat/d02-auth-session-env
+Base: feat/d01-customer-orders-aftersales (7a88486cc50d168c003bc3790fe63945541c0684)
+PostgreSQL: 17.12 (temporary local isolated cluster, cleaned up after run)
+
+[PASS] check:sql (real local PG 17.12, 0001..0023)
+[PASS] check:contracts (OpenAPI 3.1.0 + JSON schemas, incl. /api/v1/auth/me, /api/v1/auth/logout)
+[PASS] backend/mock/tests/*.test.js: 2/2
+[PASS] scripts/vip.js: PASS
+[PASS] scripts/cart-checkout.js: PASS
+[PASS] backend/workbench/tests/*.test.js (H404_MOCK_SERVER): 13/13
+[PASS] backend/b-notify/tests/*.test.js: 53/53
+[PASS] backend/db npm test (real local PG 17.12): 294/294
+[PASS] backend/b-integration/first-order.test.js (real local PG 17.12): 4/4
+[PASS] backend/b-integration/c02-integrated.test.js (real local PG 17.12): 5/5
+[PASS] backend/b-integration/c04-notify.test.js (real local PG 17.12): 5/5
+[PASS] backend/b-integration/c07-ux-ops.test.js (real local PG 17.12): 11/11
+[PASS] backend/b-integration/d01-customer-orders.test.js (real local PG 17.12): 5/5
+[PASS] backend/b-integration/d02-auth-session-env.test.js (real local PG 17.12): 6/6
+
+[UNVERIFIED] Real WeChat public jscode2session network call (PROD_LOCKED)
+[UNVERIFIED] WeChat DevTools / iOS / Android real device runtime (D07)
+[UNVERIFIED] Cloud deployment / real TLS domain (D06)
+[UNVERIFIED] Real payment / production launch (locked)

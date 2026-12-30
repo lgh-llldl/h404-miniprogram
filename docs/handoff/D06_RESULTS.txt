@@ -1,0 +1,23 @@
+H404 D06 LOCAL READINESS & DRILL VERIFICATION RESULTS
+Date: 2026-12-27 (UTC+8)
+Branch: feat/d06-cloud-tls-backup-rbac
+Base: feat/d05-closeout (99e54fbeff312711676e71661178725af72f847f)
+main: bdaad7098e0ce679995a76bf1eef4913a427aa5d (UNTOUCHED)
+PROD_LOCKED: ACTIVE
+Migrations 0001-0024: UNMODIFIED
+Protected files (data/menu.js, AGENTS.md, docs/DEVELOPMENT_STANDARD.md): UNMODIFIED
+
+TEST EXECUTION (isolated local PostgreSQL 17.12, loopback 127.0.0.1 only):
+- backend/b-integration/d06-cloud-tls-backup-rbac.test.js:
+  - D06-1 Backup & Restore Drill (pg_dump/pg_restore/psql, 9 tables count + fen sums + SHA-256): PASS [real local PG 17.12]
+  - D06-2 Offline TLS 1.2+ & Deploy Config Secret Validation + PROD_LOCKED: PASS [offline + local loopback TLS]
+  - D06-3 PostgreSQL Least-Privilege Role (42501) & 4-Role API RBAC Isolation: PASS [real local PG 17.12]
+  - D06-4 Migration Integrity (feat/d05-closeout) & Protected Files & PROD_LOCKED: PASS [local git/repo]
+SUMMARY: 4/4 PASS, 0 FAIL, 0 SKIPPED
+
+UNVERIFIED (外部环境/商业授权边界):
+- Real cloud server & managed cloud PostgreSQL deployment: 未验证
+- Real production domain & public CA TLS certificate: 未验证
+- Off-site cloud backup storage & cross-region DR: 未验证
+- Real human RBAC account assignment & production ops handover: 未验证
+- A-group independent PR review: 未验证

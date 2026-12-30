@@ -98,7 +98,7 @@
             <view class="stat" hover-class="dim" catchtap="goAddress">床位 <text>{{bedShort}}</text></view>
             <view class="stat" hover-class="dim" catchtap="goCoupons">卡券 <text>{{couponText}}</text></view>
             <view class="stat" hover-class="dim" catchtap="reorderOrOrders">订单 <text>{{orderShort}}</text></view>
-            <view class="stat" hover-class="dim" catchtap="goMember">取餐码</view>
+            <view class="stat" hover-class="dim" catchtap="goMember">床位码</view>
             <view class="stat" hover-class="dim" catchtap="showRechargeOptions">充值</view>
           </view>
         </view>

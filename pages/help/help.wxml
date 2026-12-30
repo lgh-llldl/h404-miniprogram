@@ -26,5 +26,8 @@
     <view class="link" bindtap="goCoupons"><view class="link-ico">券</view><view class="link-t">去卡包领券</view><view class="link-ar">›</view></view>
     <view class="link" bindtap="goMember"><view class="link-ico">码</view><view class="link-t">出示床位码</view><view class="link-ar">›</view></view>
     <view class="link" bindtap="goPackaging"><view class="link-ico">装</view><view class="link-t">履约与分装说明</view><view class="link-ar">›</view></view>
+    <view class="link" bindtap="goPrivacy"><view class="link-ico">隐</view><view class="link-t">隐私政策</view><view class="link-ar">›</view></view>
+    <view class="link" bindtap="goVipAgreement"><view class="link-ico">约</view><view class="link-t">会员服务协议与退款规则</view><view class="link-ar">›</view></view>
+    <view class="link" bindtap="goCompliance"><view class="link-ico">诉</view><view class="link-t">主体资质与投诉</view><view class="link-ar">›</view></view>
   </view>
 </view>

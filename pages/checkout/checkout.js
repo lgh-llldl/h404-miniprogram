@@ -103,6 +103,7 @@ Page({
     wx.navigateTo({ url: "/pages/vip/vip?channel=" + this.data.plan.channel });
   },
   openAgreement() { vip.agreement(this.data.plan); },
+  openPrivacy() { wx.navigateTo({ url: "/pages/privacy/privacy" }); },
   consent() {
     if (!this._payLock && !this._attempt) this.setData({ agreed: !this.data.agreed });
   },
@@ -206,7 +207,7 @@ Page({
         coupon: coupon ? coupon.title : "", couponOff: quote.discountFen / 100,
         total: yuan(quote.goodsTotalFen), paidTotal: yuan(quote.totalFen), bill: vip.bill(quote),
         passName: quote.buyPass ? this.data.plan.name : "", noodleQty: quote.noodleQty,
-        status: "paid", statusText: "已支付", createdAt: Date.now(), cred: result.deliveryCode
+        status: "paid", statusText: "已支付", createdAt: Date.now(), orderNo: result.orderNo || ""
       };
       const orders = wx.getStorageSync("h404_orders") || [];
       wx.setStorageSync("h404_orders", [order, ...orders.filter(o => o.id !== order.id)]);
