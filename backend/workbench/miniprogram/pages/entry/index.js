@@ -5,12 +5,38 @@ const sessionStore = require('../../session/session');
 const manager = require('../../session/manager');
 const guard = require('../../session/guard');
 
+const ROLES = [
+  { role: 'merchant', label: '商家' },
+  { role: 'runner', label: '配送员' },
+  { role: 'admin', label: '管理员' }
+];
+
+// 只代填夹具账号。密码、角色授权与会话仍由 /auth/workbench/login 校验。
+const DEMO_CHOICES = [
+  { role: 'merchant', label: '商家（热食 A）', username: 'merchant', actorId: 'mer_hot_a' },
+  { role: 'merchant', label: '商家（热食 B）', username: 'merchant_b', actorId: 'mer_hot_b' },
+  { role: 'merchant', label: '商家（小卖部）', username: 'merchant_conv', actorId: 'mer_conv' },
+  { role: 'runner', label: '配送员 1', username: 'runner', actorId: 'run_demo_001' },
+  { role: 'runner', label: '配送员 2', username: 'runner2', actorId: 'run_demo_002' },
+  { role: 'admin', label: '管理员', username: 'admin', actorId: 'adm_demo' }
+];
+
+function localDemoEnabled() {
+  const runtime = config.getConfig();
+  if (runtime.envVersion !== 'develop' || !runtime.allowMockIdentityPicker) return false;
+  try {
+    return /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\/api\/v1$/i.test(config.resolveApiBaseUrl());
+  } catch (_) {
+    return false;
+  }
+}
+
 const REASON_NOTICES = {
   expired: { type: 'warn', text: '登录已过期，本地会话与业务缓存已清除，请重新认证。' },
   login_required: { type: 'info', text: '请先完成工作台身份认证，登录成功后将严格按服务端返回角色进入首页。' },
   invalid_role: { type: 'error', text: '本地会话角色无效，已清除本地会话，请重新认证。' },
-  denied: { type: 'info', text: '已清除未授权状态，可重新输入账号名称和密码登录。' },
-  logged_out: { type: 'info', text: '已退出登录，本地会话已清除。可输入账号名称和密码重新登录或切换账号。' },
+  denied: { type: 'info', text: '已清除未授权状态，请重新选择身份登录。' },
+  logged_out: { type: 'info', text: '已退出登录，本地会话已清除。请选择身份重新登录。' },
   revoked: { type: 'warn', text: '登录已失效或已被服务端撤销，本地会话已清除，请重新登录。' }
 };
 
@@ -42,6 +68,8 @@ Page({
     envLabel: '开发环境',
     apiBaseUrl: '',
     isDev: false,
+    demoLogin: false,
+    choices: [],
     identities: [],
     submitting: false,
     activeIdentityId: '',
@@ -64,6 +92,7 @@ Page({
   onLoad: function (options) {
     const runtime = config.getConfig(undefined, typeof wx !== 'undefined' ? wx : null);
     const isDev = runtime.allowMockIdentityPicker === true;
+    const demoLogin = localDemoEnabled();
     const reason = options && options.reason ? decodeURIComponent(options.reason) : '';
     const reasonNotice = REASON_NOTICES[reason] || null;
     this.setData({
@@ -71,6 +100,8 @@ Page({
       envLabel: runtime.envLabel,
       apiBaseUrl: runtime.apiBaseUrl || '',
       isDev: isDev,
+      demoLogin,
+      choices: demoLogin ? DEMO_CHOICES : ROLES,
       identities: isDev ? identities.listDevIdentities() : [],
       noticeText: reasonNotice ? reasonNotice.text : '',
       noticeType: reasonNotice ? reasonNotice.type : 'info',
@@ -173,18 +204,21 @@ Page({
 
   chooseRole(e) {
     if (this.data.loginRole || this.data.restoring || this.data.passwordSubmitting || this.data.submitting) return;
-    const role = e.currentTarget.dataset.role;
-    const labels = { merchant: '商家', runner: '配送员', admin: '管理员' };
-    if (!Object.prototype.hasOwnProperty.call(labels, role)) return;
+    const { role, actorId } = e.currentTarget.dataset;
+    const choices = this.data.demoLogin ? DEMO_CHOICES : ROLES;
+    const choice = choices.find(item => item.role === role && (!actorId || item.actorId === actorId));
+    if (!choice) return;
     const current = sessionStore.getSession();
     if (current) {
       if (current.token !== this._retryToken) return;
       this._retryToken = null;
-      if (current.role === role && !sessionStore.isSessionExpired(current)) return this.enterRole(current);
+      if (current.role === role && (!choice.actorId || current.actorId === choice.actorId) &&
+          !sessionStore.isSessionExpired(current)) return this.enterRole(current);
       // Switching roles clears local state synchronously before prompting for credentials.
       manager.logout();
     }
-    this.setData({ loginRole: role, loginLabel: labels[role], noticeText: '', passwordVisible: false, password: '' });
+    this._demoAccount = this.data.demoLogin ? choice : null;
+    this.setData({ loginRole: role, loginLabel: choice.label, noticeText: '', passwordVisible: false, password: '' });
   },
   closeLogin() {
     if (!this.data.passwordSubmitting) this.setData({ loginRole: '', username: '', password: '', passwordVisible: false, noticeText: '' });
@@ -203,7 +237,15 @@ Page({
 
   onPasswordLogin: function () {
     if (this.data.passwordSubmitting || this.data.submitting || this.data.restoring) return;
-    const username = String(this.data.username || '').trim();
+    const chosen = this.data.loginRole;
+    if (!chosen) return;
+    const demo = this._demoAccount;
+    if (!!demo !== localDemoEnabled()) {
+      this.closeLogin();
+      this.setData({ noticeText: '登录环境已变化，请重新打开工作台。', noticeType: 'error' });
+      return;
+    }
+    const username = demo ? demo.username : String(this.data.username || '').trim();
     const password = String(this.data.password || '');
     if (!username) {
       this.setData({ noticeText: '请输入账号名称。', noticeType: 'error' });
@@ -216,10 +258,10 @@ Page({
     const self = this;
     this._restoreSeq = (this._restoreSeq || 0) + 1;
     this.setData({ passwordSubmitting: true, restoring: false, noticeText: '', noticeType: 'info' });
-    const chosen = this.data.loginRole;
     const revision = manager.sessionRevision();
     authApi.passwordLogin({ username: username, password: password }).then(function (response) {
-      if (self._unloaded || revision !== manager.sessionRevision() || (chosen && response.data?.role !== chosen)) {
+      if (self._unloaded || revision !== manager.sessionRevision() || response.data?.role !== chosen ||
+          (demo && (response.data.mock !== true || response.data.actorId !== demo.actorId))) {
         if (response.data?.token && sessionStore.getSession()?.token !== response.data.token) authApi.logout(response.data.token).catch(() => {});
         if (!self._unloaded) self.setData({ passwordSubmitting: false, password: '', passwordVisible: false,
           noticeType: 'error', noticeText: '身份不匹配或登录状态已变化，请重新选择。' });
@@ -244,11 +286,11 @@ Page({
       const status = error && error.statusCode;
       let text;
       if (status === 401) {
-        text = '账号名称或密码错误，请重新输入。';
+        text = demo ? '密码错误，请重新输入。' : '账号名称或密码错误，请重新输入。';
       } else if (status === 403 || (error && error.code === 'FORBIDDEN')) {
-        text = '该账号未获工作台授权或已停用。';
+        text = demo ? '该身份暂不可用。' : '该账号未获工作台授权或已停用。';
       } else if (status === 400) {
-        text = '请输入账号名称和密码。';
+        text = demo ? '请输入密码。' : '请输入账号名称和密码。';
       } else {
         text = '登录失败：' + describeError(error);
       }

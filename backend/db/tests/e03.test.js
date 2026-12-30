@@ -13,6 +13,12 @@ test("E03 HTTP accounts: assigned role, throttle, reset, revoke, disable",async 
   const update=(action,password)=>api(manager,"/admin/workbench/accounts",{action,roleId:"staff_role",username,password});
   const login=(password,status=200)=>api(null,"/auth/workbench/login",{username,password},status);
   await update("create",password);
+  // Independent accounts reject both a password-only request and the demo's reserved names.
+  await api(null,"/auth/workbench/login",{role:"admin",password:"11"},400);
+  for (const {username} of require("../workbench_password").listDemoAccounts()) {
+    await api(null,"/auth/workbench/login",{username,password:"11"},401);
+  }
+  await login("11",401);
   // Drive the actual workbench client against the isolated PG HTTP server.
   const storage = new Map();
   const origin = new URL(url()).origin;

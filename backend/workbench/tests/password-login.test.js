@@ -1,7 +1,7 @@
 const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const auth = require('../miniprogram/api/auth');
+const config = require('../miniprogram/config/index');
 const manager = require('../miniprogram/session/manager');
 const guard = require('../miniprogram/session/guard');
 const store = require('../miniprogram/session/session');
@@ -83,18 +83,27 @@ async function until(done) {
 async function loginWithPassword(account) {
   const page = loadEntry();
   page.onShow();
-  page.onInputUsername({ detail: { value: account.username } });
+  assert.equal(page.data.demoLogin, true);
+  const { role, actorId } = account;
+  page.chooseRole({ currentTarget: { dataset: { role, actorId } } });
+  assert.equal(page.data.loginRole, role);
+  assert.equal(page.data.username, '');
   page.onInputPassword({ detail: { value: account.password } });
   page.onPasswordLogin();
-  await until(() => !page.data.passwordSubmitting && routes.length > 0);
+  await until(() => !page.data.passwordSubmitting);
   return page;
 }
 
-test('password login succeeds for merchant, runner and admin and persists a 30-day remembered session', async () => {
-  for (const account of Object.values(DEMO)) {
+test('every demo identity signs in with just the same password and gets its own 30-day session', async () => {
+  const accounts = passwords.listDemoAccounts();
+  assert.deepEqual(loadEntry().data.choices.map(c => c.actorId).sort(), accounts.map(a => a.actorId).sort());
+  for (const account of accounts) {
     routes = [];
     manager.clearLocalSession();
-    const page = await loginWithPassword(account);
+    const page = await loginWithPassword({ ...account, password: '11' });
+    assert.deepEqual(requests.at(-1), {
+      method: 'POST', path: '/api/v1/auth/workbench/login', body: { username: account.username, password: '11' }
+    });
     assert.equal(routes.at(-1), guard.ROLE_ROUTES[account.role], page.data.noticeText);
     const saved = storage.get(store.SESSION_STORAGE_KEY);
     assert.ok(saved, 'session persisted with wx.setStorageSync');
@@ -113,20 +122,14 @@ test('password login succeeds for merchant, runner and admin and persists a 30-d
   }
 });
 
-test('wrong username or wrong password is rejected with 401 and creates no session', async () => {
-  for (const attempt of [
-    { username: 'nobody', password: '11' },
-    { username: 'admin', password: 'wrong-password' },
-    { username: 'merchant', password: '12' }
-  ]) {
-    routes = [];
-    const page = loadEntry();
-    page.onInputUsername({ detail: { value: attempt.username } });
-    page.onInputPassword({ detail: { value: attempt.password } });
-    page.onPasswordLogin();
-    await until(() => !page.data.passwordSubmitting && page.data.noticeText);
+test('wrong demo password is rejected by the server without a session or fallback', async () => {
+  for (const account of Object.values(DEMO)) {
+    const count = requests.length;
+    const page = await loginWithPassword({ ...account, password: '12' });
+    assert.equal(requests.length, count + 1);
     assert.equal(page.data.noticeType, 'error');
-    assert.match(page.data.noticeText, /账号名称或密码错误/);
+    assert.match(page.data.noticeText, /^密码错误/);
+    assert.equal(page.data.password, '');
     assert.equal(store.getSession(), null);
     assert.deepEqual(routes, []);
   }
@@ -143,11 +146,12 @@ test('wrong username or wrong password is rejected with 401 and creates no sessi
   assert.equal(missing.status, 400);
 });
 
-test('login form validates empty account name and password before any request', async () => {
+test('demo requires a valid selection and a nonempty password before any request', () => {
   const page = loadEntry();
+  page.chooseRole({ currentTarget: { dataset: { role: 'merchant', actorId: 'adm_demo' } } });
   page.onPasswordLogin();
-  assert.match(page.data.noticeText, /请输入账号名称/);
-  page.onInputUsername({ detail: { value: 'admin' } });
+  assert.equal(page.data.loginRole, '');
+  page.chooseRole({ currentTarget: { dataset: { role: 'admin' } } });
   page.onPasswordLogin();
   assert.match(page.data.noticeText, /请输入密码/);
   assert.equal(requests.length, 0);
@@ -234,10 +238,12 @@ test('demo passwords are stored only as salted scrypt hashes', () => {
   assert.equal(passwords.verifyCredentials('admin', 'nope'), null);
 });
 
-test('entry homepage renders only the username + password login form, without the Mock picker or debug copy', () => {
+test('demo hides the account field and changes the title while retaining the independent login form', () => {
   const fs = require('node:fs');
   const root = path.join(__dirname, '../miniprogram');
   const wxml = fs.readFileSync(path.join(root, 'pages/entry/index.wxml'), 'utf8');
+  assert.ok(wxml.includes("{{demoLogin ? '密码登录' : '账号登录'}}"));
+  assert.match(wxml, /<view wx:if="{{!demoLogin}}" class="field">[^]*?bindinput="onInputUsername"\s*confirm-type="next"\s*\/>\s*<\/view>/);
   for (const kept of ['账号登录', '账号名称', '密码', 'onTogglePassword', 'bindtap="onPasswordLogin"', 'noticeText']) {
     assert.ok(wxml.includes(kept), 'login form keeps ' + kept);
   }
@@ -281,7 +287,7 @@ test('workbench pages drop the circled developer copy while keeping logout and r
   }
 });
 
-test('username + password login routes merchant, runner and admin to their own workspace', async () => {
+test('demo password login routes merchant, runner and admin to their own workspace', async () => {
   const expected = {
     merchant: '/pages/merchant/home/index',
     runner: '/pages/runner/pool/index',
@@ -297,7 +303,9 @@ test('username + password login routes merchant, runner and admin to their own w
 });
 
 test('role cards cancel cleanly and reject a valid account for the wrong workspace', async () => {
+  storage.set(config.STORAGE_KEY_API_BASE, 'https://staff.example.test/api/v1');
   const p=loadEntry();
+  assert.equal(p.data.demoLogin, false);
   const choose=role=>p.chooseRole({currentTarget:{dataset:{role}}});
   choose('runner');
   choose('admin');
@@ -316,16 +324,52 @@ test('role cards cancel cleanly and reject a valid account for the wrong workspa
   assert.equal(routes.length,0);
 });
 
-test('all three cards use existing account authentication and server roles', async () => {
-  for(const account of Object.values(DEMO)){
-    const p=loadEntry();
-    p.chooseRole({currentTarget:{dataset:{role:account.role}}});
-    p.onInputUsername({detail:{value:account.username}});
-    p.onInputPassword({detail:{value:account.password}});
-    p.onPasswordLogin();p.onPasswordLogin();
-    await until(()=>!p.data.passwordSubmitting);
-    assert.equal(store.getSession().role,account.role);
-    assert.equal(routes.at(-1),guard.ROLE_ROUTES[account.role]);
-    manager.clearLocalSession();
+test('trial, release, unknown environments and non-loopback overrides require account names', () => {
+  for (env of ['trial', 'release', 'unknown', 'develop']) {
+    storage.set(config.STORAGE_KEY_API_BASE, env === 'develop'
+      ? 'http://127.0.0.1.example.test/api/v1' : config.MOCK_API_BASE_URL);
+    const page = loadEntry();
+    assert.equal(page.data.demoLogin, false);
+    assert.deepEqual(page.data.choices.map(c => c.role), ['merchant', 'runner', 'admin']);
+    page.chooseRole({ currentTarget: { dataset: { role: 'admin' } } });
+    page.onInputPassword({ detail: { value: '11' } });
+    page.onPasswordLogin();
+    assert.match(page.data.noticeText, /请输入账号名称/);
+  }
+  assert.equal(requests.length, 0);
+});
+
+test('a changed API target cannot receive credentials from an open demo modal', () => {
+  const page = loadEntry();
+  page.chooseRole({ currentTarget: { dataset: { role: 'runner' } } });
+  page.onInputPassword({ detail: { value: '11' } });
+  storage.set(config.STORAGE_KEY_API_BASE, 'https://staff.example.test/api/v1');
+  page.onPasswordLogin();
+  assert.equal(requests.length, 0);
+  assert.equal(page.data.password, '');
+  assert.equal(page.data.loginRole, '');
+});
+
+test('demo ignores username input, blocks double taps and rejects mismatched roles or shops', async () => {
+  for (const other of [DEMO.runner, { ...DEMO.merchant, actorId: 'mer_hot_b' }]) {
+    const page = loadEntry();
+    page.chooseRole({ currentTarget: { dataset: { role: 'merchant', actorId: 'mer_hot_a' } } });
+    page.onInputUsername({ detail: { value: 'admin' } });
+    page.onInputPassword({ detail: { value: '11' } });
+    const calls = [];
+    wx.request = ({ url, data, success }) => {
+      calls.push({ url, data });
+      success({ statusCode: 200, data: { code: 'OK', data: {
+        token: 'other', mock: true, role: other.role, actorId: other.actorId
+      } } });
+    };
+    page.onPasswordLogin();
+    page.onPasswordLogin();
+    await until(() => !page.data.passwordSubmitting);
+    assert.deepEqual(calls.map(c => new URL(c.url).pathname), ['/api/v1/auth/workbench/login', '/api/v1/auth/logout']);
+    assert.deepEqual(calls[0].data, { username: 'merchant', password: '11' });
+    assert.match(page.data.noticeText, /身份不匹配/);
+    assert.equal(store.getSession(), null);
+    assert.deepEqual(routes, []);
   }
 });

@@ -3,10 +3,12 @@
 // 工作台账号名称 + 密码登录：内存 Mock 与 PostgreSQL 两种后端。
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const { start } = require("../mock/server");
 
 const DEMO = [
+  { username: "merchant_b", password: "11", role: "merchant", actorId: "mer_hot_b" },
+  { username: "merchant_conv", password: "11", role: "merchant", actorId: "mer_conv" },
+  { username: "runner2", password: "11", role: "runner", actorId: "run_demo_002" },
   { username: "merchant", password: "11", role: "merchant", actorId: "mer_hot_a" },
   { username: "runner", password: "11", role: "runner", actorId: "run_demo_001" },
   { username: "admin", password: "11", role: "admin", actorId: "adm_demo" },
@@ -32,6 +34,7 @@ async function exercise(origin, mode) {
     });
     assert.equal(res.status, 200, mode + " " + account.username + " " + JSON.stringify(res.body));
     const data = res.body.data;
+    assert.equal(data.mock, true);
     assert.equal(data.role, account.role);
     assert.equal(data.actorId, account.actorId);
     assert.equal(data.username, account.username);
@@ -44,7 +47,8 @@ async function exercise(origin, mode) {
     const me = await call(origin, "GET", "/auth/me", data.token);
     assert.equal(me.status, 200, mode + " /auth/me " + JSON.stringify(me.body));
     assert.equal(me.body.data.role, account.role);
-    tokens[account.role] = data.token;
+    assert.equal(me.body.data.actorId, account.actorId);
+    tokens[account.username] = data.token;
   }
 
   for (const bad of [
@@ -104,6 +108,10 @@ test("workbench password login on PostgreSQL with revocation on logout", async (
   const { setup } = require("../db/tests/workbench_server");
   const s = await setup(t);
   await exercise(s.url().replace(/\/api\/v1$/, ""), "postgres");
+  await s.restart("mock", "0");
+  for (const { username, password } of DEMO) {
+    await s.api(null, "/auth/workbench/login", { username, password }, 401);
+  }
   const rows = await s.db.many(
     "SELECT column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name='sessions'",
     [s.schema],
