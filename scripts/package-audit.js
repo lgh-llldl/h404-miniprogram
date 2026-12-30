@@ -43,11 +43,12 @@ for (const base of ['', 'backend/workbench/']) {
   const sources = [];
   const media = [];
   const home = base ? null : loadModule('data/homeBackground.js');
-  // Historical trees may still use the legacy slideshow.
   if (home?.original) {
     for (const src of [home.original.cardSrc, home.original.popSrc]) assert(byPath.has(src.slice(1)), src);
+    // Historical trees with paired ads excluded the fallback artwork in preview.
     const active = home.preview ? home.promos : [home.original];
-    for (const slide of [...active, ...home.ad.pairs.flatMap(pair => pair.rows)])
+    const slides = home.ad ? [...active, ...home.ad.pairs.flatMap(pair => pair.rows)] : [...home.promos, home.original];
+    for (const slide of slides)
       for (const src of [slide.cardSrc, slide.popSrc, slide.src])
         if (src) assert(included.has(src.slice(1)), 'Active home asset excluded: ' + src);
   }

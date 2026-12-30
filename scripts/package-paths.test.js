@@ -61,7 +61,12 @@ for (const project of ['.', 'backend/workbench']) {
     }
 
     if (project === '.') {
-      for (const row of require('../data/homeBackground').characters) {
+      const home = require('../data/homeBackground');
+      for (const slide of [...home.promos, home.original]) {
+        image(slide.cardSrc);
+        if (slide.popSrc) image(slide.popSrc);
+      }
+      for (const row of home.characters) {
         image(row.src);
         image(row.handsSrc);
       }

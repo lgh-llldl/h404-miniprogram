@@ -11,6 +11,7 @@
       <view class="title">冬天的</view>
       <view class="title">第一顿<text class="hot">热食</text></view>
       <view class="flourish-hero" aria-hidden="true"></view>
+      <view class="caption">DORM NIGHT FOOD</view>
     </view>
     <view class="notice" wx:if="{{!shopOpen}}">{{hoursText}}</view>
     <view class="v2-stage" aria-hidden="true">
@@ -27,8 +28,23 @@
   </view>
 
   <view class="services">
-    <h404-ad-showcase section="top" asset-base="{{adBase}}" navigate="{{true}}"
-      reduced-motion="{{reduceAds}}" />
+    <view class="promo">
+      <view class="promo-clip">
+        <swiper class="promo-carousel" current="{{promoIndex}}" duration="{{transitionMs}}"
+          easing-function="easeInOutCubic" indicator-dots="{{false}}" circular="{{true}}" autoplay="{{false}}"
+          bindchange="onPromoChange" bindanimationfinish="onPromoFinish"
+          bindtouchstart="onPromoTouchStart" bindtouchend="onPromoTouchEnd" bindtouchcancel="onPromoTouchEnd">
+          <swiper-item wx:for="{{slides}}" wx:for-item="slide" wx:key="key">
+            <view class="promo-slide" data-index="{{index}}" bindtap="openPromo"
+              aria-role="{{slide.targetName ? 'button' : 'img'}}" aria-label="{{slide.title}}，{{slide.targetName || '仅预览'}}">
+              <image class="promo-photo" src="{{slide.cardSrc}}" mode="aspectFill" style="{{slide.crop}}"
+                data-index="{{index}}" lazy-load="{{false}}" bindload="onPromoLoad" aria-hidden="true" />
+            </view>
+          </swiper-item>
+        </swiper>
+      </view>
+      <image class="chicken-pop" wx:if="{{promo.popSrc}}" src="{{promo.popSrc}}" mode="aspectFit" aria-hidden="true" />
+    </view>
 
     <view class="fulfill">
       <view class="entry" hover-class="pressed" bindtap="goMenu" aria-role="button">

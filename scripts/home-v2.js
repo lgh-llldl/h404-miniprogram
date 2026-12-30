@@ -9,12 +9,27 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
   assert.strictEqual(bg.switchMode, "A");
   assert.deepStrictEqual(bg.characters.map(c => c.id), ["cat", "blue-maid", "orange", "dragon", "doubao"]);
   assert.strictEqual(bg.preview, true);
+  assert.deepStrictEqual(bg.promos.map(p => [p.title, p.foodId]), [
+    ["芝士火鸡面薯条盒", "cheese-fire-noodle-box"],
+    ["纯素套餐", "vegan-set"],
+    ["潮汕肉卷盖饭", "chaoshan-meat-roll-rice"],
+    ["什么都有炸鸡套餐", "fried-chicken-feast"],
+    ["猪脚饭", "pork-trotter-rice"],
+    ["双人拼饭", "double-rice-combo"],
+    ["盲盒套餐（卤味盲盒）", "braised-blind-box"]
+  ]);
+  assert.strictEqual(new Set(bg.promos.map(p => p.cardSrc)).size, 7);
   function asset(src) {
     assert.ok(src.startsWith("/assets/home/v2/"));
     const bytes = fs.readFileSync(path.join(homeDir, "../..", src));
     assert.ok(bytes.length > 1000);
     if (src.endsWith(".png")) assert.ok(bytes[25] === 6 || bytes.includes("tRNS"), src);
   }
+  bg.promos.forEach(p => {
+    asset(p.cardSrc);
+    assert.ok(!p.popSrc && p.focus.length === 2 && p.focus.every(n => n >= 0 && n <= 100));
+    if (p.foodId) assert.ok(findFood(p.foodId));
+  });
   for (const icon of ["hot-box", "store", "crown"]) {
     const src = "/assets/home/v2/" + icon + ".png";
     asset(src);
@@ -88,6 +103,73 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     const idle = () => assert.strictEqual(timers.length, 0, "no page-level ad timers");
     idle();
     p.onShow();
+    idle();
+    assert.strictEqual(p.data.promo.key, "cheese-noodles");
+    assert.strictEqual(p.data.promo.targetName, "芝士火鸡面薯条盒");
+    const current = index => ({ detail: { current: index, source: "touch" } });
+    const tap = index => ({ currentTarget: { dataset: { index } } });
+    const fire = ms => {
+      assert.strictEqual(timers.length, 1, "exactly one carousel timer");
+      assert.strictEqual(timers[0].delay, ms);
+      timers.shift().fn();
+    };
+    const checkSlide = i => {
+      const item = bg.promos[i];
+      assert.strictEqual(p.data.promoIndex, i);
+      assert.strictEqual(p.data.promo.key, item.key);
+      assert.strictEqual(p.data.slides[i].title, item.title);
+      assert.strictEqual(p.data.slides[i].cardSrc, item.cardSrc);
+      p.openPromo(tap(i));
+      assert.deepStrictEqual(routes.splice(0), item.foodId ? ["/pages/goods/goods?id=" + item.foodId] : ["/pages/menu/menu?cat=hot"]);
+    };
+    assert.strictEqual(p.data.transitionMs, 500);
+    assert.strictEqual(p.data.slides.length, 7);
+    p.onPromoLoad(tap(0));
+    idle(); // Neighbour is still decoding.
+    for (let i = 1; i < 7; ++i) p.onPromoLoad(tap(i));
+    checkSlide(0);
+    for (const i of [1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0, 1]) {
+      fire(4000);
+      checkSlide(i);
+      p.onPromoChange({ detail: { current: i, source: "" } });
+      p.onPromoFinish(current(i));
+    }
+    p.onHide();
+    p.onPromoFinish(current(1));
+    idle();
+    p.onShow();
+    fire(4000);
+    checkSlide(2);
+    p.onPromoTouchStart();
+    idle();
+    p.onPromoChange(current(1));
+    p.onPromoFinish(current(1));
+    idle();
+    p.onPromoTouchEnd();
+    checkSlide(1);
+    fire(4000);
+    checkSlide(2);
+    p.onPromoTouchStart();
+    p.onPromoTouchEnd();
+    p.onPromoChange(current(1));
+    p.onPromoFinish(current(1));
+    fire(4000);
+    checkSlide(2);
+    fire(4500); // Missing animationfinish must not permanently stop autoplay.
+    checkSlide(3);
+    p.openPromo(tap(1)); // The tapped slide, not the destination, determines the route.
+    assert.deepStrictEqual(routes.splice(0), ["/pages/goods/goods?id=vegan-set"]);
+    p.v2PreviewCarouselPause();
+    p.onHide();
+    p.onShow();
+    p.v2PreviewSetPromo(6);
+    p.onPromoFinish(current(6));
+    idle();
+    p.v2PreviewCarouselResume();
+    fire(4000);
+    checkSlide(0);
+    p.v2PreviewCarouselPause();
+    p.v2PreviewSetPromo(0);
     idle();
     const d = p.data;
     assert.deepStrictEqual([d.adBase, d.adVideo, d.adPoster, d.reduceAds], ["", "", "", false]);
@@ -174,14 +256,20 @@ module.exports = function testHome({ bg, homeJs, homeWxml, homeRule, homeDir }) 
     p.hideAd();
     p.onShow();
     assert.strictEqual(d.showCenterAd, false);
+    p.v2PreviewCarouselResume();
     p.tapCharacter();
-    assert.strictEqual(timers.length, 1);
+    assert.strictEqual(timers.length, 2);
     p.onUnload();
     idle();
     const live = mount({ ...bg, preview: false });
     assert.ok(live.data.showCenterAd && !live.v2PreviewSetSwitchMode("A"));
     idle();
     assert.strictEqual(live.data.characters.length, 5);
+    assert.strictEqual(live.data.slides.length, 1);
+    assert.strictEqual(live.data.promo.foodId, "nuggets");
+    assert.strictEqual(live.v2PreviewSetPromo(0), false);
+    live.onPromoLoad(tap(0));
+    idle();
 
     // Outside preview the chosen partner is remembered.
     function loadPartners() {

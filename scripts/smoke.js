@@ -243,7 +243,7 @@ assert.ok(!homeWxml.includes("产品广告"));
 assert.ok(homeWxml.indexOf("群聊") > 0);
 assert.ok(homeWxml.includes('catchtap="goMember">床位码'));
 assert.ok(homeWxml.includes('catchtap="showRechargeOptions">充值'));
-const sections = ['class="hero"', 'class="services"', 'section="top"', 'class="fulfill"',
+const sections = ['class="hero"', 'class="services"', 'class="promo"', 'class="fulfill"',
   'class="features"', 'class="recent"', 'section="center"', 'class="member"'];
 let offset = -1;
 for (const section of sections) {
@@ -251,12 +251,24 @@ for (const section of sections) {
   assert.ok(next > offset, "home section order: " + section);
   offset = next;
 }
-assert.strictEqual((homeWxml.match(/<h404-ad-showcase\b/g) || []).length, 2);
-assert.doesNotMatch(homeWxml, /<swiper|class="(?:promo|chicken-pop|v2-ad)"/);
-assert.doesNotMatch(homeJs, /schedulePromo|_promoTimer|onPromo|adPlaying|openAd/);
+assert.strictEqual((homeWxml.match(/<h404-ad-showcase\b/g) || []).length, 1);
+assert.doesNotMatch(homeWxml, /section="top"|class="v2-ad"/);
+assert.doesNotMatch(homeJs, /adPlaying|openAd/);
+const promo = homeWxml.slice(homeWxml.indexOf('<view class="promo">'), homeWxml.indexOf('<view class="fulfill">'));
+const promoTag = promo.match(/<view class="promo-slide"[^>]*>/)[0];
+assert.strictEqual((homeWxml.match(/class="promo"/g) || []).length, 1);
 assert.ok(!/hero-bg|\/assets\/home\/ico-/.test(homeBlob));
 const bg = require("../data/homeBackground");
+assert.strictEqual(bg.cardSrc, "/assets/home/promo-food.jpg");
+assert.strictEqual(bg.popSrc, "/assets/home/promo-chicken-pop.png");
 assert.ok(homeJs.includes('require("../../data/homeBackground")'));
+const photoLayers = promo.slice(promo.indexOf(promoTag) + promoTag.length, promo.indexOf('</view>'));
+assert.match(photoLayers, /^\s*<image class="promo-photo"[^>]*\/>\s*$/);
+assert.ok(photoLayers.includes('class="promo-photo" src="{{slide.cardSrc}}" mode="aspectFill"'));
+assert.match(photoLayers, /lazy-load="{{false}}" bindload="onPromoLoad"/);
+assert.match(promo, /<\/swiper>\s*<\/view>\s*<image class="chicken-pop" wx:if="{{promo.popSrc}}" src="{{promo.popSrc}}"[^>]*\/>\s*<\/view>\s*$/,
+  "legacy cutout remains a sibling of the clipped carousel");
+assert.ok(promoTag.includes('data-index="{{index}}" bindtap="openPromo"'));
 
 function homeRule(selector) {
   const pattern = new RegExp("^\\s*" + selector.replace(/\./g, "\\.") + "\\s*\\{([^}]*)\\}", "gm");
@@ -264,6 +276,29 @@ function homeRule(selector) {
   assert.ok(rules.length, selector);
   return rules.join("\n");
 }
+const outer = homeRule(".promo");
+assert.match(outer, /position:\s*relative/);
+assert.match(outer, /overflow:\s*visible/);
+assert.doesNotMatch(outer, /overflow(?:-[xy])?:\s*(hidden|clip|auto|scroll)/);
+const clip = homeRule(".promo-clip");
+assert.doesNotMatch(clip, /overflow(?:-[xy])?:\s*(visible|auto|scroll)/);
+assert.match(clip, /overflow:\s*hidden/);
+assert.match(clip, /linear-gradient\([^)]*#6D3315[^)]*#B76931/i);
+const pop = homeRule(".chicken-pop");
+assert.match(pop, /position:\s*absolute/);
+assert.match(pop, /top:\s*-49rpx/);
+assert.match(pop, /pointer-events:\s*none/);
+assert.match(promo, /^<view class="promo">\s*<view class="promo-clip">\s*<swiper class="promo-carousel"[^>]*>\s*<swiper-item wx:for="{{slides}}" wx:for-item="slide" wx:key="key">\s*<view class="promo-slide"/);
+assert.deepStrictEqual(promo.match(/<\/?swiper(?:-item)?(?=[\s>])/g), ["<swiper", "<swiper-item", "</swiper-item", "</swiper"]);
+assert.doesNotMatch(homeWxml.replace(promo, ""), /<\/?swiper\b/);
+assert.doesNotMatch(promo, /v2-(character|stage|hands|ad)|class="(?:entry|feature|member)"/);
+assert.match(promo, /current="{{promoIndex}}" duration="{{transitionMs}}"/);
+assert.match(promo, /easing-function="easeInOutCubic" indicator-dots="{{false}}" circular="{{true}}" autoplay="{{false}}"/);
+assert.match(promo, /bindchange="onPromoChange" bindanimationfinish="onPromoFinish"/);
+assert.match(promo, /bindtouchstart="onPromoTouchStart" bindtouchend="onPromoTouchEnd" bindtouchcancel="onPromoTouchEnd"/);
+assert.match(outer, /width:\s*706rpx/);
+assert.match(clip, /height:\s*226rpx/);
+assert.match(clip, /border-radius:\s*36rpx/);
 const rootOpen = homeWxml.slice(0, homeWxml.indexOf(">") + 1);
 assert.ok(/^<view\s+class="page"/.test(homeWxml.trim()), "page root is a view");
 assert.ok(/class="page"/.test(rootOpen));

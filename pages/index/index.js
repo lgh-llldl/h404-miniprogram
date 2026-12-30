@@ -9,6 +9,17 @@ const { startReorder } = require("../../utils/reorder");
 const bg = require("../../data/homeBackground");
 const preferenceKey = "h404_home_partner";
 
+function recommendation(item) {
+  const food = findFood(item.foodId);
+  const [x, y] = item.focus;
+  return Object.assign({}, item, {
+    foodId: food ? food.id : "",
+    targetName: food ? food.name : (item.menuCat ? "查看人气热卖" : ""),
+    // Overscan the repaired outer edges slightly. The focus controls the crop in both axes.
+    crop: "left:" + (-0.02 * x) + "%;top:" + (-0.02 * y) + "%;"
+  });
+}
+
 // The body stage is widened by STAGE_PAD on the left and right so hair beside the old
 // 380rpx stage is not clipped; its bottom stays on the food-card top.
 const STAGE_PAD = 40;
@@ -29,10 +40,14 @@ function placeCharacter(item) {
   });
 }
 
+const slides = (bg.preview ? bg.promos : [bg.original]).map(recommendation);
+const dwellMs = 4000;
 const bounceMs = 420;
+const transitionMs = 500;
 
 const characters = bg.characters.filter(c => bg.preview || !c.placeholder).map(placeCharacter);
 
+const initialPromo = Math.max(0, slides.findIndex(item => item.key === "cheese-noodles"));
 const initialPartner = characters.find(item => item.id === (bg.preview ? "blue-maid" : "doubao")) || characters[0];
 
 function readChrome() {
@@ -56,6 +71,10 @@ function readChrome() {
 
 Page({
   data: {
+    slides,
+    promo: slides[initialPromo],
+    promoIndex: initialPromo,
+    transitionMs,
     adBase: "",
     adVideo: "",
     adPoster: "",
@@ -87,6 +106,7 @@ Page({
   },
   onLoad() {
     this._loaded = {};
+    this._promoLoaded = {};
     this.setData(readChrome());
     // Automator previews never read or overwrite the user's local choice.
     if (!bg.preview && bg.switchMode !== "off") {
@@ -97,8 +117,70 @@ Page({
     const navSolid = e.scrollTop > 2;
     if (navSolid !== this.data.navSolid) this.setData({ navSolid });
   },
+  onHide() {
+    this._visible = false;
+    this._touching = false;
+    this.stopPromoTimer();
+  },
   onUnload() {
+    this.onHide();
     clearTimeout(this._swapTimer);
+  },
+  stopPromoTimer() {
+    clearTimeout(this._promoTimer);
+    this._promoTimer = null;
+  },
+  nextPromoIndex() {
+    return (this.data.promoIndex + 1) % slides.length;
+  },
+  schedulePromo(extraMs = 0) {
+    this.stopPromoTimer();
+    if (!this._visible || this._paused || this._touching || slides.length < 2) return;
+    // All local slides stay mounted. Never auto-advance into an undecoded neighbour.
+    if (!this._promoLoaded[this.data.promoIndex] || !this._promoLoaded[this.nextPromoIndex()]) return;
+    this._promoTimer = setTimeout(() => this.selectPromo(this.nextPromoIndex()), dwellMs + extraMs);
+  },
+  onPromoLoad(e) {
+    this._promoLoaded[e.currentTarget.dataset.index] = true;
+    if (this._promoTimer == null) this.schedulePromo();
+  },
+  selectPromo(index) {
+    if (index === this.data.promoIndex) return;
+    this.setData({ promoIndex: index, promo: slides[index] });
+    // Fallback for hosts that omit animationfinish. Normally the event starts the full dwell.
+    this.schedulePromo(transitionMs);
+  },
+  onPromoChange(e) {
+    const { current, source } = e.detail;
+    if (source === "touch" && slides[current]) this.selectPromo(current);
+  },
+  onPromoFinish(e) {
+    if (e.detail.current === this.data.promoIndex) this.schedulePromo();
+  },
+  onPromoTouchStart() {
+    this._touching = true;
+    this.stopPromoTimer();
+  },
+  onPromoTouchEnd() {
+    this._touching = false;
+    this.schedulePromo();
+  },
+  v2PreviewSetPromo(index) {
+    if (!bg.preview || !Number.isInteger(index) || !slides[index]) return false;
+    this.selectPromo(index);
+    return true;
+  },
+  v2PreviewCarouselPause() {
+    if (!bg.preview) return false;
+    this._paused = true;
+    this.stopPromoTimer();
+    return true;
+  },
+  v2PreviewCarouselResume() {
+    if (!bg.preview) return false;
+    this._paused = false;
+    this.schedulePromo();
+    return true;
   },
   v2PreviewSetSwitchMode(mode) {
     if (!bg.preview || ["off", "A", "B"].indexOf(mode) < 0) return false;
@@ -161,6 +243,13 @@ Page({
       this._busy = false;
     }, bounceMs);
   },
+  openPromo(e) {
+    // During a transition the tapped slide can differ from swiper.current.
+    const index = e ? e.currentTarget.dataset.index : this.data.promoIndex;
+    const slide = slides[index];
+    if (slide && slide.foodId && findFood(slide.foodId)) toGoods(slide.foodId);
+    else if (slide && slide.menuCat) toMenu(slide.menuCat);
+  },
   hideAd() {
     this.setData({ showCenterAd: false });
   },
@@ -168,6 +257,8 @@ Page({
     this.setData(readChrome());
   },
   onShow() {
+    this._visible = true;
+    this.schedulePromo();
     if (typeof this.getTabBar === "function" && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0 });
     }

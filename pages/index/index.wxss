@@ -109,10 +109,15 @@ page {
   height: 29rpx;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 102 29'%3E%3Cpath fill='%23D20D17' d='M2 24Q60 -3 100 2Q56 5 5 28Q0 30 2 24Z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+.caption {
+  margin: 27rpx 0 0 3rpx;
+  font: bold 13rpx/18rpx Georgia, "Times New Roman", serif;
+  letter-spacing: 6rpx;
+}
 .notice {
   position: absolute;
   left: 53rpx;
-  bottom: 16rpx;
+  bottom: 3rpx;
   z-index: 1;
   display: flex;
   align-items: center;
@@ -139,7 +144,7 @@ page {
 .v2-front {
   right: 19rpx;
   width: 380rpx;
-  z-index: 2;
+  z-index: 0;
   height: 0;
 }
 .v2-body {
@@ -209,7 +214,79 @@ page {
 }
 
 .ad-space { margin-top: 18rpx; }
+
+/* Clip the moving slides together. Hands and the optional legacy cutout stay outside. */
+.promo {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
+  width: 706rpx;
+  margin: 0 auto;
+}
+.promo-clip {
+  position: relative;
+  height: 226rpx;
+  overflow: hidden;
+  border-radius: 36rpx;
+  /* Keep rounded clipping on the composited swiper during a drag. */
+  transform: translateZ(0);
+  background: linear-gradient(110deg, #6D3315, #B76931);
+  box-shadow: 0 6rpx 18rpx rgba(90,45,26,.06);
+}
+.promo-carousel, .promo-slide {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.promo-photo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 102%;
+  height: 102%;
+}
+.chicken-pop {
+  position: absolute;
+  top: -49rpx;
+  right: 0;
+  width: 128rpx;
+  height: 91rpx;
+  border-top-left-radius: 27% 56%;
+  /* Pivot at the card edge so the faded base stays over the chicken. */
+  transform-origin: 20rpx 49rpx;
+  transform: skew(-19deg, -7deg);
+  filter: brightness(1.18);
+  pointer-events: none;
+}
+.open {
+  position: absolute;
+  right: 34rpx;
+  top: 48%;
+  transform: translateY(-50%);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40rpx;
+  height: 40rpx;
+  color: #fff;
+  border: 2rpx solid rgba(255,255,255,.94);
+  border-radius: 50%;
+  background: rgba(60,22,8,.28);
+}
+.open .arrow {
+  width: 13rpx;
+  height: 13rpx;
+  margin-right: 5rpx;
+  animation: approach 2.8s ease-in-out infinite;
+}
+@keyframes approach {
+  0%, 70%, 100% { transform: translateX(0) rotate(45deg); }
+  85% { transform: translateX(4rpx) rotate(45deg); }
+}
 @media (prefers-reduced-motion: reduce) {
+  .open .arrow { animation: none; }
   .v2-body, .v2-body.is-current, .v2-hands.is-current { transition: none; }
   .v2-body { opacity: 0; }
   .v2-body.is-bounce, .v2-hands.is-bounce { animation: none; }

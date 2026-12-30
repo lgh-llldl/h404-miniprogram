@@ -37,15 +37,14 @@ assert.equal(home.navigationStyle, 'custom')
 assert.equal(home.usingComponents['h404-ad-showcase'], '/components/h404-ad-showcase/index')
 const host = fs.readFileSync(path.join(__dirname, '../pages/index/index.wxml'), 'utf8')
 const slots = host.match(/<h404-ad-showcase\b[^>]*\/>/g)
-assert.equal(slots.length, 2)
-assert.match(slots[0], /section="top"/)
-assert.match(slots[1], /section="center".*video-src="{{adVideo}}"[^>]*poster="{{adPoster}}"/)
-for (const tag of slots) {
-  assert.match(tag, /navigate="{{true}}"/)
-  assert.match(tag, /asset-base="{{adBase}}"/)
-  assert.match(tag, /reduced-motion="{{reduceAds}}"/)
-  assert.doesNotMatch(tag, /bind:?adtap/)
-}
+assert.equal(slots.length, 1)
+assert.match(host, /<view class="promo">\s*<view class="promo-clip">\s*<swiper class="promo-carousel"/)
+const [centerSlot] = slots
+assert.match(centerSlot, /section="center".*video-src="{{adVideo}}"[^>]*poster="{{adPoster}}"/)
+assert.match(centerSlot, /navigate="{{true}}"/)
+assert.match(centerSlot, /asset-base="{{adBase}}"/)
+assert.match(centerSlot, /reduced-motion="{{reduceAds}}"/)
+assert.doesNotMatch(centerSlot, /bind:?adtap/)
 const template = fs.readFileSync(path.join(dir, 'index.wxml'), 'utf8')
 assert.equal(template.match(/<swiper\b(?!-)/g).length, 1)
 assert.doesNotMatch(template, /档期待确认|\b(?:dateLine|dates)\b/)
@@ -63,7 +62,7 @@ for (const slot of ['extra', 'motion', 'spotlight']) {
   assert.ok(visible.includes('{{' + slot + '.food.amount}}'))
 }
 assert.match(template, /catchtap="dismiss"/)
-assert.match(slots[1], /bind:dismiss="hideAd"/)
+assert.match(centerSlot, /bind:dismiss="hideAd"/)
 assert.equal(template.match(/data-slot="motion"/g).length, 3)
 assert.doesNotMatch(fs.readFileSync(path.join(dir, 'index.js'), 'utf8'), /setInterval|setTimeout/)
 
